@@ -1,0 +1,6 @@
+{
+  "name": "PumpDump",
+  "rootNamespace": "PumpDump",
+  "references": ["Unity.InputSystem", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"],
+  "autoReferenced": true
+}

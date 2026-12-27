@@ -10,3 +10,16 @@ desktop.ini
 
 # Packaged builds (made by package.cmd)
 dist/
+
+# Unity (unity/)
+unity/[Ll]ibrary/
+unity/[Tt]emp/
+unity/[Ll]ogs/
+unity/[Oo]bj/
+unity/[Bb]uild*/
+unity/UserSettings/
+unity/*.csproj
+unity/*.sln
+unity/*.slnx
+*.blend1
+__pycache__/

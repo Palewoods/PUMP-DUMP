@@ -1,0 +1,6 @@
+{
+  "name": "PumpDump.Editor",
+  "rootNamespace": "PumpDump.EditorTools",
+  "references": ["PumpDump", "Unity.InputSystem", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Universal.Editor", "Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Core.Editor"],
+  "includePlatforms": ["Editor"]
+}
