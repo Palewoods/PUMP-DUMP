@@ -1,0 +1,20 @@
+{
+ "width": 640,
+ "height": 360,
+ "x": 0,
+ "y": 0,
+ "columns": 3,
+ "count": 9,
+ "anims": [
+  {
+   "name": "idle",
+   "first": 0,
+   "count": 1
+  },
+  {
+   "name": "swing",
+   "first": 1,
+   "count": 8
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "width": 566,
+ "height": 360,
+ "x": 74,
+ "y": 0,
+ "columns": 3,
+ "count": 27,
+ "anims": [
+  {
+   "name": "idle",
+   "first": 0,
+   "count": 1
+  },
+  {
+   "name": "fire",
+   "first": 1,
+   "count": 6
+  },
+  {
+   "name": "reload",
+   "first": 7,
+   "count": 20
+  }
+ ]
+}

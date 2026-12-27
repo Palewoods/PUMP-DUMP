@@ -1,0 +1,35 @@
+{
+ "width": 293,
+ "height": 229,
+ "x": 110,
+ "y": 131,
+ "columns": 6,
+ "count": 32,
+ "anims": [
+  {
+   "name": "beat_full",
+   "first": 0,
+   "count": 8
+  },
+  {
+   "name": "squeeze_full",
+   "first": 8,
+   "count": 6
+  },
+  {
+   "name": "beat_low",
+   "first": 14,
+   "count": 8
+  },
+  {
+   "name": "squeeze_low",
+   "first": 22,
+   "count": 6
+  },
+  {
+   "name": "dead",
+   "first": 28,
+   "count": 4
+  }
+ ]
+}

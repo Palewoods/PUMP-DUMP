@@ -1,5 +1,9 @@
 """Modelling toolkit for PUMP&DUMP, run inside Blender (see build.py).
 
+The style is mid-90s console: few polygons, flat faces, hard corners, and detail painted on small
+textures rather than modelled. The builders enforce it: whatever is asked for, tubes come out four to
+eight sided, balls are cut gems and nothing is rounded off.
+
 Everything is written in the game's own axes: x right, y up, z forward, 1 unit = 1 inch. B() turns
 that into Blender's axes, chosen so the FBX comes into Unity with the same numbers.
 """
@@ -13,10 +17,11 @@ import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 from mathutils.bvhtree import BVHTree
 
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MODELS = os.path.join(ROOT, "unity", "Assets", "Models")
-PREVIEWS = os.path.join(ROOT, "blender", "previews")
 SOURCES = os.path.join(ROOT, "blender", "sources")
+MODELS = SOURCES  # baked textures live next to the .blend that uses them
+PREVIEWS = os.path.join(ROOT, "blender", "previews")
 
 
 def B(p):
@@ -63,7 +68,7 @@ MATERIALS = {
     "red": ((0.42, 0.035, 0.02), (0.25, 0.02, 0.014), 0.6, 0.0, 0.35, (0.6, 0.2, 0.12), 0.6),
     "yellow": ((0.6, 0.36, 0.04), (0.42, 0.22, 0.03), 0.5, 0.0, 0.3, (0.25, 0.2, 0.15), 0.8),
     "black": ((0.006, 0.006, 0.006), (0.003, 0.003, 0.003), 1.0, 0.0, 0.1, None, 0.0),
-    "skin": ((0.155, 0.2, 0.1), (0.075, 0.1, 0.045), 0.55, 0.0, 0.3, (0.25, 0.27, 0.14), 0.9),
+    "skin": ((0.2, 0.225, 0.145), (0.075, 0.082, 0.05), 0.55, 0.0, 0.3, (0.27, 0.26, 0.17), 0.9),
     "wound": ((0.16, 0.025, 0.02), (0.07, 0.012, 0.01), 1.6, 0.0, 0.6, None, 0.5),
     "bone": ((0.5, 0.44, 0.3), (0.32, 0.26, 0.15), 1.2, 0.0, 0.35, (0.7, 0.64, 0.5), 0.8),
     "nail": ((0.1, 0.085, 0.05), (0.05, 0.04, 0.025), 1.2, 0.0, 0.5, None, 0.5),
@@ -131,6 +136,7 @@ def material(name):
         mat.diffuse_color = (*GLOWS[name], 1)
         return mat
     colour, second, scale, _, _, wear, dirt = MATERIALS[name]
+    second = tuple(c * 0.72 for c in colour)
     mat.diffuse_color = (*colour, 1)
     coords = nt.nodes.new("ShaderNodeTexCoord")
     wood = name in ("wood", "crate")
@@ -139,9 +145,9 @@ def material(name):
         stretch.inputs["Scale"].default_value = (6, 0.6, 6) if name == "wood" else (0.7, 5, 5)
     nt.links.new(coords.outputs["Object"], stretch.inputs["Vector"])
     noise = nt.nodes.new("ShaderNodeTexNoise")
-    noise.inputs["Scale"].default_value = scale
-    noise.inputs["Detail"].default_value = 5
-    noise.inputs["Roughness"].default_value = 0.65
+    noise.inputs["Scale"].default_value = scale * 0.6
+    noise.inputs["Detail"].default_value = 2
+    noise.inputs["Roughness"].default_value = 0.5
     nt.links.new(stretch.outputs[0], noise.inputs["Vector"])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.35
@@ -213,6 +219,37 @@ def material(name):
     return mat
 
 
+def picture(name, px, centre, size, smooth=0.15):
+    """A material that is a painting (rows top first), seen square on from the front or back:
+    `centre` (x, y) and `size` in units."""
+    if name in bpy.data.materials:
+        return name
+    MATERIALS[name] = ((0.5, 0.5, 0.5), None, 1, 0.0, smooth, None, 0)
+    h, w = px.shape[:2]
+    img = bpy.data.images.new(name, w, h)
+    img.pixels.foreach_set(np.concatenate([px[::-1], np.ones((h, w, 1))], -1).astype(np.float32).ravel())
+    img.pack()
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    coords, split, join_ = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(coords.outputs["Object"], split.inputs[0])
+    for axis, k, offset, out in ((0, -1 / size[0], 0.5 - centre[0] / size[0], 0), (2, 1 / size[1], 0.5 - centre[1] / size[1], 1)):
+        node = nt.nodes.new("ShaderNodeMath")
+        node.operation = "MULTIPLY_ADD"
+        node.inputs[1].default_value, node.inputs[2].default_value = k, offset
+        nt.links.new(split.outputs[axis], node.inputs[0])
+        nt.links.new(node.outputs[0], join_.inputs[out])
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image, tex.interpolation, tex.extension = img, "Closest", "EXTEND"
+    emit, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(join_.outputs[0], tex.inputs[0])
+    nt.links.new(tex.outputs[0], emit.inputs[0])
+    nt.links.new(emit.outputs[0], out.inputs[0])
+    return name
+
+
 # ---- shapes. Each returns a new Blender object ----
 
 def make(name, verts, faces, mat, smooth=35):
@@ -234,9 +271,12 @@ def make(name, verts, faces, mat, smooth=35):
 
 
 def soften(obj, angle):
-    mesh = obj.data
-    mesh.shade_smooth()
-    mesh.set_sharp_from_angle(angle=math.radians(angle))
+    """Kept as the one place shading is set: always flat."""
+    obj.data.shade_flat()
+
+
+def sides_for(n):
+    return 4 if n <= 8 else 6 if n <= 13 else 8
 
 
 def edit(obj, fn):
@@ -250,8 +290,9 @@ def edit(obj, fn):
 
 
 def bevel(obj, width, segments=1, angle=30, smooth=35):
-    if width <= 0:
+    if width < 0.25:  # small roundings are left to the texture
         return obj
+    segments = 1
 
     def fn(bm):
         sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(angle)]
@@ -290,14 +331,17 @@ def tube(points, radii, mat, sides=10, up=(0, 1, 0), caps=True, smooth=40, wobbl
     rng = random.Random(seed)
     points = [V(*p) for p in points]
     verts, faces = [], []
+    sides = sides_for(sides)
+    # Flat side up; and a little wider, so a square tube fills as much as the round one would.
+    first, grow = math.pi / sides, 1.12 if sides == 4 else 1.04
     for i, p in enumerate(points):
         ahead = points[min(i + 1, len(points) - 1)] - points[max(i - 1, 0)]
         right, above = frame(ahead, up)
         r = radii[i] if isinstance(radii, (list, tuple)) else radii
         a, b = r if isinstance(r, tuple) else (r, r)
         for k in range(sides):
-            t = 2 * math.pi * k / sides
-            j = 1 + rng.uniform(-wobble, wobble)
+            t = 2 * math.pi * k / sides + first
+            j = (1 + rng.uniform(-wobble, wobble)) * grow
             verts.append(p + right * (math.cos(t) * a * j) + above * (math.sin(t) * b * j))
     n = len(points)
     for i in range(n - 1):
@@ -320,9 +364,10 @@ def lathe(a, b, profile, mat, sides=16, up=(0, 1, 0), caps=True, smooth=35):
     d = (b - a).normalized()
     right, above = frame(d, up)
     verts, faces = [], []
+    sides = max(6, sides_for(sides))
     for along, r in profile:
         for k in range(sides):
-            t = 2 * math.pi * k / sides
+            t = 2 * math.pi * k / sides + math.pi / sides
             verts.append(a + d * along + (right * math.cos(t) + above * math.sin(t)) * max(r, 1e-3))
     for i in range(len(profile) - 1):
         for k in range(sides):
@@ -351,6 +396,7 @@ def plate(outline, x0, x1, mat, edge=0.0, segments=1, smooth=35, inset=None):
 def ball(at, radii, mat, segments=12, rings=8, rot=None):
     verts, faces = [], []
     r = radii if isinstance(radii, (list, tuple)) else (radii,) * 3
+    segments, rings = (4, 2) if max(r) < 0.7 else (5, 3) if max(r) < 2 else (6, 4)
     for i in range(rings + 1):
         a = math.pi * i / rings
         for k in range(segments):
@@ -415,8 +461,26 @@ def join(objs, name, pivot=(0, 0, 0)):
     return obj
 
 
+def prism(rings, mat, up=(0, 0, 1)):
+    """A body or limb with a cut-cornered box for a cross-section. `rings`: (centre, half width, half
+    depth, how much of each corner is cut 0..0.5)."""
+    verts, faces = [], []
+    for i, (c, w, d, cut_) in enumerate(rings):
+        a, b = V(*rings[max(i - 1, 0)][0]), V(*rings[min(i + 1, len(rings) - 1)][0])
+        right, fore = frame(b - a, up)
+        x, z = w * (1 - cut_), d * (1 - cut_)
+        for px, pz in ((-x, d), (x, d), (w, z), (w, -z), (x, -d), (-x, -d), (-w, -z), (-w, z)):
+            verts.append(V(*c) + right * px + fore * pz)
+    n = len(rings)
+    for i in range(n - 1):
+        for k in range(8):
+            m = (k + 1) % 8
+            faces.append((i * 8 + k, i * 8 + m, (i + 1) * 8 + m, (i + 1) * 8 + k))
+    return make("prism", verts, faces + [tuple(range(8)), tuple(range((n - 1) * 8, n * 8))], mat)
+
+
 def fuse(objs, name, voxel, tris, smooth_steps=4, mat=None, displace=0.0, seed=0):
-    """Melt overlapping shapes into one continuous skin: voxel remesh, relax, then thin out."""
+    """Melt overlapping shapes into one skin, then cut it down to a few flat facets. For flesh only."""
     obj = join(objs, name)
     mod = obj.modifiers.new("remesh", "REMESH")
     mod.mode = "VOXEL"
@@ -438,7 +502,7 @@ def fuse(objs, name, voxel, tris, smooth_steps=4, mat=None, displace=0.0, seed=0
     if mat:
         obj.data.materials.clear()
         obj.data.materials.append(material(mat))
-    obj.data.shade_smooth()
+    obj.data.shade_flat()
     return obj
 
 
@@ -494,7 +558,7 @@ class Hand:
     """
 
     def __init__(self, centre, axis, palm, over, size, wrist, elbow, sweep=(215, 225, 225, 215), start=55,
-                 index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, squeeze=None):
+                 index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, spread=0.0):
         self.c, self.a = V(*centre), V(*axis).normalized()
         e1 = V(*palm)
         self.e1 = (e1 - self.a * e1.dot(self.a)).normalized()
@@ -503,7 +567,7 @@ class Hand:
         self.size = size
         self.wrist, self.elbow = V(*wrist), V(*elbow)
         self.scale = scale
-        self.squeeze = squeeze
+        self.spread = spread  # how far the fingers fan out towards the tips
         self.start, self.sweep, self.index = start, sweep, index
         self.thumb, self.thumb_rise = thumb, thumb_rise
 
@@ -517,55 +581,46 @@ class Hand:
         s = self.scale
         out = []
         for i in range(4):
-            along = (1.5 - i) * -1.02 * s
-            thick = (0.5, 0.52, 0.5, 0.43)[i] * s
+            along = (1.5 - i) * -1.04 * s
+            thick = (0.42, 0.44, 0.42, 0.36)[i] * s
             if i == 0 and self.index:
                 pts = [V(*p) for p in self.index]
             else:
-                pts = [self.at(lerp(self.start, self.sweep[i], k / 4), thick * 0.9, along * (1 - 0.06 * k), grip) for k in range(5)]
-            radii = [thick * f for f in (1.12, 1.0, 1.1, 0.92, 0.7)][:len(pts)]
+                pts = [self.at(lerp(self.start, self.sweep[i], k / 4), thick * 0.9, along * (1 + self.spread * k), grip) for k in range(5)]
+            radii = [thick * f for f in (1.2, 0.95, 1.14, 0.88, 0.72)][:len(pts)]
             out.append((pts, radii))
         pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), 0.55 * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
-        out.append((pts, [0.8 * s, 0.68 * s, 0.66 * s, 0.46 * s]))
+        out.append((pts, [0.74 * s, 0.56 * s, 0.6 * s, 0.4 * s]))
         return out
 
-    def build(self, name, tris=900, sleeve="coat", rotten=True, skin="skin", detail=True):
-        """[hand, extras...]: the hand as one skin, plus nails, bone and the sleeve."""
+    def build(self, name, tris=0, sleeve="coat", rotten=True, skin="skin", detail=True):
+        """[hand, extras...]: a cut-cornered palm, square fingers bent at the joints, claws, a square cuff."""
         s = self.scale
-        palm = [self.at(d, out * s, along * s) for d in (-75, -35, 0, 35, 62) for out in (0.1, 1.5) for along in (-1.95, 1.75)]
-        heel = self.at(-20, 1.3 * s, 0.6 * s)
-        shapes = [hull(palm, skin)]
-        middle = self.at(-10, 0.9 * s, 0)
-        shapes.append(tube([middle, heel.lerp(self.wrist, 0.5), self.wrist, self.wrist.lerp(self.elbow, 0.35)],
-                           [(1.7 * s, 1.3 * s), (1.45 * s, 1.2 * s), (1.2 * s, 1.1 * s), (1.45 * s, 1.35 * s)], skin, 10, up=self.a))
+        back = [self.at(d, out * s, along * s) for d, thick in ((-58, 0.9), (0, 1.35), (56, 0.8)) for out, wide in ((0.0, 2.05), (thick, 1.75)) for along in (-wide, wide * 0.92)]
+        heel = self.at(-24, 0.95 * s, 0.4 * s)
+        shapes = [hull(back, skin)]
+        shapes.append(prism([(self.at(-12, 0.7 * s, 0), 1.7 * s, 1.0 * s, 0.25), (heel.lerp(self.wrist, 0.55), 1.4 * s, 1.05 * s, 0.25), (self.wrist, 1.15 * s, 1.0 * s, 0.25),
+                             (self.wrist.lerp(self.elbow, 0.3), 1.45 * s, 1.3 * s, 0.25)], skin, up=self.a))
         digits = self.digits()
         for pts, radii in digits:
-            shapes.append(tube(pts, radii, skin, 8, up=self.a))
-            shapes.append(ball(pts[-1], radii[-1] * 1.05, skin, 8, 6))
-            shapes.append(ball(pts[2], radii[2] * 1.12, skin, 8, 6))
-            shapes.append(ball(pts[0], radii[0] * 1.2, skin, 8, 6))
-        hand = fuse(shapes, name, 0.16 * s, tris, 3, skin, displace=0.1 * s if rotten else 0)
+            shapes.append(tube(pts, [r * 1.12 for r in radii], skin, 4, up=self.a))
         extras = []
         if detail:
-            for pts, radii in digits:
+            for i, (pts, radii) in enumerate(digits):
                 tip, before = pts[-1], pts[-2]
                 ahead = (tip - before).normalized()
-                away = (tip - self.c)
-                away = (away - self.a * away.dot(self.a)).normalized() if not (pts is digits[0][0] and self.index) else V(0, 1, 0)
-                nail = tip + ahead * radii[-1] * 0.7 + away * radii[-1] * 0.55
-                extras.append(ball(nail, (0.27 * s, 0.16 * s, 0.42 * s), "nail" if rotten else "bone", 6, 4,
-                                   rot=V(0, 0, 1).rotation_difference(ahead).to_matrix()))
+                r = radii[-1] * (1.1 if rotten else 0.95)
+                extras.append(tube([tip - ahead * 0.12 * s, tip + ahead * (0.75 if rotten else 0.12) * s], [r, r * (0.25 if rotten else 0.8)], "nail" if rotten else "bone", 4, up=self.a))
             if rotten:
                 rng = random.Random(name)
-                # A couple of knuckles worn through to the bone, and open sores.
-                for i in rng.sample(range(4), 2):
-                    pts, radii = digits[i]
-                    away = (pts[2] - self.c).normalized()
-                    extras.append(ball(pts[2] + away * radii[2] * 0.5, radii[2] * 0.8, "bone", 7, 5))
-                sores = [self.at(rng.uniform(-40, 50), 1.6 * s, rng.uniform(-1.4, 1.4) * s) for _ in range(4)]
-                paint(hand, "wound", lambda c: any((c - p).length < 0.75 * s for p in sores))
-        if self.squeeze:
-            self.shape_key(hand, "Squeeze", self.digits(self.squeeze), digits)
+                pts, radii = digits[rng.randrange(1, 4)]
+                away = (pts[2] - self.c).normalized()
+                extras.append(ball(pts[2] + away * radii[2] * 0.75, radii[2] * 0.95, "bone"))
+        hand = join(shapes, name)
+        if rotten:
+            rng = random.Random(name)
+            sore = self.at(rng.uniform(-30, 30), 1.2 * s, rng.uniform(-1, 1) * s)
+            paint(hand, "wound", lambda c: (c - sore).length < 1.1 * s)
         if sleeve:
             extras += self.sleeve(sleeve, rotten, name)
         return [hand, *extras]
@@ -591,34 +646,23 @@ class Hand:
     def sleeve(self, mat, ragged, name):
         s = self.scale
         d = self.elbow - self.wrist
-        rng = random.Random(name + "sleeve")
-        pts, radii = [], []
-        for k in range(9):
-            t = 0.1 + 0.9 * k / 8
-            pts.append(self.wrist + d * t + V(rng.uniform(-0.15, 0.15), rng.uniform(-0.15, 0.15), 0))
-            fold = 1 + (0.09 if k % 2 else -0.05)
-            r = lerp(2.05, 3.5, t) * s * fold
-            radii.append((r, r * 0.95))
-        arm = tube(pts, radii, mat, 14, caps=False, wobble=0.05, seed=3, smooth=80)
-        cuff = tube([pts[0] - d.normalized() * 0.35, pts[0] + d.normalized() * 1.5], [(2.35 * s, 2.25 * s), (2.45 * s, 2.35 * s)],
-                    mat + "_dark" if mat + "_dark" in MATERIALS else mat, 14, caps=False, wobble=0.04, seed=5, smooth=80)
-        parts = []
-        for shell in (arm, cuff):
-            mod = shell.modifiers.new("thick", "SOLIDIFY")
-            mod.thickness = 0.28 * s
-            mod.offset = -1
-            activate(shell)
-            bpy.ops.object.modifier_apply(modifier=mod.name)
-            parts.append(shell)
-        if ragged:  # the cuff's edge is torn
-            edge = B(pts[0] - d.normalized() * 0.35)
-            for v in cuff.data.vertices:
-                if (v.co - edge).length < 2.6 * s and (v.co - edge).dot(B(d.normalized())) < 0.3:
-                    v.co += B(d.normalized()) * rng.uniform(0, 0.8) * s
-        return parts
+        at = lambda t: self.wrist + d * t
+        arm = prism([(at(0.12), 1.95 * s, 1.85 * s, 0.28), (at(0.4), 2.35 * s, 2.15 * s, 0.28), (at(0.62), 2.45 * s, 2.5 * s, 0.28), (at(1), 3.2 * s, 3.0 * s, 0.28)], mat, up=self.a)
+        cuff = prism([(at(0.1), 2.3 * s, 2.2 * s, 0.28), (at(0.1) + d.normalized() * 1.7 * s, 2.4 * s, 2.3 * s, 0.28)], mat + "_dark" if mat + "_dark" in MATERIALS else mat, up=self.a)
+        return [arm, cuff]
 
 
 # ---- texture baking ----
+
+def paint_over(rgb, name):
+    """The baked colours as an old game's texture: one hue per surface, in a limited number of
+    brightness steps, with only the faintest grain."""
+    rng = np.random.default_rng(len(name))
+    grain = rng.normal(0, 0.012, rgb.shape[:2])[..., None]
+    light = rgb.max(-1, keepdims=True)
+    stepped = np.round(np.clip(light * 1.06 + grain, 0, 1) * 22) / 22
+    return np.clip(rgb / np.maximum(light, 1e-3) * stepped, 0, 1)
+
 
 def bake(objs, path, size=256, wear=0.12, ao=2.5):
     """Unwrap `objs` together and bake their materials into one colour texture and one metal/smoothness
@@ -696,6 +740,8 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
         nt = material(u).node_tree
         for a, b in saved[u]:
             nt.links.new(a, b)
+        if u in GLOWS:
+            next(n for n in nt.nodes if n.type == "EMISSION").inputs["Color"].default_value = (*GLOWS[u], 1)
 
     def save(px, suffix, colour_space):
         img = bpy.data.images.new(name + suffix, size, size, alpha=True)
@@ -708,7 +754,7 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
         return img
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    colour[..., 3] = 1
+    colour = np.concatenate([paint_over(colour[..., :3], name), np.ones((size, size, 1), dtype=np.float32)], -1)
     img = save(colour, "", "sRGB")
     packed = np.zeros_like(masks)
     packed[..., 0:3] = masks[..., 0:1]
@@ -742,16 +788,16 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
 # ---- output ----
 
 def export(objs, name, armature=None):
-    os.makedirs(MODELS, exist_ok=True)
-    root = bpy.context.scene.collection
+    """An FBX for Unity: only the level props. Everything else becomes sprites (see sprites.py)."""
+    folder = os.path.join(ROOT, "unity", "Assets", "Models")
+    os.makedirs(folder, exist_ok=True)
     activate(objs[0], objs[1:])
     if armature:
         armature.select_set(True)
     bpy.ops.export_scene.fbx(
-        filepath=os.path.join(MODELS, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"},
+        filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"},
         apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y", bake_space_transform=armature is None,
         use_mesh_modifiers=armature is not None, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", path_mode="STRIP")
-    os.makedirs(SOURCES, exist_ok=True)
     tris = sum(len(p.vertices) - 2 for o in objs if o.type == "MESH" for p in o.data.polygons)
     print(f"EXPORTED {name}: {tris} triangles, {len(objs)} pieces")
 
@@ -775,9 +821,9 @@ def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, p
     world = scene.world or bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.2, 0.19, 0.18, 1)
+    world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.045, 0.06, 1)
     extras = []
-    for direction, energy, colour in (((1, 1.4, -0.6), 4, (1, 0.9, 0.75)), ((-1, 0.4, -0.8), 1.6, (0.6, 0.75, 1)), ((0, 0.6, 1), 2.5, (1, 0.8, 0.6))):
+    for direction, energy, colour in (((0.5, 1.2, 0.7), 5.5, (1, 0.86, 0.66)), ((-1, 0.6, -0.9), 3.6, (1, 0.8, 0.6)), ((1, 0.1, -0.6), 1.3, (0.45, 0.6, 1))):
         light = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         light.data.energy = energy
         light.data.color = colour
@@ -799,9 +845,19 @@ def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, p
     shots = []
     os.makedirs(PREVIEWS, exist_ok=True)
     for i, view in enumerate(views):
-        d = B(view).normalized()
-        cam.location = centre + d * radius * pad / math.sin(cam.data.angle / 2)
-        cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        close = pad
+        if view[0] == "eye":  # as the player sees it: ("eye", where the model is from the eye, its scale)
+            cam.location = B(V(*view[1]) * (-1 / view[2]))
+            cam.rotation_euler = B((0, 0, -1)).to_track_quat("Z", "Y").to_euler()
+            cam.data.angle = math.radians(60)
+        else:
+            if len(view) == 4:  # (x, y, z, how close)
+                close = view[3]
+            cam.data.angle = math.radians(35)
+            d = B(view[:3]).normalized()
+            target = B((0, 0, 0)) if len(view) == 4 else centre
+            cam.location = target + d * radius * close / math.sin(cam.data.angle / 2)
+            cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
         path = os.path.join(PREVIEWS, f"_{name}_{i}.png")
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
