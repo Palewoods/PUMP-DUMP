@@ -1,0 +1,113 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PumpDump
+{
+    /// Clear a level and you pick one: the next level (of two) of a weapon or of your perk. They last
+    /// for the run and start again from the title screen.
+    public class Upgrades
+    {
+        public const int MaxLevel = 2;
+        public const float BloodletterHeal = 10, BloodletterBlood = 0.08f, RicochetRange = 1200, BoomstickShove = 650, QuadDamage = 0.55f;
+        public const int Pierce = 3;
+        /// Homing rockets: how far off their heading they look (degrees), and how fast they turn (radians/s).
+        public const float HomingCone = 70, HomingTurn = 4;
+        public const float FrenzyBlood = 0.2f;
+
+        readonly int[] weapons = new int[5];
+        Perk perk;
+        int perkLevel;
+
+        public int Level(WeaponKind kind) => weapons[(int)kind];
+        public bool Has(WeaponKind kind, int level) => Level(kind) >= level;
+        public int Level(Perk p) => p != Perk.None && p == perk ? perkLevel : 0;
+
+        /// One thing to upgrade: a weapon, or (perk set) a perk.
+        public struct Offer
+        {
+            public WeaponKind weapon;
+            public Perk perk;
+            public string thing, name, what;
+            public int level;
+        }
+
+        public List<Offer> Offers(Perk current)
+        {
+            var offers = new List<Offer>();
+            for (var kind = WeaponKind.Machete; kind <= WeaponKind.Launcher; kind++)
+                if (Level(kind) < MaxLevel)
+                {
+                    var (name, what) = Describe(kind, Level(kind) + 1);
+                    offers.Add(new Offer { weapon = kind, thing = Weapons.Name(kind), name = name, what = what, level = Level(kind) + 1 });
+                }
+            if (current != Perk.None && Level(current) < MaxLevel)
+            {
+                var (name, what) = Describe(current, Level(current) + 1);
+                offers.Add(new Offer { perk = current, thing = HeartRules.Name(current), name = name, what = what, level = Level(current) + 1 });
+            }
+            return offers;
+        }
+
+        public void Take(Offer offer)
+        {
+            if (offer.perk == Perk.None) weapons[(int)offer.weapon] = Mathf.Min(weapons[(int)offer.weapon] + 1, MaxLevel);
+            else
+            {
+                perkLevel = Mathf.Min(Level(offer.perk) + 1, MaxLevel);
+                perk = offer.perk;
+            }
+        }
+
+        public MeleeTuning Machete(WeaponsTuning t) => !Has(WeaponKind.Machete, 1) ? t.machete : new MeleeTuning
+        {
+            damage = t.machete.damage * 1.6f, reach = t.machete.reach + 40, arc = Mathf.Max(t.machete.arc, 110), interval = t.machete.interval,
+        };
+
+        /// A bullet gun's numbers with this run's upgrades. Null for the machete and the launcher.
+        public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
+        {
+            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.TommyGun => t.tommyGun, _ => null };
+            if (gun == null || Level(kind) == 0) return gun;
+            gun = gun.Copy();
+            if (kind == WeaponKind.Revolver)
+            {
+                gun.automatic = true;
+                gun.interval *= 0.55f;
+            }
+            else gun.magazine *= 2;
+            if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.TommyGun => 1.2f, _ => 1 };
+            return gun;
+        }
+
+        public float BloodlustHeal(HeartTuning t) => t.bloodlustHeal * (Level(Perk.Bloodlust) >= 1 ? 1.75f : 1);
+        public float PulseRadius(HeartTuning t) => t.pulseRadius * (Level(Perk.Pulse) >= 1 ? 1.5f : 1);
+        public float PulseDamage(HeartTuning t) => t.pulseDamage * (Level(Perk.Pulse) >= 1 ? 1.75f : 1);
+        public float PulseCooldown(HeartTuning t) => t.pulseCooldown * (Level(Perk.Pulse) >= 2 ? 0.45f : 1);
+        public float ReviveHealth(HeartTuning t) => Level(Perk.SecondHeart) >= 1 ? 1 : t.secondHeartHealth;
+        public int Revives => Level(Perk.SecondHeart) >= 2 ? 2 : 1;
+
+        public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
+        {
+            (WeaponKind.Machete, 1) => ("CLEAVER", "A heavier blade. Hits much harder and reaches further, in a wider arc."),
+            (WeaponKind.Machete, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
+            (WeaponKind.Revolver, 1) => ("FAN THE HAMMER", "Hold the trigger to empty it, nearly twice as fast."),
+            (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),
+            (WeaponKind.Shotgun, 1) => ("QUAD BARREL", "Four barrels: four shots before a reload."),
+            (WeaponKind.Shotgun, _) => ("BOOMSTICK", "Harder-hitting shells, and every shot throws you backwards. Shoot the floor to fly."),
+            (WeaponKind.TommyGun, 1) => ("BIG DRUM", "A 100-round drum."),
+            (WeaponKind.TommyGun, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
+            (_, 1) => ("QUAD LAUNCHER", "Four barrels: every shot fires four rockets at once."),
+            _ => ("HOMING ROCKETS", "Rockets lock on to whoever's in front of them and chase them down."),
+        };
+
+        public static (string name, string what) Describe(Perk perk, int level) => (perk, level) switch
+        {
+            (Perk.Bloodlust, 1) => ("FEAST", "Kills heal you nearly twice as much."),
+            (Perk.Bloodlust, _) => ("FRENZY", "Kills also put blood back in your heart."),
+            (Perk.Pulse, 1) => ("SHOCKWAVE", "Pulses reach half as far again, and hit much harder."),
+            (Perk.Pulse, _) => ("QUICKENING", "Pulse more than twice as often."),
+            (_, 1) => ("STRONG HEART", "Your second heart brings you back at full health."),
+            _ => ("THIRD HEART", "Come back twice in each level, not once."),
+        };
+    }
+}

@@ -10,6 +10,7 @@ that into Blender's axes, chosen so the FBX comes into Unity with the same numbe
 import math
 import os
 import random
+import shutil
 
 import bmesh
 import bpy
@@ -105,6 +106,20 @@ MATERIALS = {
     "rubber": ((0.014, 0.013, 0.013), (0.008, 0.008, 0.008), 0.5, 0.0, 0.2, (0.05, 0.05, 0.05), 0.5),
     "glass": ((0.02, 0.028, 0.036), (0.012, 0.016, 0.022), 0.3, 0.2, 0.85, None, 0.4),
     "canvas": ((0.3, 0.24, 0.15), (0.2, 0.155, 0.095), 0.2, 0.0, 0.1, None, 0.9),
+    "paint_car_red": ((0.1, 0.008, 0.01), None, 1, 0, 0.6, None, 0),
+    "paint_car_blue": ((0.012, 0.026, 0.062), None, 1, 0, 0.6, None, 0),
+    "paint_car_green": ((0.012, 0.045, 0.027), None, 1, 0, 0.6, None, 0),
+    "paint_car_ochre": ((0.42, 0.3, 0.13), None, 1, 0, 0.6, None, 0),
+    "chrome": ((0.5, 0.48, 0.45), None, 1, 1, 0.8, None, 0),
+    "primer": ((0.2, 0.19, 0.175), None, 0.07, 0.1, 0.2, (0.26, 0.11, 0.05), 0.9),
+    "deadskin": ((0.47, 0.52, 0.4), None, 1, 0, 0.3, None, 0),
+    "denim": ((0.04, 0.075, 0.17), None, 1, 0, 0.1, None, 0),
+    "lid": ((0.19, 0.23, 0.2), None, 1, 0, 0.35, None, 0),
+    "bag_grey": ((0.3, 0.31, 0.33), None, 1, 0, 0.6, None, 0),
+    "bag_pink": ((0.5, 0.2, 0.17), None, 1, 0, 0.6, None, 0),
+    "gore": ((0.13, 0.004, 0.006), None, 1, 0, 0.9, None, 0),
+    "enamel": ((0.62, 0.55, 0.4), None, 1, 0, 0.5, None, 0),
+    "bag": ((0.012, 0.012, 0.014), None, 0.4, 0.0, 0.62, None, 0.7),
     "clockface": ((0.75, 0.66, 0.42), (0.6, 0.5, 0.3), 0.1, 0.0, 0.3, None, 0.6),
 }
 
@@ -316,6 +331,46 @@ def box(at, size, mat, rot=None, edge=None, segments=1, taper=None):
     return bevel(obj, min(size) * 0.12 if edge is None else edge, segments)
 
 
+def loft(sections, mat, edge=1.0):
+    """A shell through closed rings of game-axes points, all the same length."""
+    n = len(sections[0])
+    verts = [V(*p) for ring in sections for p in ring]
+    faces = [(i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k) for i in range(len(sections) - 1) for k in range(n)]
+    obj = make("loft", verts, faces + [tuple(range(n)), tuple(range((len(sections) - 1) * n, len(sections) * n))], mat)
+    edit(obj, lambda bm: None)  # normals outwards
+    return bevel(obj, edge, angle=28)
+
+
+def curve(keys, step):
+    """Rows of numbers, smoothly joined and evenly sampled along the first column: panels need this, because
+    hand-placed cross-sections leave facets that read as crumpled paper."""
+    keys = np.array(sorted(keys), float)
+    x = keys[:, 0]
+    at = np.linspace(x[0], x[-1], max(2, round((x[-1] - x[0]) / step)) + 1)
+    slope = np.gradient(keys, x, axis=0)
+    i = np.clip(np.searchsorted(x, at, "right") - 1, 0, len(x) - 2)
+    h = (x[i + 1] - x[i])[:, None]
+    t = (at - x[i])[:, None] / h
+    rows = (2 * t**3 - 3 * t**2 + 1) * keys[i] + (t**3 - 2 * t**2 + t) * h * slope[i] + (3 * t**2 - 2 * t**3) * keys[i + 1] + (t**3 - t**2) * h * slope[i + 1]
+    return [tuple(float(v) for v in r) for r in rows]
+
+
+def panel(obj, angle=38):
+    """Shade broad curves as one surface, and keep a hard line only where it folds more than `angle`."""
+    obj.data.shade_smooth()
+    obj.data.set_sharp_from_angle(angle=math.radians(angle))
+    return obj
+
+
+def hand(palm, fingers, thumb, mat="deadskin", thick=1.5):
+    """`palm`: prism rings from the forearm to the knuckles. `fingers`, `thumb`: points along each."""
+    parts = [panel(prism(palm, mat), 50)]
+    for pts in (*fingers, thumb):
+        n = len(pts) - 1
+        parts.append(panel(tube(pts, [thick * f for f in (1.08, 1.16, 0.98, 0.72)[:n] + (0.5,)] if n < 4 else [thick * f for f in (1.05, 1.18, 0.98, 0.98, 0.55)], mat, 13), 50))
+    return parts
+
+
 def frame(direction, up=(0, 1, 0)):
     """Two unit vectors across `direction`: roughly right and up."""
     d = V(*direction).normalized()
@@ -358,13 +413,14 @@ def cyl(a, b, r, mat, sides=14, r2=None, edge=0.0, up=(0, 1, 0)):
     return bevel(obj, edge, angle=50) if edge else obj
 
 
-def lathe(a, b, profile, mat, sides=16, up=(0, 1, 0), caps=True, smooth=35):
-    """Spun around the line a to b: `profile` is (distance along, radius) pairs."""
+def lathe(a, b, profile, mat, sides=16, up=(0, 1, 0), caps=True, smooth=35, exact=0):
+    """Spun around the line a to b: `profile` is (distance along, radius) pairs. `exact`: this many sides,
+    for things like wheels that must read as round."""
     a, b = V(*a), V(*b)
     d = (b - a).normalized()
     right, above = frame(d, up)
     verts, faces = [], []
-    sides = max(6, sides_for(sides))
+    sides = exact or max(6, sides_for(sides))
     for along, r in profile:
         for k in range(sides):
             t = 2 * math.pi * k / sides + math.pi / sides
@@ -664,9 +720,10 @@ def paint_over(rgb, name):
     return np.clip(rgb / np.maximum(light, 1e-3) * stepped, 0, 1)
 
 
-def bake(objs, path, size=256, wear=0.12, ao=2.5):
+def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0):
     """Unwrap `objs` together and bake their materials into one colour texture and one metal/smoothness
-    texture, then leave them with a single material named after the file. Glowing materials stay."""
+    texture, then leave them with a single material named after the file. Glowing materials stay.
+    With `decals` (a list, even an empty one) the surfaces are painted by weather.py instead."""
     objs = [o for o in objs if o.type == "MESH"]
     name = os.path.basename(path)
     scene = bpy.context.scene
@@ -723,7 +780,73 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
         bpy.data.images.remove(img)
         return px.reshape(size, size, 4)
 
-    colour = shoot("_c", "sRGB")
+    def survey():
+        """The model measured in texture space, for weather.py. Game axes."""
+        def probe(label, build):
+            img = bpy.data.images.new(name + label, size, size, alpha=False, float_buffer=True)
+            img.colorspace_settings.name = "Non-Color"
+            undo = []
+            for k, u in enumerate(sorted(used)):
+                nt = material(u).node_tree
+                emit = next(n for n in nt.nodes if n.type == "EMISSION")
+                links = [(l.from_socket, l.to_socket) for l in nt.links if l.to_node == emit]
+                for l in [l for l in nt.links if l.to_node == emit]:
+                    nt.links.remove(l)
+                before = set(nt.nodes)
+                was = tuple(emit.inputs["Color"].default_value)
+                result = build(nt, k)
+                if isinstance(result, tuple):
+                    emit.inputs["Color"].default_value = result
+                else:
+                    nt.links.new(result, emit.inputs["Color"])
+                node = nt.nodes.new("ShaderNodeTexImage")
+                node.image = img
+                nt.nodes.active = node
+                undo.append((nt, emit, links, before, was))
+            activate(objs[0], objs[1:])
+            bpy.ops.object.bake(type="EMIT", margin=3, use_clear=True)
+            for nt, emit, links, before, was in undo:
+                for n in [n for n in nt.nodes if n not in before]:
+                    nt.nodes.remove(n)
+                emit.inputs["Color"].default_value = was
+                for a, b in links:
+                    nt.links.new(a, b)
+            px = np.empty(size * size * 4, dtype=np.float32)
+            img.pixels.foreach_get(px)
+            bpy.data.images.remove(img)
+            return px.reshape(size, size, 4)[..., :3].astype(float)
+
+        geometry = lambda out: lambda nt, k: nt.nodes.new("ShaderNodeNewGeometry").outputs[out]
+
+        def corners(nt, k):
+            bevel, geo, dot = nt.nodes.new("ShaderNodeBevel"), nt.nodes.new("ShaderNodeNewGeometry"), nt.nodes.new("ShaderNodeVectorMath")
+            bevel.samples = 8
+            bevel.inputs["Radius"].default_value = wear
+            dot.operation = "DOT_PRODUCT"
+            nt.links.new(bevel.outputs[0], dot.inputs[0])
+            nt.links.new(geo.outputs["Normal"], dot.inputs[1])
+            return dot.outputs["Value"]
+
+        def nooks(nt, k):
+            node = nt.nodes.new("ShaderNodeAmbientOcclusion")
+            node.samples = 8
+            node.inputs["Distance"].default_value = ao
+            return node.outputs["AO"]
+
+        game = lambda v: np.stack([-v[..., 0], v[..., 2], -v[..., 1]], -1)
+        scene.cycles.samples = 1
+        pos, nrm = game(probe("_p", geometry("Position"))), game(probe("_n", geometry("Normal")))
+        ids = np.round(probe("_i", lambda nt, k: ((k + 1) / 64,) * 3 + (1,))[..., 0] * 64).astype(int) - 1
+        scene.cycles.samples = 32
+        edge, dark = probe("_e", corners)[..., 0], probe("_a", nooks)[..., 0]
+        return {"pos": pos, "nrm": nrm, "ids": ids, "edge": np.clip((1 - edge) * 5, 0, 1), "ao": dark}
+
+    if decals is not None:
+        import weather
+        names = sorted(used)
+        table = {**MATERIALS, **{g: (c, None, 1, 0, 0) for g, c in GLOWS.items()}}
+        rgb, metal_map, smooth_map = weather.paint(survey(), names, table, decals, scale, len(name))
+    colour = shoot("_c", "sRGB") if decals is None else None
     # Second pass: metal and smoothness as flat colours.
     saved = {}
     for u in used:
@@ -754,12 +877,26 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
         return img
 
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    colour = np.concatenate([paint_over(colour[..., :3], name), np.ones((size, size, 1), dtype=np.float32)], -1)
+    if decals is None:
+        rgb = paint_over(colour[..., :3], name)
+    colour = np.concatenate([rgb, np.ones((size, size, 1))], -1)
     img = save(colour, "", "sRGB")
     packed = np.zeros_like(masks)
     packed[..., 0:3] = masks[..., 0:1]
     packed[..., 3] = masks[..., 1]
-    save(packed, "_m", "Non-Color")
+    if decals is not None:
+        packed[..., 0:3], packed[..., 3] = metal_map[..., None], smooth_map
+    shine = save(packed, "_m", "Non-Color")
+
+    if decals is not None:  # keep this alike from prop to prop
+        world = sum(p.area for o in objs for p in o.data.polygons)
+        flat = 0
+        for o in objs:
+            uv = o.data.uv_layers.active.data
+            for p in o.data.polygons:
+                c = [uv[i].uv for i in p.loop_indices]
+                flat += abs(sum(c[i].x * c[i - 1].y - c[i - 1].x * c[i].y for i in range(len(c)))) / 2
+        print(f"DENSITY {name}: {size * math.sqrt(flat / world):.2f} pixels per unit")
 
     # One material for the lot, showing the bake.
     baked = bpy.data.materials.new(name)
@@ -771,6 +908,12 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5):
     tex.interpolation = "Closest"
     nt.links.new(tex.outputs[0], bsdf.inputs["Base Color"])
     bsdf.inputs["Roughness"].default_value = 0.6
+    if decals is not None:
+        gloss, rough = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeInvert")
+        gloss.image, gloss.interpolation = shine, "Closest"
+        nt.links.new(gloss.outputs["Color"], bsdf.inputs["Metallic"])
+        nt.links.new(gloss.outputs["Alpha"], rough.inputs["Color"])
+        nt.links.new(rough.outputs[0], bsdf.inputs["Roughness"])
     for o in objs:
         slots = [m.name.split(".")[0] if m else "" for m in o.data.materials]
         glows = [n for n in dict.fromkeys(slots) if n in GLOWS]
@@ -798,6 +941,7 @@ def export(objs, name, armature=None):
         filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"},
         apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y", bake_space_transform=armature is None,
         use_mesh_modifiers=armature is not None, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", path_mode="STRIP")
+    shutil.copy(os.path.join(SOURCES, name + ".png"), os.path.join(folder, name + ".png"))
     tris = sum(len(p.vertices) - 2 for o in objs if o.type == "MESH" for p in o.data.polygons)
     print(f"EXPORTED {name}: {tris} triangles, {len(objs)} pieces")
 
@@ -806,7 +950,7 @@ def save_blend(name):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SOURCES, name + ".blend"), compress=True)
 
 
-def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, pad=1.1):
+def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, pad=1.1, ground=False):
     """Renders of `objs` from a few directions (game axes, from the target towards the eye)."""
     scene = bpy.context.scene
     for engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
@@ -821,12 +965,40 @@ def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, p
     world = scene.world or bpy.data.worlds.new("w")
     scene.world = world
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.045, 0.06, 1)
+    nt = world.node_tree
+    if "sky" not in nt.nodes:  # a dusk sky, so metal and wet surfaces have something to reflect
+        coords, split, ramp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeValToRGB")
+        ramp.name = "sky"
+        nt.links.new(coords.outputs["Generated"], split.inputs[0])
+        nt.links.new(split.outputs[2], ramp.inputs[0])
+        stops = ramp.color_ramp.elements
+        stops[0].color, stops[1].color = (0.03, 0.025, 0.03, 1), (0.05, 0.06, 0.1, 1)
+        for at, c in ((0.02, (0.9, 0.42, 0.16, 1)), (0.16, (0.32, 0.17, 0.14, 1)), (0.4, (0.07, 0.07, 0.11, 1))):
+            stops.new(at).color = c
+        # ...that the camera itself doesn't see.
+        path, pick = nt.nodes.new("ShaderNodeLightPath"), nt.nodes.new("ShaderNodeMix")
+        pick.data_type = "RGBA"
+        sides = [i for i in pick.inputs if i.type == "RGBA"]
+        sides[1].default_value = (0.022, 0.019, 0.023, 1)
+        nt.links.new(path.outputs["Is Camera Ray"], pick.inputs[0])
+        nt.links.new(ramp.outputs[0], sides[0])
+        nt.links.new(next(o for o in pick.outputs if o.type == "RGBA"), next(n for n in nt.nodes if n.type == "BACKGROUND").inputs[0])
+    if ground:  # light coming back up off the road
+        nt.nodes["sky"].color_ramp.elements[0].color = (0.16, 0.13, 0.12, 1)
     extras = []
+    if ground:  # stood on wet tarmac, to see how it sits
+        slab = make("ground", [(-4000, 0, -4000), (4000, 0, -4000), (4000, 0, 4000), (-4000, 0, 4000)], [(0, 1, 2, 3)], None)
+        look = bpy.data.materials.new("ground")
+        look.use_nodes = True
+        bsdf = next(n for n in look.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        bsdf.inputs["Base Color"].default_value, bsdf.inputs["Roughness"].default_value = (0.03, 0.028, 0.03, 1), 0.85
+        slab.data.materials.append(look)
+        extras.append(slab)
     for direction, energy, colour in (((0.5, 1.2, 0.7), 5.5, (1, 0.86, 0.66)), ((-1, 0.6, -0.9), 3.6, (1, 0.8, 0.6)), ((1, 0.1, -0.6), 1.3, (0.45, 0.6, 1))):
         light = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
         light.data.energy = energy
         light.data.color = colour
+        light.data.angle = 0.25 if ground else 0.01
         light.rotation_euler = B(direction).to_track_quat("Z", "Y").to_euler()
         scene.collection.objects.link(light)
         extras.append(light)

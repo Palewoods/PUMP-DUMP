@@ -1,0 +1,80 @@
+using UnityEngine;
+
+namespace PumpDump
+{
+    /// Your heart. You're a zombie, so it doesn't beat by itself: it holds a measure of blood that
+    /// drains away, and you keep it going by pulling it out (Q) and squeezing it (fire). Run dry and
+    /// you flatline: health drains until you beat it again.
+    public class HeartRules
+    {
+        /// 1 full, 0 empty.
+        public float blood = 1;
+        /// In your hand, so your weapons are put away.
+        public bool held;
+        public float sinceSqueeze = 10, sincePulse = 10, sinceBeat = 10;
+        public int bpm = 30;
+
+        public bool Flatlined => blood <= 0;
+
+        public void Drain(float dt, float lasts) => blood = Mathf.Max(blood - dt / Mathf.Max(lasts, 0.01f), 0);
+
+        /// Returns whether it did any good (the heart wasn't already full).
+        public bool Squeeze(float amount)
+        {
+            var was = blood;
+            blood = Mathf.Min(blood + amount, 1);
+            sinceSqueeze = 0;
+            return blood > was;
+        }
+
+        /// How much of the heart rate's boosts you're getting.
+        public float Power(float fullAbove) => Mathf.Clamp01(blood / Mathf.Max(fullAbove, 1e-3f));
+
+        public static string Name(Perk perk) => perk switch { Perk.Bloodlust => "BLOODLUST", Perk.Pulse => "PULSE", Perk.SecondHeart => "SECOND HEART", _ => "" };
+
+        public static string Describe(Perk perk, HeartTuning t) => perk switch
+        {
+            Perk.Bloodlust => $"Every kill heals you {t.bloodlustHeal:0}.",
+            Perk.Pulse => $"Squeezing your heart when it needs it blasts everything close around you. Once every {t.pulseCooldown:0} s.",
+            _ => $"The first time you die, you get back up with {t.secondHeartHealth * 100:0}% health.",
+        };
+    }
+
+    /// The player's health.
+    public class Health
+    {
+        /// Seconds without being hurt before it starts coming back, and how fast.
+        public const float RegenDelay = 4, RegenRate = 10;
+
+        public float current = 100, max = 100;
+        public float sinceHurt, flash;
+
+        /// Losing it without being hit (flatlining): no flash, but no healing while it goes on.
+        public void Bleed(float amount)
+        {
+            current -= amount;
+            sinceHurt = 0;
+        }
+
+        public void Hit(float damage)
+        {
+            Bleed(damage);
+            flash = 1;
+        }
+
+        public void Heal(float amount) => current = Mathf.Min(current + amount, max);
+
+        public void Tick(float dt)
+        {
+            sinceHurt += dt;
+            if (sinceHurt > RegenDelay) Heal(RegenRate * dt);
+        }
+
+        public void Reset(float health, float maximum)
+        {
+            max = maximum;
+            current = Mathf.Min(health, maximum);
+            sinceHurt = 0;
+        }
+    }
+}
