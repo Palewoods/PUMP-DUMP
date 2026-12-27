@@ -53,7 +53,7 @@ def drip(at, length, width=1.2):
 
 
 # (metal, smoothness) by material: far enough apart that light alone tells them apart.
-FINISH = {"paint": (0, 0.62), "bare": (1, 0.72), "rust": (0, 0.06), "chrome": (0.55, 0.82), "steel": (1, 0.8), "darksteel": (0.9, 0.42), "iron": (0.6, 0.25), "brass": (1, 0.78), "wood": (0, 0.16), "crate": (0, 0.12),
+FINISH = {"paint": (0, 0.62), "bare": (1, 0.72), "rust": (0, 0.06), "chrome": (0.55, 0.82), "steel": (1, 0.8), "darksteel": (0.9, 0.42), "iron": (0.6, 0.25), "brass": (1, 0.78), "wood": (0, 0.16), "stave": (0, 0.16), "crate": (0, 0.12),
           "glass": (0, 0.96), "rubber": (0, 0.2), "primer": (0, 0.1), "canvas": (0, 0.05), "leather": (0, 0.4), "bag": (0, 0.7), "clockface": (0, 0.9), "red": (0, 0.88), "bone": (0, 0.35), "gore": (0, 0.93), "enamel": (0, 0.55), "skin": (0, 0.3), "deadskin": (0, 0.3), "denim": (0, 0.08), "lid": (0, 0.38), "bag_grey": (0, 0.66), "bag_pink": (0, 0.66), "black": (0, 0.05), "concrete": (0, 0.08)}
 
 
@@ -86,7 +86,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1):
         rgb[here] = srgb(colours[n][0])
         shine(here, FINISH.get("paint" if n.startswith("paint_") else n, (colours[n][3], colours[n][4])))
         painted |= here & n.startswith(PAINTED)
-        wooden |= here & (n in ("wood", "crate"))
+        wooden |= here & (n in ("wood", "crate", "stave"))
         chrome |= here & (n in ("steel", "darksteel", "iron", "brass"))
     # A soft fall of light from top to bottom, as if brushed in: it shapes big plain panels.
     rgb *= (0.9 + 0.12 * step(0, height.max(), height) + 0.07 * (broad - 0.5))[..., None]
@@ -98,9 +98,11 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1):
             rgb = np.where((ids == i)[..., None], sky, rgb)
     if wooden.any():  # long quiet grain, along each board's own length
         axis = np.abs(nrm).argmax(-1)
+        upright = np.isin(ids, [i for i, n in enumerate(names) if n == "stave"])
+        rgb = np.where(upright[..., None], rgb * (0.84 + 0.26 * value(p, (2, 0.05, 2), seed + 43))[..., None], rgb)
         for k, f in enumerate(((3, 1.3, 0.05), (0.05, 3, 1.3), (0.05, 1.3, 3))):
             g = value(p, f, seed + 40 + k)
-            here = wooden & (axis == k)
+            here = wooden & (axis == k) & ~upright
             rgb = np.where(here[..., None], rgb * (0.84 + 0.26 * g)[..., None], rgb)
 
     for d in decals:

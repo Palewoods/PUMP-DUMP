@@ -95,6 +95,7 @@ MATERIALS = {
     "webbing": ((0.055, 0.048, 0.026), (0.034, 0.029, 0.016), 0.6, 0.0, 0.2, (0.15, 0.13, 0.08), 0.8),
     "trousers": ((0.05, 0.043, 0.034), (0.03, 0.026, 0.02), 0.3, 0.0, 0.12, (0.1, 0.09, 0.07), 0.9),
     "helmet": ((0.06, 0.072, 0.034), (0.04, 0.046, 0.023), 0.4, 0.3, 0.3, (0.25, 0.25, 0.2), 0.8),
+    "stave": ((0.24, 0.105, 0.04), None, 1, 0, 0.16, None, 0),
     "crate": ((0.36, 0.2, 0.085), (0.22, 0.115, 0.045), 0.12, 0.0, 0.15, (0.52, 0.35, 0.18), 0.9),
     "paint_red": ((0.32, 0.055, 0.025), (0.21, 0.035, 0.018), 0.07, 0.3, 0.3, (0.26, 0.1, 0.045), 0.9),
     "paint_blue": ((0.045, 0.1, 0.2), (0.03, 0.065, 0.135), 0.07, 0.3, 0.3, (0.24, 0.1, 0.05), 0.9),
@@ -381,12 +382,12 @@ def frame(direction, up=(0, 1, 0)):
     return right, d.cross(right).normalized()
 
 
-def tube(points, radii, mat, sides=10, up=(0, 1, 0), caps=True, smooth=40, wobble=0.0, seed=0):
+def tube(points, radii, mat, sides=10, up=(0, 1, 0), caps=True, smooth=40, wobble=0.0, seed=0, exact=0):
     """A tube through `points`. `radii`: one per point, a number or (across, up). `wobble` dents it."""
     rng = random.Random(seed)
     points = [V(*p) for p in points]
     verts, faces = [], []
-    sides = sides_for(sides)
+    sides = exact or sides_for(sides)
     # Flat side up; and a little wider, so a square tube fills as much as the round one would.
     first, grow = math.pi / sides, 1.12 if sides == 4 else 1.04
     for i, p in enumerate(points):

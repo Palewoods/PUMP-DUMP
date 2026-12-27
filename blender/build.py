@@ -13,7 +13,7 @@ import importlib
 import lib
 
 models = {}
-for module in ("weapons", "heart", "characters", "props", "car", "hands"):
+for module in ("weapons", "heart", "characters", "props", "scenery", "car", "hands"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), module + ".py")):
         models.update(importlib.import_module(module).ALL)
 wanted = sys.argv[sys.argv.index("--") + 1:]
