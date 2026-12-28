@@ -66,6 +66,23 @@ namespace PumpDump
         }
 
         [Test]
+        public void Every_setting_is_kept_under_a_name_of_its_own_and_can_be_changed()
+        {
+            var seen = new System.Collections.Generic.HashSet<string>();
+            foreach (var (_, all) in Settings.Pages)
+                foreach (var one in all)
+                {
+                    Assert.IsTrue(seen.Add(one.key), one.key);
+                    float was = one.Value, along = one.Along;
+                    one.Turn(along < 1 ? 1 : -1);
+                    Assert.AreNotEqual(was, one.Value, one.key);
+                    one.Value = was;
+                    Assert.AreEqual(was, one.Value, 1e-4f, one.key);
+                    Assert.IsNotEmpty(one.Says);
+                }
+        }
+
+        [Test]
         public void Everybody_given_a_look_has_a_model()
         {
             foreach (var level in Levels.All)

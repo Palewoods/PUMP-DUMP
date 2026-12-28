@@ -14,7 +14,9 @@ namespace PumpDump
         /// The heart's aim assist steers rockets too: this many times its angle, at this rate per degree.
         const float RocketCone = 4, RocketTurn = 0.12f;
         /// Where bullets seem to come from, relative to the eye.
-        static readonly Vector3 Muzzle = new(6, -5, 28);
+        static Vector3 Muzzle => new(Settings.Side switch { Side.Right => 7, Side.Centre => 0, _ => -7 }, -5, 28);
+        /// Which way the spent cases go.
+        static int Out => Settings.Side == Side.Left ? -1 : 1;
 
         public WeaponKind current;
         readonly bool[] owned = new bool[5];
@@ -147,7 +149,7 @@ namespace PumpDump
             var eye = Game.I.Player.Eye;
             for (var i = 0; i < count; i++)
             {
-                Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint(8 + i, -12, 18), eye.right * Random.Range(40, 130) + Vector3.up * Random.Range(110, 210) + Game.I.Player.State.velocity);
+                Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint((8 + i) * Out, -12, 18), eye.right * Out * Random.Range(40, 130) + Vector3.up * Random.Range(110, 210) + Game.I.Player.State.velocity);
                 Sfx.Play(current == WeaponKind.Shotgun ? "Shell" : "Brass", 0.6f, 0.15f, 0.4f + i * 0.07f);
             }
         }
@@ -222,7 +224,7 @@ namespace PumpDump
             var game = Game.I;
             Sfx.Play(current switch { WeaponKind.Revolver => "Revolver", WeaponKind.Rifle => "Automatic", _ => "Shotgun" });
             if (current == WeaponKind.Rifle) Sfx.Play("Brass", 0.35f, 0.15f, 0.45f);
-            if (current == WeaponKind.Rifle) Fx.I.Casing("Casing", eye.TransformPoint(9, -7, 20), eye.right * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
+            if (current == WeaponKind.Rifle) Fx.I.Casing("Casing", eye.TransformPoint(9 * Out, -7, 20), eye.right * Out * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
             var damage = gun.damage * game.Boosts.damage;
             var pierce = current == WeaponKind.Rifle && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;
             var ricochet = current == WeaponKind.Revolver && game.Upgrades.Has(current, 2);

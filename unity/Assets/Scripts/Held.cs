@@ -63,8 +63,17 @@ namespace PumpDump
             public Material[] paint;
         }
 
+        /// How much further out than in firstperson.py each rests, unless you hold them in the centre. The heart is in your
+        /// other hand.
+        static readonly (string name, Vector3 by)[] Out =
+        {
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Heart", new Vector3(-3.7f, 1.6f, 1.2f)),
+        };
+
         static readonly Dictionary<string, Poses> read = new();
         readonly Dictionary<string, Weapon> weapons = new();
+        /// Turned inside out, as in a mirror, when you're left-handed.
+        Transform hands;
         Transform flash;
         Light lamp;
         Material fire;
@@ -92,6 +101,8 @@ namespace PumpDump
             world.cullingMask &= ~(1 << Layer);
             var held = new GameObject("Held").AddComponent<Held>();
             held.transform.SetParent(world.transform, false);
+            held.hands = new GameObject("Hands").transform;
+            held.hands.SetParent(held.transform, false);
             var camera = held.gameObject.AddComponent<Camera>();
             camera.fieldOfView = Lens;
             camera.nearClipPlane = 0.5f;
@@ -132,7 +143,7 @@ namespace PumpDump
             quad.name = "Flash";
             quad.layer = Layer;
             held.flash = quad.transform;
-            held.flash.SetParent(held.transform, false);
+            held.flash.SetParent(held.hands, false);
             var look = quad.GetComponent<Renderer>();
             look.material = Kit.I.muzzle;
             held.fire = look.material;
@@ -144,7 +155,7 @@ namespace PumpDump
             if (weapons.TryGetValue(name, out var weapon)) return weapon;
             var asset = Array.Find(Kit.I.held, h => h.name == name);
             weapon = weapons[name] = new Weapon { root = new GameObject(name).transform, poses = Read(name) };
-            weapon.root.SetParent(transform, false);
+            weapon.root.SetParent(hands, false);
             weapon.root.localScale = Vector3.one * weapon.poses.scale;
             // A model in one piece is that piece, turned as it came in, so it needs a holder of its own.
             foreach (var look in Instantiate(asset.model, weapon.root).GetComponentsInChildren<Renderer>())
@@ -174,6 +185,8 @@ namespace PumpDump
             var shown = game.Playing && !game.Player.SeesSelf;
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
             flash.gameObject.SetActive(false);
+            var mirrored = shown && Settings.Side == Side.Left;
+            hands.localScale = new Vector3(mirrored ? -1 : 1, 1, 1);
             portrait.enabled = game.Menu.Current == Menu.Screen.Title;
             if (portrait.enabled) Exhibit();
             if (!shown) return;
@@ -187,7 +200,9 @@ namespace PumpDump
             var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.65f);
             foreach (var paint in weapon.paint) paint.SetColor("_BaseColor", tint);
 
-            Vector3 at = At(poses.idle), idle = at;
+            var centred = Settings.Side == Side.Centre;
+            var aside = centred ? Vector3.zero : Array.Find(Out, o => name.StartsWith(o.name)).by;
+            Vector3 at = At(poses.idle), idle = at + aside;
             var turn = Turn(poses.idle);
             if (game.Heart.held) Beat(weapon, game.Heart, tint, ref at, ref turn);
             else if (swinging || (state.Gun.Reloading && poses.reload.Length > 0))
@@ -197,6 +212,8 @@ namespace PumpDump
                 Pose a = frames[(int)t], b = frames[Mathf.Min((int)t + 1, frames.Length - 1)];
                 var f = t - (int)t;
                 at = Vector3.Lerp(At(a.whole), At(b.whole), f);
+                // Brought in to where the other hand can reach.
+                aside *= 1 - 0.6f * Mathf.Sin(Mathf.PI * t / (frames.Length - 1));
                 turn = Quaternion.Slerp(Turn(a.whole), Turn(b.whole), f);
                 for (var i = 0; i < a.pieces.Length; i++)
                     Put(weapon, a.pieces[i].name, Vector3.Lerp(At(a.pieces[i].at), At(b.pieces[i].at), f), Quaternion.Slerp(Turn(a.pieces[i].at), Turn(b.pieces[i].at), f), a.pieces[i].gone);
@@ -204,22 +221,25 @@ namespace PumpDump
             else
                 foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0);
 
+            at += aside;
+            if (game.Heart.held && !centred) Wring(game.Heart, ref at, ref turn);
+
             // Slammed back in an instant, flung a little past where it was, and shivering still.
             var fresh = !game.Heart.held && !swinging && state.sinceShot < state.drawnFor;
             var k = fresh ? Spring(state.sinceShot, 9, 15) : 0;
             var side = state.Gun.loaded % 2 == 0 ? 1 : -1;
             var kick = Quaternion.Euler(-poses.kick[0] * k, side * poses.kick[0] * 0.12f * k, side * poses.kick[0] * 0.3f * k);
             var pivot = idle + Vector3.back * 6;
-            at = pivot + kick * (at - pivot) + new Vector3(0, poses.kick[1], -poses.kick[2]) * k;
+            at = pivot + kick * (at - pivot) + new Vector3(centred ? 0 : 0.35f * poses.kick[2], poses.kick[1], -poses.kick[2]) * k;
             turn = kick * turn;
 
-            Sway(game, ref at, ref turn);
-            if (Settings.CentredWeapon && !game.Heart.held) at += new Vector3(-idle.x, -0.6f, 0);
+            Sway(game, mirrored ? -1 : 1, (centred ? 1 : 1.5f) * Settings.Sway.Value, ref at, ref turn);
+            if (centred && !game.Heart.held) at += new Vector3(-idle.x, -0.6f, 0);
             // Snatched up from below when it's brought out, or put back in your hands after a slash.
-            var up = swinging || game.Heart.held ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - Weapons.SwingTime), 12, 13);
+            var up = swinging ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - Weapons.SwingTime), 12, 13);
             at += new Vector3(1.5f, -10, -2) * up;
             weapon.root.localPosition = at;
-            weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * -24) * turn;
+            weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (game.Heart.held ? 24 : -24)) * turn;
 
             if (!fresh || state.sinceShot >= FlashTime) return;
             var burn = state.sinceShot / FlashTime;
@@ -292,9 +312,21 @@ namespace PumpDump
             }
         }
 
+        /// Out at arm's length it's never still: it jumps with each beat, and a squeeze hauls it in to your chest and up, from
+        /// where it swings back out.
+        static void Wring(HeartRules heart, ref Vector3 at, ref Quaternion turn)
+        {
+            var jump = heart.Flatlined ? 0 : Mathf.Sin(Mathf.PI * Mathf.Clamp01((heart.sinceBeat * heart.bpm / 60 - 0.12f) / 0.45f));
+            var t = heart.sinceSqueeze;
+            var haul = Mathf.SmoothStep(0, 1, t / 0.09f) * (t < 0.16f ? 1 : Spring(t - 0.16f, 7, 11));
+            at += new Vector3(0.12f, 0.3f, -0.15f) * jump + new Vector3(2.6f, 1.3f, -1.6f) * haul;
+            turn = Quaternion.Euler(-3 * jump - 12 * haul, 10 * haul, -2 * jump - 20 * haul) * turn;
+        }
+
         /// It has weight: it's left behind when you turn, run, dash and fall, swings past, and settles. The turning lags the
         /// moving, or it would all go as one stiff piece.
-        void Sway(Game game, ref Vector3 at, ref Quaternion turn)
+        /// `way`: -1 in the mirror. `loose`: how far it goes.
+        void Sway(Game game, int way, float loose, ref Vector3 at, ref Quaternion turn)
         {
             var dt = Time.deltaTime;
             var player = game.Player;
@@ -303,13 +335,14 @@ namespace PumpDump
             stride += dt * running / 62;
             swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(running / 300), dt * 6);
             var pitch = player.Eye.eulerAngles.x;
-            var yawed = dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg) / dt / 400, -1, 1) : 0;
+            var yawed = dt > 0 ? Mathf.Clamp(way * Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg) / dt / 400, -1, 1) : 0;
             var pitched = dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastPitch, pitch) / dt / 300, -1, 1) : 0;
             (lastYaw, lastPitch) = (player.Yaw * Mathf.Rad2Deg, pitch);
 
             // Where it would hang if you went on like this.
             var facing = Quaternion.Euler(0, -player.Yaw * Mathf.Rad2Deg, 0);
             var going = Vector3.ClampMagnitude(facing * Movement.Flat(state.velocity) / 600, 2);
+            going.x *= way;
             var fall = state.onGround ? 0 : Mathf.Clamp(state.velocity.y / 900, -1, 1);
             var hang = new Vector3(-0.8f * going.x - 1.4f * yawed, 0.9f * pitched - 1.3f * fall, -0.5f * going.z);
             var tip = new Vector3(-7 * pitched - 7 * fall, -9 * yawed, -5 * going.x - 9 * yawed);
@@ -320,7 +353,7 @@ namespace PumpDump
             }
             if (state.wall is { } wall)
             {
-                var side = (facing * wall.plane.normal).x;
+                var side = way * (facing * wall.plane.normal).x;
                 hang += new Vector3(1.1f * side, 0.7f, -0.6f);
                 tip += new Vector3(-6, 0, -13 * side);
             }
@@ -343,8 +376,8 @@ namespace PumpDump
 
             var step = stride * Mathf.PI;
             var breath = Mathf.Sin(Time.time * 1.7f) * 0.15f;
-            at += drift + new Vector3(Mathf.Sin(step) * 0.65f, Mathf.Sin(2 * step + 0.6f) * 0.32f, Mathf.Sin(2 * step) * 0.25f) * swayed + new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.13f, breath, 0);
-            turn = Quaternion.Euler(lean + new Vector3(Mathf.Sin(2 * step - 0.4f) * 1.6f, Mathf.Sin(step - 0.7f) * 1.8f, Mathf.Sin(step - 0.9f) * -2.6f) * swayed + new Vector3(Mathf.Sin(Time.time * 1.7f - 0.8f) * 1.1f, Mathf.Sin(Time.time * 0.9f - 0.6f) * 0.9f, Mathf.Sin(Time.time * 1.3f) * 1.2f)) * turn;
+            at += drift * loose + loose * swayed * new Vector3(Mathf.Sin(step) * 0.65f, Mathf.Sin(2 * step + 0.6f) * 0.32f, Mathf.Sin(2 * step) * 0.25f) + loose * new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.13f, breath, 0);
+            turn = Quaternion.Euler(Settings.Sway.Value * (lean + new Vector3(Mathf.Sin(2 * step - 0.4f) * 1.6f, Mathf.Sin(step - 0.7f) * 1.8f, Mathf.Sin(step - 0.9f) * -2.6f) * swayed + new Vector3(Mathf.Sin(Time.time * 1.7f - 0.8f) * 1.1f, Mathf.Sin(Time.time * 0.9f - 0.6f) * 0.9f, Mathf.Sin(Time.time * 1.3f) * 1.2f))) * turn;
         }
     }
 }

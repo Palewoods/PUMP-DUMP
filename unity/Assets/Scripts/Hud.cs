@@ -37,14 +37,16 @@ namespace PumpDump
         static void Crosshair(Game game)
         {
             float x = Mathf.Round(Paint.Width / 2) - 16, y = Mathf.Round(Paint.Height / 2) - 16;
-            Paint.Cut("Crosshair", x, y, new RectInt(0, 0, 33, 33));
+            if (Settings.Crosshair.On) Paint.Cut("Crosshair", x, y, new RectInt(0, 0, 33, 33));
+            if (!Settings.Marks.On) return;
             if (game.Weapons.sinceKill < KillTime) Paint.Cut("Crosshair", x, y, new RectInt(66, 0, 33, 33));
             else if (game.Weapons.sinceHit < HitTime) Paint.Cut("Crosshair", x, y, new RectInt(33, 0, 33, 33));
         }
 
         static void Monitor(Game game, bool low)
         {
-            float x = 5, y = Paint.Height - 96, foot = y + 92;
+            // Out of the way of the gun.
+            float x = Settings.Side == Side.Left ? Paint.Width - 190 : 5, y = Paint.Height - 96, foot = y + 92;
             var heart = game.Heart;
             var health = Mathf.CeilToInt(Mathf.Max(game.Health.current, 0));
             Paint.Art("Monitor", x, y);
@@ -78,7 +80,7 @@ namespace PumpDump
 
         static void Rounds(Game game)
         {
-            float x = Paint.Width - 172, y = Paint.Height - 42;
+            float x = Settings.Side == Side.Left ? 6 : Paint.Width - 172, y = Paint.Height - 42;
             var weapons = game.Weapons;
             var magazine = weapons.Rules(weapons.current).magazine;
             var loaded = Mathf.Min(weapons.Gun.loaded, magazine);
@@ -99,6 +101,7 @@ namespace PumpDump
             Paint.Art("Toe", x, 0);
             // They get back up in training, and needn't die in the suburbs, so count the kills.
             Paint.Text((game.LevelIndex == Levels.Training || game.Level.flee ? game.Kills : game.Left).ToString(), x + 42, 37, "Head", Blood, 0.5f);
+            if (Settings.Clock.On) Paint.Text(Clock(game.Clock), x + 42, 64, "Body", Bone, 0.5f, Dark);
         }
 
         /// The few times the game needs to say something.
@@ -117,7 +120,7 @@ namespace PumpDump
                 Say($"{Weapons.Name(gun)}  [{(int)gun + 1}]", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
             }
-            if (Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
+            if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
             if (game.ExitOpen && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);

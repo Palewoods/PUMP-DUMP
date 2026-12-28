@@ -12,6 +12,7 @@ namespace PumpDump
 
         static readonly Color Ink = new Color32(30, 22, 20, 255), Faded = new Color32(84, 66, 56, 255), Red = new Color32(120, 14, 14, 255);
         static readonly Color Plain = new Color32(44, 30, 24, 255), Bone = new Color32(214, 200, 178, 255), Dark = new Color32(20, 14, 14, 255);
+        static readonly Color Lit = new(0.95f, 0.35f, 0.28f), Dim = new Color32(186, 170, 148, 255);
 
         static readonly (string key, string what)[] Keys =
         {
@@ -27,6 +28,10 @@ namespace PumpDump
         string got;
         Vector2 mouse;
         int dragging = -1;
+        /// Of the settings. On that screen the first thing is the row of pages, then the page's settings, then two tags.
+        public int Page { get; set; }
+        static Setting[] On(int page) => Settings.Pages[page].all;
+        Setting Row(int i) => Current == Screen.Settings && i >= 1 && i <= On(Page).Length ? On(Page)[i - 1] : null;
 
         public void Show(Screen screen)
         {
@@ -54,7 +59,6 @@ namespace PumpDump
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
                 Screen.Controls => new() { "BACK" },
-                Screen.Settings => new() { Settings.CentredWeapon ? "GUN: CENTRE" : "GUN: RIGHT", UnityEngine.Screen.fullScreen ? "FULL SCREEN" : "WINDOW", "", "", "", "BACK" },
                 _ => new(),
             };
         }
@@ -62,7 +66,7 @@ namespace PumpDump
         int Count => Current switch
         {
             Screen.Levels => Levels.All.Length - 1, Screen.HeartRate => Kit.I.heart.tiers.Length, Screen.Perk => 3,
-            Screen.Upgrade => Game.I.Offers.Count, _ => Tags().Count,
+            Screen.Upgrade => Game.I.Offers.Count, Screen.Settings => On(Page).Length + 3, _ => Tags().Count,
         };
 
         // ---- where things are, 640 x 360 ----
@@ -76,7 +80,9 @@ namespace PumpDump
             return Current switch
             {
                 Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * 29, 184, 33),
-                Screen.Settings => i is 2 or 3 or 4 ? new Rect(330, 96 + (i - 2) * 62, 150, 30) : new Rect(i == Selected ? 78 : 70, 92 + (i == 5 ? 156 : i * 34), 184, 33),
+                Screen.Settings when i == 0 => new Rect(120, 42, 4 * TabWidth, 22),
+                Screen.Settings when Row(i) != null => new Rect(120, 74 + (i - 1) * 30, 400, 30),
+                Screen.Settings => new Rect(i == Count - 1 ? 326 : 130, 298, 184, 33),
                 Screen.Controls => new Rect(228, 316, 184, 33),
                 Screen.Paused => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
                 _ => new Rect(228 + (i == Selected ? 8 : 0), 204 + i * 28, 184, 33),
@@ -84,6 +90,9 @@ namespace PumpDump
         }
 
         static readonly Rect Take = new(228, 278, 184, 33);
+        const int TabWidth = 100;
+        /// Where a setting's syringe or choice is.
+        const int Control = 316;
 
         // ---- input ----
 
@@ -106,11 +115,16 @@ namespace PumpDump
             var count = Count;
             int along = (On(k?.rightArrowKey) || On(k?.dKey) || On(g?.dpad.right) ? 1 : 0) - (On(k?.leftArrowKey) || On(k?.aKey) || On(g?.dpad.left) ? 1 : 0);
             int down = (On(k?.downArrowKey) || On(k?.sKey) || On(g?.dpad.down) ? 1 : 0) - (On(k?.upArrowKey) || On(k?.wKey) || On(g?.dpad.up) ? 1 : 0);
-            if (Current == Screen.Settings && along != 0 && Selected is 2 or 3 or 4) Slide(Selected, Level(Selected) + along * 0.1f);
+            if (along != 0 && Row(Selected) is { } row)
+            {
+                row.Turn(along);
+                Sfx.Play("Click", 0.4f);
+            }
+            else if (along != 0 && Current == Screen.Settings && Selected == 0) Leaf((Page + along + 4) % 4);
             else if (along + down != 0) Select((Selected + (along + down > 0 ? 1 : count - 1)) % count);
 
             if (Mouse.current is { } m && !Dev.Running) Point(m);
-            for (var i = 0; i < Mathf.Min(count, 9); i++)
+            for (var i = 0; i < Mathf.Min(count, 9) && Current != Screen.Settings; i++)
                 if (On(k?[Key.Digit1 + i]))
                 {
                     Pick(i);
@@ -131,7 +145,7 @@ namespace PumpDump
             var at = Paint.Mouse(m.position.ReadValue());
             var clicked = m.leftButton.wasPressedThisFrame;
             if (!m.leftButton.isPressed) dragging = -1;
-            if (dragging >= 0) Slide(dragging, (at.x - Place(dragging).x - 29) / 91);
+            if (dragging >= 0) Row(dragging).Along = (at.x - Control - 29) / 91;
             // Only follow the mouse when it moves, so it doesn't fight the keys.
             else if (clicked || (at - mouse).sqrMagnitude > 0.5f)
             {
@@ -143,25 +157,30 @@ namespace PumpDump
                 if (clicked && Cards && Take.Contains(at)) over = Selected;
                 if (clicked && over >= 0)
                 {
-                    if (Current == Screen.Settings && over is 2 or 3 or 4) dragging = over;
-                    else Pick(over);
+                    if (Row(over) is not { } row)
+                    {
+                        if (Current == Screen.Settings && over == 0) Leaf(Mathf.Clamp((int)(at.x - Place(0).x) / TabWidth, 0, 3));
+                        else Pick(over);
+                    }
+                    else if (row.Slides)
+                    {
+                        if (at.x > Control) dragging = over;
+                    }
+                    else
+                    {
+                        row.Turn(at.x > Control && at.x < Control + 75 ? -1 : 1);
+                        Sfx.Play("Click");
+                    }
                 }
             }
             mouse = at;
         }
 
-        // ---- the sliders ----
-
-        const float Slowest = 0.2f, Fastest = 3;
-
-        static float Level(int row) => row == 2 ? Mathf.InverseLerp(Slowest, Fastest, Settings.Sensitivity) : row == 3 ? Settings.Volume : Settings.Music;
-
-        static void Slide(int row, float to)
+        void Leaf(int page)
         {
-            to = Mathf.Clamp01(to);
-            if (row == 2) Settings.Sensitivity = Mathf.Lerp(Slowest, Fastest, to);
-            else if (row == 3) Settings.Volume = to;
-            else Settings.Music = to;
+            Page = page;
+            Selected = 0;
+            Sfx.Play("Click");
         }
 
         // ---- choices ----
@@ -222,14 +241,12 @@ namespace PumpDump
                     game.Play();
                     break;
                 case Screen.Controls: Back(); break;
-                case Screen.Settings when i == 0: Settings.CentredWeapon = !Settings.CentredWeapon; break;
-                case Screen.Settings when i == 1:
-                    var full = !UnityEngine.Screen.fullScreen;
-                    var size = UnityEngine.Screen.currentResolution;
-                    if (full) UnityEngine.Screen.SetResolution(size.width, size.height, FullScreenMode.FullScreenWindow);
-                    else UnityEngine.Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+                case Screen.Settings when i == 0: Leaf((Page + 1) % 4); break;
+                case Screen.Settings when Row(i) is { } row:
+                    if (!row.Slides) row.Turn(1);
                     break;
-                case Screen.Settings when i == 5: Back(); break;
+                case Screen.Settings when i == Count - 2: foreach (var one in On(Page)) one.Reset(); break;
+                case Screen.Settings: Back(); break;
                 case Screen.Paused when i == 0: Resume(); break;
                 case Screen.Paused when i == 1: game.Play(); break;
                 case Screen.Paused when i == 2: Open(Screen.Controls); break;
@@ -310,11 +327,19 @@ namespace PumpDump
                     Labels();
                     break;
                 case Screen.Settings:
-                    Table("SETTINGS");
-                    Labels();
-                    Slider(2, "MOUSE SPEED");
-                    Slider(3, "VOLUME");
-                    Slider(4, "MUSIC");
+                    // From a pause you can see what you're changing.
+                    if (from == Screen.Paused) Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.6f));
+                    else Table("");
+                    Paint.Text("SETTINGS", 320, 14, "Head", Bone, 0.5f, Dark);
+                    for (var i = 0; i < 4; i++)
+                    {
+                        var x = 120 + (i + 0.5f) * TabWidth;
+                        Paint.Text(Settings.Pages[i].name, x, 45, "Head", i == Page ? Lit : Dim, 0.5f, Dark);
+                        if (i == Page) Paint.Fill(x - 36, 64, 72, Selected == 0 ? 2 : 1, Lit);
+                    }
+                    for (var i = 1; i <= On(Page).Length; i++) Line(i);
+                    Label("PUT IT BACK", Place(Count - 2), Selected == Count - 2);
+                    Label("DONE", Place(Count - 1), Selected == Count - 1);
                     break;
                 case Screen.Paused:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));
@@ -430,17 +455,30 @@ namespace PumpDump
             Paint.Text($"{offer.level} OF {Upgrades.MaxLevel}", at.x + 16, at.y + 163, "Small", Faded);
         }
 
-        /// A syringe: push the plunger in for less.
-        void Slider(int row, string name)
+        /// A setting: a syringe, push the plunger in for less, or one of a few words with an arrow either side.
+        void Line(int i)
         {
-            var at = Place(row);
-            var level = Level(row);
-            Paint.Text(name, at.x + 28, at.y - 14, "Body", row == Selected ? new Color(0.95f, 0.35f, 0.28f) : Bone, 0, Dark);
-            var long_ = Mathf.RoundToInt(91 * level);
-            if (long_ > 0) Paint.Cut("SyringeBlood", at.x + 29, at.y + 5, new RectInt(0, 0, long_, 11));
-            Paint.Art("Plunger", at.x + 29 + long_, at.y);
-            Paint.Art("Syringe", at.x, at.y);
-            Paint.Text($"{(row == 2 ? Settings.Sensitivity * 100 : level * 100):0}%", at.x - 12, at.y + 6, "Body", Bone, 1, Dark);
+            var at = Place(i);
+            var row = Row(i);
+            var chosen = i == Selected;
+            var ink = chosen ? Lit : Bone;
+            if (chosen) Paint.Fill(at.x - 8, at.y - 1, at.width + 16, 28, new Color(0, 0, 0, 0.35f));
+            Paint.Text(row.name, at.x, at.y + 7, "Body", ink, 0, Dark);
+            if (row.Slides)
+            {
+                var long_ = Mathf.RoundToInt(91 * row.Along);
+                if (long_ > 0) Paint.Cut("SyringeBlood", Control + 29, at.y + 5, new RectInt(0, 0, long_, 11));
+                Paint.Art("Plunger", Control + 29 + long_, at.y);
+                Paint.Art("Syringe", Control, at.y);
+                Paint.Text(row.Says, Control - 4, at.y + 7, "Body", ink, 1, Dark);
+                return;
+            }
+            Paint.Text(row.Says, Control + 75, at.y + 7, "Body", ink, 0.5f, Dark);
+            for (var n = 0; n < 5; n++)
+            {
+                Paint.Fill(Control + 8 + n, at.y + 11 - n, 1, 2 * n + 1, ink);
+                Paint.Fill(Control + 142 - n, at.y + 11 - n, 1, 2 * n + 1, ink);
+            }
         }
     }
 }

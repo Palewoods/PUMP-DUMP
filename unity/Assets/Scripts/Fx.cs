@@ -126,6 +126,8 @@ namespace PumpDump
         /// A wet burst, drops thrown along `direction`, and splats on whatever's behind.
         public void Blood(Vector3 at, Vector3 direction, int amount)
         {
+            if (!Settings.Blood.On) return;
+            if (Settings.Blood.Value < 2) amount /= 3;
             Emit(bursts, at, direction * 40, 24 + amount * 0.9f, 0.32f, Color.white, Random.value * 360);
             for (var i = 0; i < amount; i++)
                 Emit(drops, at + Random.insideUnitSphere * 5, (direction * 0.9f + Random.insideUnitSphere + Vector3.up * 0.35f) * Random.Range(80, 420), Random.Range(2, 5.5f), Random.Range(0.35f, 0.8f), Color.white);
@@ -236,6 +238,11 @@ namespace PumpDump
         public void Gib(Vector3 feet, Vector3 direction)
         {
             var middle = feet + Vector3.up * 42;
+            if (!Settings.Blood.On)
+            {
+                Smoke(middle, 60);
+                return;
+            }
             Blood(middle, direction, 70);
             Blood(middle, Vector3.up, 40);
             foreach (Transform piece in Kit.I.gibs.transform)

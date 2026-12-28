@@ -70,7 +70,7 @@ namespace PumpDump
             open = Mathf.MoveTowards(open, shut ? 0 : 1, dt * 3);
             calmWall.cutoffFrequency = fightWall.cutoffFrequency = 350 * Mathf.Pow(63, open);
 
-            var volume = Loudest * Settings.Music * fade * Mathf.Lerp(0.6f, 1, open);
+            var volume = Loudest * Settings.Music.Value * fade * Mathf.Lerp(0.6f, 1, open);
             // Out of the way of your own guns.
             if (game.Playing) volume *= Mathf.Lerp(0.5f, 1, game.Weapons.sinceShot / 0.3f);
             calm.volume = volume * Mathf.Cos(Heat * Mathf.PI / 2);

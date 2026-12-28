@@ -8,14 +8,14 @@ namespace PumpDump
     /// such as "start 1 3; wait 1; hold Fire 0.5; shot C:/shots/yard.png; quit".
     public static class Dev
     {
-        public static bool Running { get; private set; }
+        public static readonly bool Running = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("PUMPDUMP_SCRIPT"));
         public static bool Safe { get; private set; }
 
         public static void Begin(Game game)
         {
             var script = Environment.GetEnvironmentVariable("PUMPDUMP_SCRIPT");
             if (string.IsNullOrEmpty(script)) return;
-            Running = Safe = true;
+            Safe = true;
             game.StartCoroutine(Run(game, script));
         }
 
@@ -52,7 +52,10 @@ namespace PumpDump
                     case "mortal": Safe = false; break;
                     case "hurt": Safe = false; game.HurtPlayer(N(1)); Safe = true; break;
                     case "blood": game.Heart.blood = N(1); break;
-                    case "centre": Settings.CentredWeapon = N(1) > 0; break;
+                    case "set": // a setting's key, and what to
+                        foreach (var (_, all) in Settings.Pages) foreach (var one in all) if (one.key == words[1]) one.Value = N(2);
+                        break;
+                    case "page": game.Menu.Page = (int)N(1); break;
                     case "upgrade": game.Upgrades.Take(new Upgrades.Offer { weapon = (WeaponKind)(int)N(1) }); break;
                     case "arm": for (var i = 0; i < 5; i++) game.Weapons.Take((WeaponKind)i); break;
                     case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;

@@ -75,7 +75,7 @@ namespace PumpDump
             source.clip = takes[i];
             takes.RemoveAt(i);
             takes.Add(source.clip);
-            source.volume = volume;
+            source.volume = volume * Settings.Loudness(name);
             source.pitch = UnityEngine.Random.Range(1 - vary, 1 + vary);
             source.PlayDelayed(wait);
         }

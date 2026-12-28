@@ -7,7 +7,7 @@ namespace PumpDump
     /// rope and the zombie's body every frame.
     public class Player : MonoBehaviour
     {
-        const float FieldOfView = 60, SpeedView = 14, DashView = 12;
+        const float SpeedView = 14, DashView = 12;
         const float KillHeight = -2000, SlideDrop = 28, WallLean = 8, Ease = 12;
         /// The third-person camera, from the eyes: over the right shoulder, so the body isn't on the crosshair.
         static readonly Vector3 Behind = new(30, 16, -130);
@@ -171,9 +171,9 @@ namespace PumpDump
                 var back = Eye.rotation * Behind;
                 Eye.position += back * (World.CastRay(Eye.position, back, out var hit) ? Mathf.Max(hit.fraction - 8 / back.magnitude, 0) : 1);
             }
-            float t = Time.time * 23, much = shake * shake * 3.2f;
-            view.transform.localRotation = Quaternion.Euler((Mathf.PerlinNoise(t, 0) - 0.5f) * 2 * much - kick * 1.6f, (Mathf.PerlinNoise(0, t) - 0.5f) * 2 * much, (Mathf.PerlinNoise(t, 9) - 0.5f) * 2 * much);
-            view.fieldOfView = FieldOfView + wide + dash * DashView;
+            float t = Time.time * 23, much = shake * shake * 3.2f * Settings.Shake.Value;
+            view.transform.localRotation = Quaternion.Euler((Mathf.PerlinNoise(t, 0) - 0.5f) * 2 * much - kick * 1.6f * Settings.Shake.Value, (Mathf.PerlinNoise(0, t) - 0.5f) * 2 * much, (Mathf.PerlinNoise(t, 9) - 0.5f) * 2 * much);
+            view.fieldOfView = Settings.Lens + (wide + dash * DashView) * Settings.Stretch.Value;
 
             body.transform.SetPositionAndRotation(feet, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
             body.speed = speed;

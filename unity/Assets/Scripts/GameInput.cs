@@ -75,24 +75,15 @@ namespace PumpDump
         {
             var turn = Vector2.zero;
             if (Dev.Running) return turn;
-            if (Mouse.current is { } m) turn = m.delta.ReadValue() * (0.0022f * Settings.Sensitivity);
+            if (Mouse.current is { } m) turn = m.delta.ReadValue() * (0.0022f * Settings.Mouse.Value);
             if (Gamepad.current is { } g)
             {
                 var stick = g.rightStick.ReadValue();
                 stick *= stick.magnitude; // small tilts aim finely
-                turn += new Vector2(stick.x * 3.2f, stick.y * 2.2f) * (dt * Settings.Sensitivity);
+                turn += new Vector2(stick.x * 3.2f, stick.y * 2.2f) * (dt * Settings.Stick.Value);
             }
+            if (Settings.Flip.On) turn.y = -turn.y;
             return turn;
         }
-    }
-
-    /// The player's preferences, kept between sessions.
-    public static class Settings
-    {
-        /// Weapons held up the middle of the screen instead of to the right.
-        public static bool CentredWeapon { get => PlayerPrefs.GetInt("centred", 0) == 1; set => PlayerPrefs.SetInt("centred", value ? 1 : 0); }
-        public static float Sensitivity { get => PlayerPrefs.GetFloat("sensitivity", 1); set => PlayerPrefs.SetFloat("sensitivity", value); }
-        public static float Music { get => PlayerPrefs.GetFloat("music", 0.8f); set => PlayerPrefs.SetFloat("music", value); }
-        public static float Volume { get => PlayerPrefs.GetFloat("volume", 0.8f); set { PlayerPrefs.SetFloat("volume", value); AudioListener.volume = value; } }
     }
 }

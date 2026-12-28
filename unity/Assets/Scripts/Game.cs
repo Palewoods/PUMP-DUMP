@@ -51,19 +51,25 @@ namespace PumpDump
         int revives, levels;
         float untilBeat;
         AudioSource air;
+        ColorAdjustments brightness;
 
         void Awake()
         {
             I = this;
             Application.runInBackground = true;
-            AudioListener.volume = Settings.Volume;
+            Settings.Begin();
             Physics.gravity = Vector3.down * 900;
             var volume = new GameObject("Look").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = Kit.I.look;
+            // The player's brightness, over that.
+            var over = new GameObject("Brightness").AddComponent<Volume>();
+            over.isGlobal = true;
+            over.priority = 1;
+            brightness = over.profile.Add<ColorAdjustments>();
+            brightness.postExposure.overrideState = true;
             air = gameObject.AddComponent<AudioSource>();
             air.loop = true;
-            air.volume = 0.3f;
             Player = Player.Create();
             Menu = new Menu();
             Music = gameObject.AddComponent<Music>();
@@ -214,9 +220,12 @@ namespace PumpDump
 
         void Update()
         {
+            Settings.Apply();
+            air.volume = 0.3f * Settings.Air.Value;
+            brightness.postExposure.value = Mathf.Log(Settings.Brightness.Value, 2);
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             {
-                var scale = Mathf.Clamp((float)Lines / Screen.height, 0.1f, 1);
+                var scale = Mathf.Clamp((float)Settings.Lines / Screen.height, 0.1f, 1);
                 if (Mathf.Abs(pipeline.renderScale - scale) > 1e-3f) pipeline.renderScale = scale;
             }
             Menu.Update();
