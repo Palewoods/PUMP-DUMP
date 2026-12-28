@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace PumpDump
 {
-    public enum WeaponKind { Machete, Revolver, Shotgun, LewisGun, Launcher }
+    public enum WeaponKind { Knife, Revolver, Shotgun, Rifle, Launcher }
 
     [Serializable]
     public class MeleeTuning
@@ -41,10 +41,10 @@ namespace PumpDump
     [CreateAssetMenu(menuName = "PUMP&DUMP/Weapons tuning")]
     public class WeaponsTuning : ScriptableObject
     {
-        public MeleeTuning machete = new() { damage = 70, reach = 130, arc = 80, interval = 0.42f };
+        public MeleeTuning knife = new() { damage = 70, reach = 130, arc = 80, interval = 0.42f };
         public GunTuning revolver = new() { magazine = 6, interval = 0.3f, reloadTime = 1.4f, damage = 65, range = 9000 };
         public GunTuning shotgun = new() { magazine = 2, interval = 0.22f, reloadTime = 1.15f, pellets = 12, spread = 5.5f, damage = 12, range = 6000 };
-        public GunTuning lewisGun = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 2.2f, damage = 12, range = 7000 };
+        public GunTuning rifle = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 2.2f, damage = 12, range = 7000 };
         public LauncherTuning launcher = new() { interval = 0.85f, reloadTime = 2.2f, rocketSpeed = 2200, directDamage = 100, splashDamage = 90, splashRadius = 260, knockback = 1500 };
     }
 }

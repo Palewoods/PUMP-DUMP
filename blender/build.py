@@ -13,7 +13,7 @@ import importlib
 import lib
 
 models = {}
-for module in ("weapons", "heart", "characters", "props", "scenery", "car", "hands", "interface"):
+for module in ("weapons", "heart", "characters", "props", "scenery", "suburb", "car", "hands", "firstperson", "interface"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), module + ".py")):
         models.update(importlib.import_module(module).ALL)
 wanted = sys.argv[sys.argv.index("--") + 1:]
@@ -21,7 +21,7 @@ if wanted == ["all"]:
     wanted = list(models)
 for name in wanted:
     start = time.time()
-    if not name.startswith("s_"):
+    if name[:2] not in ("s_", "v_"):
         lib.reset()
     models[name]()
     print(f"BUILT {name} in {time.time() - start:.1f}s")

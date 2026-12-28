@@ -31,11 +31,12 @@ namespace PumpDump
             public int level;
         }
 
-        public List<Offer> Offers(Perk current)
+        /// What's on offer before a level: no use improving a gun you haven't got yet.
+        public List<Offer> Offers(Perk current, int next)
         {
             var offers = new List<Offer>();
-            for (var kind = WeaponKind.Machete; kind <= WeaponKind.Launcher; kind++)
-                if (Level(kind) < MaxLevel)
+            for (var kind = WeaponKind.Knife; kind <= WeaponKind.Launcher; kind++)
+                if (Levels.Carried(kind, next) && Level(kind) < MaxLevel)
                 {
                     var (name, what) = Describe(kind, Level(kind) + 1);
                     offers.Add(new Offer { weapon = kind, thing = Weapons.Name(kind), name = name, what = what, level = Level(kind) + 1 });
@@ -58,15 +59,15 @@ namespace PumpDump
             }
         }
 
-        public MeleeTuning Machete(WeaponsTuning t) => !Has(WeaponKind.Machete, 1) ? t.machete : new MeleeTuning
+        public MeleeTuning Knife(WeaponsTuning t) => !Has(WeaponKind.Knife, 1) ? t.knife : new MeleeTuning
         {
-            damage = t.machete.damage * 1.6f, reach = t.machete.reach + 40, arc = Mathf.Max(t.machete.arc, 110), interval = t.machete.interval,
+            damage = t.knife.damage * 1.6f, reach = t.knife.reach + 40, arc = Mathf.Max(t.knife.arc, 110), interval = t.knife.interval,
         };
 
-        /// A bullet gun's numbers with this run's upgrades. Null for the machete and the launcher.
+        /// A bullet gun's numbers with this run's upgrades. Null for the knife and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.LewisGun => t.lewisGun, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -75,7 +76,7 @@ namespace PumpDump
                 gun.interval *= 0.55f;
             }
             else gun.magazine *= 2;
-            if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.LewisGun => 1.2f, _ => 1 };
+            if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.Rifle => 1.2f, _ => 1 };
             return gun;
         }
 
@@ -88,14 +89,14 @@ namespace PumpDump
 
         public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
         {
-            (WeaponKind.Machete, 1) => ("CLEAVER", "A heavier blade. Hits much harder and reaches further, in a wider arc."),
-            (WeaponKind.Machete, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
+            (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "Only comes out for board meetings. Hits much harder and reaches further, in a wider arc."),
+            (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("FAN THE HAMMER", "Hold the trigger to empty it, nearly twice as fast."),
             (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),
             (WeaponKind.Shotgun, 1) => ("QUAD BARREL", "Four barrels: four shots before a reload."),
             (WeaponKind.Shotgun, _) => ("BOOMSTICK", "Harder-hitting shells, and every shot throws you backwards. Shoot the floor to fly."),
-            (WeaponKind.LewisGun, 1) => ("DOUBLE PAN", "A 100-round pan."),
-            (WeaponKind.LewisGun, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
+            (WeaponKind.Rifle, 1) => ("TAPED MAGAZINES", "Two magazines taped together: 100 rounds."),
+            (WeaponKind.Rifle, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
             (_, 1) => ("QUAD LAUNCHER", "Four barrels: every shot fires four rockets at once."),
             _ => ("HOMING ROCKETS", "Rockets lock on to whoever's in front of them and chase them down."),
         };

@@ -122,6 +122,9 @@ MATERIALS = {
     "honed": ((0.6, 0.62, 0.66), None, 1, 1, 0.8, None, 0),
     "blued": ((0.07, 0.08, 0.1), None, 1, 0.4, 0.7, None, 0),
     "gilt": ((0.55, 0.33, 0.08), None, 1, 0.4, 0.75, None, 0),
+    "usedsteel": ((0.3, 0.3, 0.29), None, 1, 0.8, 0.5, None, 0),
+    "usededge": ((0.5, 0.5, 0.48), None, 1, 0.8, 0.6, None, 0),
+    "usediron": ((0.06, 0.06, 0.06), None, 1, 0.5, 0.4, None, 0),
     "felt": ((0.05, 0.043, 0.047), None, 1, 0, 0.2, None, 0),
     "shirt": ((0.42, 0.39, 0.32), None, 1, 0, 0.15, None, 0),
     "slicker": ((0.55, 0.33, 0.03), None, 1, 0, 0.7, None, 0),
@@ -139,6 +142,34 @@ MATERIALS = {
     "gore": ((0.13, 0.004, 0.006), None, 1, 0, 0.9, None, 0),
     "enamel": ((0.62, 0.55, 0.4), None, 1, 0, 0.5, None, 0),
     "bag": ((0.012, 0.012, 0.014), None, 0.4, 0.0, 0.62, None, 0.7),
+    "trim": ((0.62, 0.6, 0.54), None, 1, 0, 0.3, None, 0),
+    "sidingmint": ((0.3, 0.46, 0.38), None, 1, 0, 0.25, None, 0),
+    "sidingpink": ((0.56, 0.31, 0.29), None, 1, 0, 0.25, None, 0),
+    "sidingbutter": ((0.6, 0.47, 0.22), None, 1, 0, 0.25, None, 0),
+    "sidingblue": ((0.22, 0.33, 0.44), None, 1, 0, 0.25, None, 0),
+    "shuttergreen": ((0.04, 0.1, 0.07), None, 1, 0, 0.3, None, 0),
+    "shutterwhite": ((0.55, 0.53, 0.48), None, 1, 0, 0.3, None, 0),
+    "shingle": ((0.085, 0.08, 0.085), None, 1, 0, 0.1, None, 0),
+    "shinglered": ((0.2, 0.07, 0.045), None, 1, 0, 0.1, None, 0),
+    "brickwork": ((0.27, 0.09, 0.055), None, 1, 0, 0.1, None, 0),
+    "flowerpot": ((0.36, 0.14, 0.07), None, 1, 0, 0.15, None, 0),
+    "frontdoor": ((0.3, 0.035, 0.03), None, 1, 0, 0.5, None, 0),
+    "wallpaper": ((0.42, 0.31, 0.17), None, 1, 0, 0.1, None, 0),
+    "curtain": ((0.6, 0.4, 0.26), None, 1, 0, 0.1, None, 0),
+    "leaves": ((0.06, 0.13, 0.035), None, 1, 0, 0.15, None, 0),
+    "needles": ((0.03, 0.075, 0.045), None, 1, 0, 0.1, None, 0),
+    "bark": ((0.085, 0.055, 0.038), None, 1, 0, 0.08, None, 0),
+    "flamingo": ((0.72, 0.17, 0.22), None, 1, 0, 0.5, None, 0),
+    "robe": ((0.27, 0.035, 0.05), None, 1, 0, 0.1, None, 0),
+    "pyjama": ((0.4, 0.47, 0.56), None, 1, 0, 0.1, None, 0),
+    "nightie": ((0.62, 0.36, 0.4), None, 1, 0, 0.12, None, 0),
+    "polo": ((0.09, 0.3, 0.3), None, 1, 0, 0.1, None, 0),
+    "polowhite": ((0.6, 0.59, 0.54), None, 1, 0, 0.1, None, 0),
+    "chinos": ((0.4, 0.31, 0.18), None, 1, 0, 0.1, None, 0),
+    "curler": ((0.55, 0.2, 0.36), None, 1, 0, 0.4, None, 0),
+    "slipper": ((0.42, 0.24, 0.26), None, 1, 0, 0.1, None, 0),
+    "vest": ((0.03, 0.036, 0.045), None, 1, 0, 0.15, None, 0),
+    "hair_grey": ((0.33, 0.32, 0.3), None, 1, 0, 0.2, None, 0),
     "clockface": ((0.75, 0.66, 0.42), (0.6, 0.5, 0.3), 0.1, 0.0, 0.3, None, 0.6),
 }
 
@@ -573,6 +604,12 @@ def join(objs, name, pivot=(0, 0, 0)):
         bpy.ops.object.join()
     obj = bpy.context.view_layer.objects.active
     obj.name = obj.data.name = name
+    # Some parts come out inside out: Blender doesn't mind, but a game leaves those faces out.
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(obj.data)
+    bm.free()
     p = B(pivot)
     obj.data.transform(Matrix.Translation(-p))
     obj.location = p
@@ -666,6 +703,21 @@ def paint(obj, mat, where):
 
 # ---- hands ----
 
+def thicken(obj, thick):
+    out = sum((f.center - sum((v.co for v in obj.data.vertices), Vector()) / len(obj.data.vertices)).dot(f.normal) for f in obj.data.polygons)
+    if out < 0:
+        obj.data.flip_normals()
+    mod = obj.modifiers.new("thick", "SOLIDIFY")
+    mod.thickness = thick
+    activate(obj)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return panel(obj, 55)
+
+
+# Round the grip from heel to knuckles: degrees, thickness, half-width.
+PALM = ((-52, 0.95, 1.35), (-36, 1.05, 1.7), (-15, 1.08, 1.95), (8, 1.06, 2.05), (28, 0.96, 2.02), (46, 0.7, 1.85))
+
+
 class Hand:
     """A hand wrapped round a grip.
 
@@ -676,7 +728,7 @@ class Hand:
     """
 
     def __init__(self, centre, axis, palm, over, size, wrist, elbow, sweep=(215, 225, 225, 215), start=55,
-                 index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, spread=0.0):
+                 index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, spread=0.0, knuckles=0.4):
         self.c, self.a = V(*centre), V(*axis).normalized()
         e1 = V(*palm)
         self.e1 = (e1 - self.a * e1.dot(self.a)).normalized()
@@ -686,6 +738,7 @@ class Hand:
         self.wrist, self.elbow = V(*wrist), V(*elbow)
         self.scale = scale
         self.spread = spread  # how far the fingers fan out towards the tips
+        self.knuckles = knuckles  # how far the joints stand out; much more and fingers look like a toy's
         self.start, self.sweep, self.index = start, sweep, index
         self.thumb, self.thumb_rise = thumb, thumb_rise
 
@@ -700,7 +753,7 @@ class Hand:
         out = []
         for i in range(4):
             along = (1.5 - i) * -1.12 * s
-            thick = (0.46, 0.48, 0.46, 0.4)[i] * s
+            thick = (0.385, 0.405, 0.385, 0.335)[i] * s
             if i == 0 and self.index:
                 pts = [V(*p) for p in self.index]
             else:  # straight bones round a curve would cut through it: push the joints out until they lie on it
@@ -711,8 +764,8 @@ class Hand:
                 push = (sag[0] * 0.8, max(sag[0], sag[1]) * 0.95, max(sag[1], sag[2]) * 0.95, 0)
                 pts = [on(d, m, f) for d, m, f in zip(turns, push, (0, 0.4, 0.73, 1))]
             out.append((pts, [thick * f for f in (1.16, 1.1, 1.0, 0.84)][:len(pts)]))
-        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), (0.62, 0.72, 0.62, 0.5)[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
-        out.append((pts, [0.78 * s, 0.6 * s, 0.6 * s, 0.5 * s]))
+        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), (0.55, 0.6, 0.5, 0.42)[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
+        out.append((pts, [0.64 * s, 0.48 * s, 0.47 * s, 0.4 * s]))
         return out
 
     def finger(self, pts, radii, skin, fine=True, tip=True):
@@ -722,7 +775,9 @@ class Hand:
         for k in range(len(pts) - 1):
             p, q, a, b = pts[k], pts[k + 1], radii[k], radii[k + 1]
             m = (a + b) / 2
-            rows += [(p, a * 1.1, 0.1 * a), (p.lerp(q, 0.2), lerp(a, m, 0.4) * 0.97, 0.03 * a), (p.lerp(q, 0.5), m * 0.84, 0), (p.lerp(q, 0.8), lerp(m, b, 0.6) * 0.95, 0.03 * b)]
+            rows += [(p, a * 1.12, 0.12 * a), (p.lerp(q, 0.13), a * 1.02, 0.08 * a), (p.lerp(q, 0.3), lerp(a, m, 0.6) * 0.86, 0), (p.lerp(q, 0.55), m * 0.82, -0.03 * m), (p.lerp(q, 0.8), lerp(m, b, 0.6) * 0.88, 0), (p.lerp(q, 0.92), b * 1.04, 0.07 * b)]
+            n = k * 6
+            rows[n:] = [(at, lerp(m, r, self.knuckles), rise * self.knuckles) for at, r, rise in rows[n:]]
         ahead, r = (pts[-1] - pts[-2]).normalized(), radii[-1]
         rows += [(pts[-1], r, 0)] + ([(pts[-1] + ahead * r * 0.5, r * 0.86, 0), (pts[-1] + ahead * r * 0.85, r * 0.5, 0)] if tip else [])
         rings, n = [], 12 if fine else 7
@@ -736,24 +791,54 @@ class Hand:
             rings.append([p + up * rise + side * soft(math.cos(t)) * r * 0.94 + up * soft(math.sin(t)) * r for t in (math.tau * (j + 0.5) / n for j in range(n))])
         return panel(loft(rings, skin, 0), 62)
 
-    def build(self, name, tris=2600, sleeve="duster", rotten=True, skin="rotskin", sewn=None, bare=2):
-        """[hand, extras...]: a palm with knuckles and tendons, five separate digits, and nails. The dead one has a
-        finger (`bare`) worn to the bone, and `sewn`, another skin, makes it somebody else's hand stitched on."""
+    def build(self, name, tris=2600, sleeve="duster", rotten=True, skin="rotskin", bare=None, torn=False):
+        """[hand, extras...]: a palm with knuckles and tendons, five separate digits, nails, and the arm it's on. The
+        dead one is skin on bone all the way up; `bare` wears one finger to the bone, and `torn` leaves a raw hole in the forearm."""
         s = self.scale
         fine = (tris or 0) > 1500
         digits = self.digits()
-        lumps = [hull([self.at(d, out * s, along * s) for d, thick in ((-58, 0.8), (-20, 1.15), (20, 1.1), (46, 0.7)) for out, wide in ((0.05, 2.1), (thick, 1.75)) for along in (-wide, wide * 0.95)], skin)]
-        heel = self.at(-24, 0.75 * s, 0.3 * s)
+        # Rounded all the way across: a palm built from corners stays a box however much it's smoothed.
+        lumps = [tube([self.at(q, (0.05 + thick) / 2 * s, -0.05 * s) for q, thick, _ in PALM], [(wide * s, (thick - 0.05) / 2 * s) for _, thick, wide in PALM], skin, up=self.e1, exact=18)]
+        lumps += [_round(self.at(-50, 0.48 * s, q * 0.8 * s), 0.54 * s, skin) for q in (-1, 1)]  # the two pads of the heel
+        heel = self.at(-24, 0.62 * s, 0.3 * s)
         d = self.elbow - self.wrist
-        lumps.append(tube([self.at(0, 0.6 * s, 0), heel.lerp(self.wrist, 0.45), self.wrist, self.wrist + d * 0.12, self.wrist + d * 0.4], [(1.6 * s, 0.85 * s), (1.25 * s, 0.92 * s), (1.0 * s, 0.85 * s), (1.15 * s, 0.98 * s), (1.5 * s, 1.35 * s)], skin, up=self.e1, exact=12))
+        way = d.normalized()
+        far = 0.8 if sleeve and rotten else 0.4
+        on = lambda t: self.wrist + d * t
+        lumps.append(tube([self.at(0, 0.5 * s, 0), heel.lerp(self.wrist, 0.45), on(0), on(0.1), on(0.24), on(0.42), on(0.6), on(far)], [(q * s, w * s) for q, w in ((1.45, 0.72), (1.1, 0.78), (0.92, 0.7), (0.9, 0.7), (1.02, 0.86), (1.3, 1.1), (1.4, 1.2), (1.3, 1.15))], skin, up=self.e1, exact=14))
+        side, back = frame(way, self.e1)
+        if rotten:  # nothing left between the two bones and the skin but the cords that work the fingers
+            lumps += [_round(on(0.01) + side * q * 0.72 * s + back * 0.28 * s, 0.42 * s, skin) for q in (-1, 1)]
+            lumps += [tube([on(0.02) + side * q * 0.72 * s, on(0.24) + side * q * 0.78 * s, on(0.5) + side * q * 0.95 * s], [0.34 * s, 0.38 * s, 0.4 * s], skin, exact=7) for q in (-1, 1)]
+            lumps += [tube([heel.lerp(self.wrist, 0.5) + side * q * 0.3 * s - back * 0.5 * s, on(0.05) + side * q * 0.26 * s - back * 0.64 * s, on(0.3) + side * q * 0.34 * s - back * 0.86 * s], [0.13 * s, 0.17 * s, 0.12 * s], skin, exact=6) for q in (-1, 0, 1)]
         for pts, radii in digits[:4]:
             row = (pts[0] - self.c).dot(self.a)
-            lumps += [_round(pts[0], radii[0] * 1.24, skin), tube([pts[0], self.at(10, 1.2 * s, row * 0.8), self.at(-30, 0.98 * s, row * 0.45)], [radii[0] * 0.8, 0.3 * s, 0.22 * s], skin, exact=6)]
+            lumps += [_round(pts[0], radii[0] * 1.3, skin), tube([pts[0], self.at(10, 1.02 * s, row * 0.8), self.at(-30, 0.84 * s, row * 0.45)], [radii[0] * 0.72, 0.21 * s, 0.17 * s], skin, exact=6)]
         pts, radii = digits[4]  # the ball of the thumb belongs to the palm
-        lumps += [_round(pts[0], radii[0] * 1.25, skin), tube([self.at(-30, 0.5 * s, 0.4 * s), pts[0], pts[0].lerp(pts[1], 0.75)], [0.9 * s, radii[0] * 1.15, radii[1] * 0.98], skin, exact=8)]
-        hand = fuse(lumps, name, 0.09 * s, 1700 if fine else 420, 2, skin)
+        lumps += [_round(pts[0], radii[0] * 1.25, skin), tube([self.at(-30, 0.45 * s, 0.4 * s), pts[0], pts[0].lerp(pts[1], 0.75)], [0.72 * s, radii[0] * 1.1, radii[1] * 0.98], skin, exact=8)]
+        # The fingers grow out of the palm in one skin. Laid on as separate pieces they look jointed, like an action figure's.
+        whole = [i for i in range(4) if not (rotten and i == bare)] if fine else []
+        lumps += [self.finger(*digits[i], skin, fine) for i in whole]
+        hand = fuse(lumps, name, (0.05 if fine else 0.075) * s, 9000 if fine else 420, 14 if fine else 1, skin)
         panel(hand, 180)
         extras = []
+        if torn:  # the skin's gone from the top of the forearm
+            out = V(-0.35, 1, -0.5)
+            out = (out - way * out.dot(way)).normalized()
+            across, long, middle = way.cross(out), d.length * 0.17, on(0.27)
+            for v in hand.data.vertices:
+                g = V(-v.co.x, v.co.z, -v.co.y) - middle
+                u, w, up = g.dot(way) / long, g.dot(across) / (0.62 * s), g.dot(out)
+                r = math.hypot(u, w) + 0.18 * math.sin(5 * math.atan2(w, u) + 1)
+                if up > 0 and r < 1:
+                    v.co -= B(out) * 0.42 * s * (1 - r ** 4)
+            hand.data.update()
+
+            def open_(c):
+                g = V(*c) - middle
+                a, b = g.dot(way) / long, g.dot(across) / (0.62 * s)
+                return g.dot(out) > 0 and math.hypot(a, b) + 0.18 * math.sin(5 * math.atan2(b, a) + 1) < 0.96
+            paint(hand, "gore", open_)
         for i, (pts, radii) in enumerate(digits):
             if rotten and i == bare:
                 extras.append(self.finger([pts[0], pts[0].lerp(pts[1], 0.86)], [radii[0], radii[1] * 0.92], skin, fine, False))
@@ -762,33 +847,20 @@ class Hand:
                     extras.append(panel(tube([q.lerp(e, -0.08), q.lerp(e, 0.08), q.lerp(e, 0.3), q.lerp(e, 0.68), q.lerp(e, 0.88), q.lerp(e, 0.98)], [r * 0.55, r * 0.86, r * 0.46, r * 0.44, r * 0.74, r * 0.4], "bone", exact=9), 70))
                 continue
             first = [pts[0].lerp(pts[1], 0.45), *pts[1:]] if i == 4 else pts
-            extras.append(self.finger(first, [radii[1] * 0.98, *radii[1:]] if i == 4 else radii, skin, fine))
+            if i not in whole:
+                extras.append(self.finger(first, [radii[1] * 0.98, *radii[1:]] if i == 4 else radii, skin, fine))
             tip, before = pts[-1], pts[-2]
             ahead, r = (tip - before).normalized(), radii[-1]
             out = tip - self.c
             out = (out - self.a * out.dot(self.a) - ahead * (out - self.a * out.dot(self.a)).dot(ahead)).normalized()
-            w, long = r * 0.72, r * (1.9 if rotten else 0.95)
+            w, long = r * 0.7, r * (1.35 if rotten else 0.95)
             across = ahead.cross(out)
             base = tip - ahead * r * 0.45 + out * r * 0.74
             extras.append(panel(hull([base + across * w * u + out * r * (0.34 - 0.3 * u * u) for u in (-1, -0.4, 0.4, 1)] + [base + across * w * u - out * r * 0.25 for u in (-1, 1)] + [base + ahead * long + across * w * u * (0.25 if rotten else 0.85) - out * r * 0.1 for u in (-1, 1)], "nail" if rotten else skin), 50))
-        if sewn:
-            on = self.wrist + d * 0.05
-            along = d.normalized()
-            paint(hand, sewn, lambda c: (c - on).dot(along) > 0)
-            bvh = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get())
-            u, v = frame(along)
-
-            def skin_at(t, shift):
-                out = u * math.cos(t) + v * math.sin(t)
-                hit = bvh.ray_cast(B(on + along * shift + out * 2 * s), B(-out))[0]
-                return V(-hit.x, hit.z, -hit.y) + out * 0.03 * s if hit else on + along * shift + out * s
-            n = 11
-            extras.append(tube([skin_at(math.tau * k / 22, 0) for k in range(23)], 0.06 * s, "gore", exact=5))
-            for k in range(n):
-                t = math.tau * (k + 0.3) / n
-                extras.append(tube([skin_at(t - 0.05, -0.36 * s), skin_at(t, 0) + (skin_at(t, 0) - on).normalized() * 0.07 * s, skin_at(t + 0.05, 0.36 * s)], 0.065 * s, "black", exact=5))
         if sleeve:
             extras += self.sleeve(sleeve)
+        for o in (hand, *extras):  # so the poses can be checked for hands going through things
+            o.data.attributes.new("hand", "FLOAT", "POINT").data.foreach_set("value", [1.0] * len(o.data.vertices))
         return [hand, *extras]
 
     def shape_key(self, obj, name, closed, opened):
@@ -810,24 +882,33 @@ class Hand:
             key.data[i].co = vert.co + B(shift)
 
     def sleeve(self, mat):
-        """A coat sleeve with folds bunching towards a turned-back cuff."""
+        """What's left of a coat sleeve: heavy folds, ripped off short of the wrist, hanging in strips."""
         s = self.scale
         d = self.elbow - self.wrist
-        long = d.length
+        way, long = d.normalized(), d.length
         u, v = frame(d, self.e1)
-        rows = []
-        for k in range(26):
-            t = k / 25
-            r = lerp(1.95, 3.0, t) * s + 0.13 * s * math.sin(t * long * 1.9 / s + 2.2 * math.sin(t * 5)) * (1.2 - 0.9 * t)
-            mid = self.wrist + d * lerp(0.24, 1.05, t)
-            rows.append([mid + u * math.cos(a) * r * (1 + 0.05 * math.sin(3 * a + t * 9)) + v * math.sin(a) * r * 0.94 for a in (math.tau * i / 18 for i in range(18))])
-        arm = panel(loft(rows, mat, 0), 60)
-        a, b = self.wrist + d * 0.2, self.wrist + d * 0.2 + d.normalized() * 3.2 * s
-        n = d.normalized()
-        cuff = panel(lathe(a, b, [(0.5 * s, 1.5 * s), (0.02, 1.75 * s), (0, 1.95 * s), (0.1 * s, 2.1 * s), (3.0 * s, 2.9 * s), (3.2 * s, 2.75 * s), (3.0 * s, 2.0 * s)], mat + "_dark" if mat + "_dark" in MATERIALS else mat, caps=False, exact=18), 45)
-        hole = lathe(a, b, [(0.45 * s, 0.01), (0.45 * s, 1.75 * s)], "black", caps=False, exact=12)
-        buttons = [panel(lathe(a + n * z * s + self.e1 * (2.0 + z * 0.26) * s, a + n * z * s + self.e1 * (2.45 + z * 0.26) * s, [(0, 0.3 * s), (0.4 * s, 0.24 * s)], "brass", exact=8), 50) for z in (0.8, 2.0)]
-        return [arm, cuff, hole, *buttons]
+        rng = random.Random(int(long * 100))
+        n, m = 30, 24
+        rip = [rng.uniform(-0.5, 0.5) for _ in range(n)]
+        for k, deep in ((3, -2.2), (4, -1.5), (10, 1.6), (16, -2.8), (17, -1.2), (23, 1.3), (27, -1.0)):
+            rip[k] += deep
+        verts = []
+        for j in range(m):
+            t = j / (m - 1)
+            for k in range(n):
+                a = math.tau * k / n
+                along = lerp(0.5, 1.12, t) * long + rip[k] * s * (1 - t) ** 3
+                crease = 1 - 2 * abs(math.sin(along * 0.62 / s + 1.4 * math.sin(a + 0.5) + 0.6 * math.sin(2 * a))) ** 0.7
+                r = lerp(1.78, 2.7, t ** 0.8) * s + 0.2 * s * crease * (0.5 + 0.5 * math.sin(a * 2 + t * 5)) + 0.07 * s * math.sin(a * 5 + along)
+                verts.append(self.wrist + way * along + u * math.cos(a) * r + v * math.sin(a) * r * 0.92)
+        arm = make("sleeve", verts, [(j * n + k, j * n + (k + 1) % n, (j + 1) * n + (k + 1) % n, (j + 1) * n + k) for j in range(m - 1) for k in range(n)], mat)
+        if arm.data.polygons[0].normal.dot(arm.data.polygons[0].center - Vector(B(self.wrist + d * 0.5))) < 0:
+            arm.data.flip_normals()
+        mod = arm.modifiers.new("thick", "SOLIDIFY")
+        mod.thickness = 0.13 * s
+        activate(arm)
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        return [panel(arm, 50)]
 
 
 # ---- texture baking ----
@@ -842,10 +923,11 @@ def paint_over(rgb, name):
     return np.clip(rgb / np.maximum(light, 1e-3) * stepped, 0, 1)
 
 
-def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=True):
+def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=True, real=False):
     """Unwrap `objs` together and bake their materials into one colour texture and one metal/smoothness
     texture, then leave them with a single material named after the file. Glowing materials stay.
-    With `decals` (a list, even an empty one) the surfaces are painted by weather.py instead."""
+    With `decals` (a list, even an empty one) the surfaces are painted by weather.py instead; `real` has it
+    make them believable, with bumps in a third texture."""
     objs = [o for o in objs if o.type == "MESH"]
     name = os.path.basename(path)
     scene = bpy.context.scene
@@ -967,7 +1049,11 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
         import weather
         names = sorted(used)
         table = {**MATERIALS, **{g: (c, None, 1, 0, 0) for g, c in GLOWS.items()}}
-        rgb, metal_map, smooth_map = weather.paint(survey(), names, table, decals, scale, len(name), dusty)
+        maps = survey()
+        if real:
+            rgb, metal_map, smooth_map, high = weather.real(maps, names, len(name))
+        else:
+            rgb, metal_map, smooth_map = weather.paint(maps, names, table, decals, scale, len(name), dusty)
     colour = shoot("_c", "sRGB") if decals is None else None
     # Second pass: metal and smoothness as flat colours.
     saved = {}
@@ -1018,7 +1104,10 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
             for p in o.data.polygons:
                 c = [uv[i].uv for i in p.loop_indices]
                 flat += abs(sum(c[i].x * c[i - 1].y - c[i - 1].x * c[i].y for i in range(len(c)))) / 2
-        print(f"DENSITY {name}: {size * math.sqrt(flat / world):.2f} pixels per unit")
+        density = size * math.sqrt(flat / world)
+        print(f"DENSITY {name}: {density:.2f} pixels per unit")
+        if real:
+            relief = save(np.concatenate([weather.bumps(high, maps["pos"], density), np.ones((size, size, 1))], -1), "_n", "Non-Color")
 
     # One material for the lot, showing the bake.
     baked = bpy.data.materials.new(name)
@@ -1036,6 +1125,11 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
         nt.links.new(gloss.outputs["Color"], bsdf.inputs["Metallic"])
         nt.links.new(gloss.outputs["Alpha"], rough.inputs["Color"])
         nt.links.new(rough.outputs[0], bsdf.inputs["Roughness"])
+        if real:
+            bump, turn_ = nt.nodes.new("ShaderNodeTexImage"), nt.nodes.new("ShaderNodeNormalMap")
+            bump.image = relief
+            nt.links.new(bump.outputs[0], turn_.inputs["Color"])
+            nt.links.new(turn_.outputs[0], bsdf.inputs["Normal"])
     for o in objs:
         slots = [m.name.split(".")[0] if m else "" for m in o.data.materials]
         glows = [n for n in dict.fromkeys(slots) if n in GLOWS]
@@ -1052,8 +1146,8 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
 
 # ---- output ----
 
-def export(objs, name, armature=None):
-    """An FBX for Unity, with its pictures."""
+def export(objs, name, armature=None, pictures=True):
+    """An FBX for Unity, with its pictures (unless it borrows another model's)."""
     folder = os.path.join(ROOT, "unity", "Assets", "Models")
     os.makedirs(folder, exist_ok=True)
     activate(objs[0], objs[1:])
@@ -1063,7 +1157,9 @@ def export(objs, name, armature=None):
         filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"},
         apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y", bake_space_transform=armature is None,
         use_mesh_modifiers=armature is not None, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", path_mode="STRIP")
-    for map_ in ("", "_m"):  # colour, and how metal and shiny it is
+    for map_ in ("", "_m", "_n") if pictures else ():  # colour, how metal and shiny it is, and the believable ones' bumps
+        if map_ == "_n" and not os.path.exists(os.path.join(SOURCES, name + "_n.png")):
+            continue
         shutil.copy(os.path.join(SOURCES, name + map_ + ".png"), os.path.join(folder, name + map_ + ".png"))
     tris = sum(len(p.vertices) - 2 for o in objs if o.type == "MESH" for p in o.data.polygons)
     print(f"EXPORTED {name}: {tris} triangles, {len(objs)} pieces")

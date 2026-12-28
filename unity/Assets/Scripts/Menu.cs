@@ -17,7 +17,7 @@ namespace PumpDump
         {
             ("W A S D", "RUN"), ("SPACE", "JUMP, IN THE AIR OR OFF A WALL TOO"), ("SHIFT", "DASH: NOTHING CAN TOUCH YOU"), ("CTRL OR C", "SLIDE, OR SLAM DOWN FROM THE AIR"),
             ("E", "GRAPPLING HOOK"), ("RIGHT MOUSE", "HANG ON A WALL"), ("LEFT MOUSE", "SHOOT, OR SQUEEZE YOUR HEART"), ("Q", "HEART OUT, HEART AWAY"),
-            ("F", "MACHETE"), ("1 TO 5, WHEEL", "WEAPONS"), ("R", "RELOAD"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
+            ("F", "KNIFE"), ("1 TO 5, WHEEL", "WEAPONS"), ("R", "RELOAD"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
         };
 
         public Screen Current { get; private set; } = Screen.Title;
@@ -62,7 +62,7 @@ namespace PumpDump
         int Count => Current switch
         {
             Screen.Levels => Levels.All.Length - 1, Screen.HeartRate => Kit.I.heart.tiers.Length, Screen.Perk => 3,
-            Screen.Upgrade => Game.I.Upgrades.Offers(Game.I.Perk).Count, _ => Tags().Count,
+            Screen.Upgrade => Game.I.Offers.Count, _ => Tags().Count,
         };
 
         // ---- where things are, 640 x 360 ----
@@ -236,7 +236,7 @@ namespace PumpDump
                 case Screen.Died when i == 0: game.Play(); break;
                 case Screen.Died when i == 1: Show(Screen.HeartRate); break;
                 case Screen.Upgrade:
-                    var offer = game.Upgrades.Offers(game.Perk)[i];
+                    var offer = game.Offers[i];
                     game.Upgrades.Take(offer);
                     got = offer.name;
                     Show(Screen.Cleared);
@@ -293,7 +293,7 @@ namespace PumpDump
                     break;
                 case Screen.Upgrade:
                     Table("PICK SOMETHING OFF THE DEAD");
-                    var offers = game.Upgrades.Offers(game.Perk);
+                    var offers = game.Offers;
                     for (var i = 0; i < offers.Count; i++) if (i != Selected) OfferCard(i, offers[i]);
                     OfferCard(Selected, offers[Selected]);
                     TakeIt("TAKE IT");
@@ -328,7 +328,7 @@ namespace PumpDump
                 case Screen.Cleared:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.45f));
                     var next = Levels.Next(game.LevelIndex);
-                    Report("YOU GOT OUT", ("TIME", Hud.Clock(game.Clock)), ("HUNTERS KILLED", game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
+                    Report("YOU GOT OUT", ("TIME", Hud.Clock(game.Clock)), (game.Level.flee ? "RESIDENTS KILLED" : "HUNTERS KILLED", game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
                     break;
             }
         }
@@ -390,7 +390,7 @@ namespace PumpDump
             var level = Levels.All[i + 1];
             var at = Card(i, level.name);
             Note(level.blurb, at.x + 16, at.y + 62);
-            Paint.Text("HUNTERS", at.x + 16, at.y + 162, "Small", Faded);
+            Paint.Text(level.flee ? "RESIDENTS" : "HUNTERS", at.x + 16, at.y + 162, "Small", Faded);
             Paint.Text(level.hunters.Length.ToString(), at.x + 104, at.y + 157, "Head", Red, 1);
         }
 

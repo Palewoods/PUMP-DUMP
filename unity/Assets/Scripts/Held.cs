@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace PumpDump
+{
+    /// The weapon or heart in your hands: a real model, on a camera of its own so it never pokes through walls and doesn't
+    /// stretch when the view widens. Where it sits and how it reloads is worked out in blender/firstperson.py.
+    public class Held : MonoBehaviour
+    {
+        public const int Layer = 8;
+        /// The rendering layer only what's held is on.
+        const uint LitBy = 1 << 1;
+        /// Degrees up and down, as in firstperson.py.
+        const float Lens = 58;
+        const float FlashTime = 0.06f, SqueezeTime = 0.3f;
+
+        [Serializable]
+        class Poses
+        {
+            /// Position, then turn (x y z w).
+            public float[] idle, muzzle, kick;
+            public float scale, flash;
+            public string[] hidden;
+            public Pose[] reload, swing;
+            public Blow[] hits;
+        }
+
+        /// Something striking home during a reload: how far through, how hard it knocks the view (up is positive), and its
+        /// sound. `empty`: the spent cases fly out.
+        [Serializable]
+        public class Blow
+        {
+            public float at, knock;
+            public string sound;
+            public bool empty;
+        }
+
+        [Serializable]
+        class Pose
+        {
+            public float[] whole;
+            public Piece[] pieces;
+        }
+
+        [Serializable]
+        class Piece
+        {
+            public string name;
+            public float[] at;
+            public bool gone;
+        }
+
+        class Weapon
+        {
+            public Transform root;
+            public Poses poses;
+            /// The moving parts and where they rest.
+            public readonly Dictionary<string, (Transform part, Vector3 at, Quaternion turn)> parts = new();
+            public SkinnedMeshRenderer[] soft;
+            public Material[] paint;
+        }
+
+        static readonly Dictionary<string, Poses> read = new();
+        readonly Dictionary<string, Weapon> weapons = new();
+        Transform flash;
+        Light lamp;
+        Material fire;
+        float stride, swayed, lastYaw, lastPitch;
+        Vector2 lag;
+        /// How fast you were falling, and since when, and how hard, you've been down.
+        float falling, landed = 9, thud;
+
+        static Poses Read(string name)
+        {
+            if (!read.TryGetValue(name, out var poses)) poses = read[name] = JsonUtility.FromJson<Poses>(Array.Find(Kit.I.held, h => h.name == name).poses.text);
+            return poses;
+        }
+
+        /// In the order they land.
+        public static Blow[] Blows(string name) => Read(name).hits;
+
+        public static void Create(Camera world)
+        {
+            world.cullingMask &= ~(1 << Layer);
+            var held = new GameObject("Held").AddComponent<Held>();
+            held.transform.SetParent(world.transform, false);
+            var camera = held.gameObject.AddComponent<Camera>();
+            camera.fieldOfView = Lens;
+            camera.nearClipPlane = 0.5f;
+            camera.farClipPlane = 200;
+            camera.cullingMask = 1 << Layer;
+            var extra = camera.GetUniversalAdditionalCameraData();
+            extra.renderType = CameraRenderType.Overlay;
+            // The grading goes over both at once, so only the last camera asks for it.
+            var below = world.GetUniversalAdditionalCameraData();
+            extra.renderPostProcessing = true;
+            below.renderPostProcessing = false;
+            below.cameraStack.Add(camera);
+
+            // A plain light of its own, or steel takes on the colour of the sky and looks like wood.
+            var lamp = new GameObject("Lamp").AddComponent<Light>();
+            lamp.transform.SetParent(held.transform, false);
+            lamp.transform.localRotation = Quaternion.LookRotation(new Vector3(0.55f, -0.75f, 0.6f));
+            lamp.type = LightType.Directional;
+            held.lamp = lamp;
+            lamp.intensity = 1.5f;
+            lamp.GetUniversalAdditionalLightData().renderingLayers = LitBy;
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            Destroy(quad.GetComponent<Collider>());
+            quad.name = "Flash";
+            quad.layer = Layer;
+            held.flash = quad.transform;
+            held.flash.SetParent(held.transform, false);
+            var look = quad.GetComponent<Renderer>();
+            look.material = Kit.I.muzzle;
+            held.fire = look.material;
+            look.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        Weapon Get(string name)
+        {
+            if (weapons.TryGetValue(name, out var weapon)) return weapon;
+            var asset = Array.Find(Kit.I.held, h => h.name == name);
+            weapon = weapons[name] = new Weapon { root = new GameObject(name).transform, poses = Read(name) };
+            weapon.root.SetParent(transform, false);
+            weapon.root.localScale = Vector3.one * weapon.poses.scale;
+            // A model in one piece is that piece, turned as it came in, so it needs a holder of its own.
+            foreach (var look in Instantiate(asset.model, weapon.root).GetComponentsInChildren<Renderer>())
+            {
+                var part = look.transform;
+                part.gameObject.layer = Layer;
+                look.shadowCastingMode = ShadowCastingMode.Off;
+                look.renderingLayerMask |= LitBy;
+                part.SetParent(weapon.root, true);
+                weapon.parts[part.name.Replace("(Clone)", "")] = (part, part.localPosition, part.localRotation);
+            }
+            weapon.soft = weapon.root.GetComponentsInChildren<SkinnedMeshRenderer>();
+            weapon.paint = Array.ConvertAll(weapon.root.GetComponentsInChildren<Renderer>(true), r => r.material);
+            return weapon;
+        }
+
+        static Vector3 At(float[] p) => new(p[0], p[1], p[2]);
+        static Quaternion Turn(float[] p) => new(p[3], p[4], p[5], p[6]);
+
+        void LateUpdate()
+        {
+            var game = Game.I;
+            var state = game.Weapons;
+            // A slash takes over from whatever's out, and the heart from everything.
+            var swinging = state.sinceSwing < Weapons.SwingTime;
+            var name = game.Heart.held ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
+            var shown = game.Playing && !game.Player.SeesSelf;
+            foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
+            flash.gameObject.SetActive(false);
+            if (!shown) return;
+            lamp.color = game.Level.mood.hands;
+            var weapon = Get(name);
+            weapon.root.gameObject.SetActive(true);
+            var poses = weapon.poses;
+            // Steel only mirrors, so under an orange sky it would turn to rust: take most of the sun's colour back out.
+            var sun = game.Level.mood.sun;
+            var grey = (sun.r + sun.g + sun.b) / 3;
+            var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.65f);
+            foreach (var paint in weapon.paint) paint.SetColor("_BaseColor", tint);
+
+            Vector3 at = At(poses.idle), idle = at;
+            var turn = Turn(poses.idle);
+            if (game.Heart.held) Beat(weapon, game.Heart, tint, ref at, ref turn);
+            else if (swinging || (state.Gun.Reloading && poses.reload.Length > 0))
+            {
+                var frames = swinging ? poses.swing : poses.reload;
+                var t = Mathf.Clamp01(swinging ? state.sinceSwing / Weapons.SwingTime : state.Gun.reloading / state.Rules(state.current).reload) * (frames.Length - 1);
+                Pose a = frames[(int)t], b = frames[Mathf.Min((int)t + 1, frames.Length - 1)];
+                var f = t - (int)t;
+                at = Vector3.Lerp(At(a.whole), At(b.whole), f);
+                turn = Quaternion.Slerp(Turn(a.whole), Turn(b.whole), f);
+                for (var i = 0; i < a.pieces.Length; i++)
+                    Put(weapon, a.pieces[i].name, Vector3.Lerp(At(a.pieces[i].at), At(b.pieces[i].at), f), Quaternion.Slerp(Turn(a.pieces[i].at), Turn(b.pieces[i].at), f), a.pieces[i].gone);
+            }
+            else
+                foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0);
+
+            // Slammed back in an instant, flung a little past where it was, and shivering still.
+            var fresh = !game.Heart.held && !swinging && state.sinceShot < state.drawnFor;
+            var k = fresh ? Spring(state.sinceShot, 9, 15) : 0;
+            var side = state.Gun.loaded % 2 == 0 ? 1 : -1;
+            var kick = Quaternion.Euler(-poses.kick[0] * k, side * poses.kick[0] * 0.12f * k, side * poses.kick[0] * 0.3f * k);
+            var pivot = idle + Vector3.back * 6;
+            at = pivot + kick * (at - pivot) + new Vector3(0, poses.kick[1], -poses.kick[2]) * k;
+            turn = kick * turn;
+
+            Sway(game, ref at, ref turn);
+            if (Settings.CentredWeapon && !game.Heart.held) at += new Vector3(-idle.x, -0.6f, 0);
+            // Snatched up from below when it's brought out, or put back in your hands after a slash.
+            var up = swinging || game.Heart.held ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - Weapons.SwingTime), 12, 13);
+            at += new Vector3(1.5f, -10, -2) * up;
+            weapon.root.localPosition = at;
+            weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * -24) * turn;
+
+            if (!fresh || state.sinceShot >= FlashTime) return;
+            var burn = state.sinceShot / FlashTime;
+            flash.gameObject.SetActive(true);
+            flash.localPosition = at + turn * At(poses.muzzle) * poses.scale;
+            flash.localRotation = Quaternion.Euler(0, 0, state.Gun.loaded * 97);
+            flash.localScale = Vector3.one * (poses.flash * Mathf.Lerp(1, 0.6f, burn));
+            fire.mainTextureOffset = new Vector2((int)(burn * 3) * 0.25f, 0);
+        }
+
+        /// 1 at first, then swinging to rest at 0, a little past it each time.
+        static float Spring(float t, float settle, float swing) => Mathf.Exp(-settle * t) * Mathf.Cos(swing * t);
+
+        static void Put(Weapon weapon, string name, Vector3 by, Quaternion turn, bool gone)
+        {
+            if (!weapon.parts.TryGetValue(name, out var p)) return;
+            p.part.localPosition = by + turn * p.at;
+            p.part.localRotation = turn * p.turn;
+            p.part.gameObject.SetActive(!gone);
+        }
+
+        /// The heart's top half pushes first, then the bottom, then the pipes swell. A squeeze wrings the lot.
+        static void Beat(Weapon weapon, HeartRules heart, Color tint, ref Vector3 at, ref Quaternion turn)
+        {
+            static float Pulse(float t, float from, float peak, float to) => t < peak ? Mathf.SmoothStep(0, 1, Mathf.InverseLerp(from, peak, t)) : 1 - Mathf.SmoothStep(0, 1, Mathf.InverseLerp(peak, to, t));
+            var low = heart.blood < Kit.I.heart.warnBelow;
+            var strength = low ? 0.65f : 1;
+            var beat = heart.sinceBeat * heart.bpm / 60;
+            var squeeze = heart.sinceSqueeze < SqueezeTime ? Pulse(heart.sinceSqueeze / SqueezeTime, -0.2f, 0.3f, 1.05f) : 0;
+            float atria = Pulse(beat, -0.02f, 0.1f, 0.3f) * strength, ventricles = Pulse(beat, 0.16f, 0.36f, 0.85f) * strength, vessels = Pulse(beat, 0.3f, 0.5f, 0.98f) * strength;
+            // Stopped, it only twitches.
+            if (heart.Flatlined) (atria, ventricles, vessels) = (0, 0.2f + 0.15f * Mathf.Sin(Time.time * 4.4f), 0);
+            // Heaved up and wrung, hard enough to shake.
+            at += new Vector3(0.12f * Mathf.Sin(Time.time * 95), 0.9f + 0.1f * Mathf.Sin(Time.time * 77), -0.7f) * squeeze;
+            turn = Quaternion.Euler(-7 * squeeze, 0, 9 * squeeze) * turn;
+            foreach (var soft in weapon.soft)
+            {
+                var hand = soft.name.StartsWith("HeartHand");
+                for (var i = 0; i < soft.sharedMesh.blendShapeCount; i++)
+                {
+                    var shape = soft.sharedMesh.GetBlendShapeName(i);
+                    soft.SetBlendShapeWeight(i, 100 * (shape[(shape.LastIndexOf('.') + 1)..] switch
+                    {
+                        "Atria" => atria * (1 - squeeze),
+                        "Ventricles" => ventricles * (1 - squeeze),
+                        "Vessels" => Mathf.Max(vessels, squeeze * 0.9f),
+                        "Squeeze" => hand ? Mathf.Max(squeeze, ventricles * 0.12f) : squeeze,
+                        _ => heart.Flatlined ? 1 - squeeze : 0, // Sag
+                    }));
+                }
+                // It darkens as it empties.
+                if (!hand) soft.material.SetColor("_BaseColor", tint * (heart.Flatlined ? new Color(0.55f, 0.5f, 0.56f) : low ? new Color(0.8f, 0.72f, 0.74f) : Color.white));
+            }
+        }
+
+        /// It drags behind when you turn, dips when you fall and swings as you run.
+        void Sway(Game game, ref Vector3 at, ref Quaternion turn)
+        {
+            var dt = Time.deltaTime;
+            var player = game.Player;
+            var speed = player.State.onGround && !player.State.sliding ? Movement.Flat(player.State.velocity).magnitude : 0;
+            stride += dt * speed / 62;
+            swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(speed / 300), dt * 6);
+            var pitch = player.Eye.eulerAngles.x;
+            var yawed = Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg);
+            var pitched = Mathf.DeltaAngle(lastPitch, pitch);
+            (lastYaw, lastPitch) = (player.Yaw * Mathf.Rad2Deg, pitch);
+            var wanted = dt > 0 ? new Vector2(Mathf.Clamp(yawed / dt * 0.012f, -4, 4), Mathf.Clamp(pitched / dt * 0.012f, -3, 3)) : Vector2.zero;
+            lag = Vector2.Lerp(lag, wanted, 1 - Mathf.Exp(-12 * dt));
+            var breath = Mathf.Sin(Time.time * 1.7f) * 0.05f;
+            var fall = player.State.onGround ? 0 : Mathf.Clamp(player.State.velocity.y / 900, -0.7f, 0.7f);
+            // Landing drives it down.
+            landed += dt;
+            if (player.State.onGround && falling < -250) (landed, thud) = (0, Mathf.Clamp01(-falling / 1400));
+            falling = player.State.onGround ? 0 : player.State.velocity.y;
+            var down = thud * Mathf.Exp(-9 * landed) * Mathf.Sin(16 * landed);
+            var step = Mathf.Sin(stride * Mathf.PI) * swayed;
+            at += new Vector3(step * 0.45f - lag.x * 0.09f, breath - Mathf.Abs(Mathf.Cos(stride * Mathf.PI)) * 0.5f * swayed - fall * 0.8f - down * 3.5f, 0);
+            turn = Quaternion.Euler(lag.y * -0.8f + down * 14, -lag.x, -lag.x * 0.7f - step * 1.6f) * turn;
+        }
+    }
+}

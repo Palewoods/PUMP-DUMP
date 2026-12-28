@@ -32,6 +32,7 @@ namespace PumpDump
 
         static bool Read(Act act, bool down)
         {
+            if (Dev.Running) return false; // or whoever's at the computer joins in
             var k = Keyboard.current;
             var m = Mouse.current;
             var g = Gamepad.current;
@@ -63,9 +64,9 @@ namespace PumpDump
         public static Vector2 Move()
         {
             var v = ScriptMove;
-            if (Keyboard.current is { } k)
+            if (!Dev.Running && Keyboard.current is { } k)
                 v += new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
-            if (Gamepad.current is { } g) v += g.leftStick.ReadValue();
+            if (!Dev.Running && Gamepad.current is { } g) v += g.leftStick.ReadValue();
             return Vector2.ClampMagnitude(v, 1);
         }
 
@@ -73,6 +74,7 @@ namespace PumpDump
         public static Vector2 Look(float dt)
         {
             var turn = Vector2.zero;
+            if (Dev.Running) return turn;
             if (Mouse.current is { } m) turn = m.delta.ReadValue() * (0.0022f * Settings.Sensitivity);
             if (Gamepad.current is { } g)
             {

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace PumpDump
 {
     /// The player's weapons. Guns are instant rays, except the launcher; F slashes whatever is out.
-    /// They're drawn as flat pictures over the world, by the HUD.
+    /// Held shows them.
     public class Weapons
     {
         /// Seconds to bring a weapon up, and for a slash to play out.
@@ -16,36 +16,70 @@ namespace PumpDump
         /// Where bullets seem to come from, relative to the eye.
         static readonly Vector3 Muzzle = new(6, -5, 28);
 
-        public WeaponKind current = WeaponKind.Shotgun;
+        public WeaponKind current;
+        readonly bool[] owned = new bool[5];
         public readonly Gun[] guns = { new(), new(), new(), new(), new() };
         /// Seconds since: the weapon came out, a slash began, a shot, a hit, a kill.
         public float drawnFor, sinceSwing = 9, sinceShot = 9, sinceHit = 9, sinceKill = 9;
         float meleeCooldown;
         int shots;
 
+        /// What you've got by the start of a level.
+        public Weapons(int level)
+        {
+            for (var kind = WeaponKind.Knife; kind <= WeaponKind.Launcher; kind++)
+                if (owned[(int)kind] = Levels.Carried(kind, level)) current = kind;
+            if (Has(WeaponKind.Shotgun)) current = WeaponKind.Shotgun;
+        }
+
+        public bool Has(WeaponKind kind) => owned[(int)kind];
+
+        /// Found one: it goes straight into your hands, unless they're full of heart.
+        public void Take(WeaponKind kind)
+        {
+            owned[(int)kind] = true;
+            Sfx.Play("Load");
+            if (!Game.I.Heart.held) Draw(kind);
+        }
+
+        void Draw(WeaponKind kind)
+        {
+            Gun.reloading = -1;
+            current = kind;
+            drawnFor = 0;
+        }
+
+        /// The next weapon you've got, going up or down the list.
+        WeaponKind Beside(int step)
+        {
+            var i = (int)current;
+            do i = (i + step + 5) % 5; while (!owned[i]);
+            return (WeaponKind)i;
+        }
+
         public Gun Gun => guns[(int)current];
         bool Swinging => sinceSwing < SwingTime;
 
         public static string Name(WeaponKind kind) => kind switch
         {
-            WeaponKind.Machete => "MACHETE", WeaponKind.Revolver => "REVOLVER", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.LewisGun => "LEWIS GUN", _ => "ROCKETS",
+            WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "REVOLVER", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.Rifle => "GALIL", _ => "ROCKETS",
         };
 
-        /// Which picture sheet it's drawn from.
-        public static string Sheet(WeaponKind kind, Upgrades upgrades)
+        /// Which model shows it.
+        public static string Model(WeaponKind kind, Upgrades upgrades)
         {
             var big = upgrades.Has(kind, 1);
             return kind switch
             {
-                WeaponKind.Machete => big ? "Cleaver" : "Machete",
+                WeaponKind.Knife => big ? "KnifeGrand" : "Knife",
                 WeaponKind.Revolver => "Revolver",
                 WeaponKind.Shotgun => big ? "ShotgunQuad" : "Shotgun",
-                WeaponKind.LewisGun => big ? "LewisBig" : "Lewis",
+                WeaponKind.Rifle => big ? "RifleBig" : "Rifle",
                 _ => big ? "LauncherQuad" : "Launcher",
             };
         }
 
-        /// Rounds per reload, shot interval and reload time, with upgrades and the heart's help. Zeros for the machete.
+        /// Rounds per reload, shot interval and reload time, with upgrades and the heart's help. Zeros for the knife.
         public (int magazine, float interval, float reload) Rules(WeaponKind kind)
         {
             var game = Game.I;
@@ -59,14 +93,12 @@ namespace PumpDump
         {
             var game = Game.I;
             var wanted = current;
-            for (var i = 0; i < 5; i++) if (GameInput.Pressed(Act.Weapon1 + i)) wanted = (WeaponKind)i;
-            if (GameInput.Pressed(Act.Next)) wanted = (WeaponKind)(((int)current + 1) % 5);
-            if (GameInput.Pressed(Act.Previous)) wanted = (WeaponKind)(((int)current + 4) % 5);
+            for (var i = 0; i < 5; i++) if (owned[i] && GameInput.Pressed(Act.Weapon1 + i)) wanted = (WeaponKind)i;
+            if (GameInput.Pressed(Act.Next)) wanted = Beside(1);
+            if (GameInput.Pressed(Act.Previous)) wanted = Beside(-1);
             if (wanted != current)
             {
-                Gun.reloading = -1;
-                current = wanted;
-                drawnFor = 0;
+                Draw(wanted);
                 Sfx.Play("Open");
             }
             drawnFor += dt;
@@ -80,45 +112,49 @@ namespace PumpDump
 
             var ready = drawnFor >= SwitchTime;
             var pressed = GameInput.Pressed(Act.Fire);
-            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Machete && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
-            if (current == WeaponKind.Machete) return;
+            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Knife && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
+            if (current == WeaponKind.Knife) return;
 
             var (magazine, interval, reload) = Rules(current);
             var gun = game.Upgrades.Gun(Kit.I.weapons, current);
             var trigger = ready && !Swinging && (gun is { automatic: true } ? GameInput.Held(Act.Fire) || pressed : pressed);
+            var before = Gun.reloading;
             var events = Gun.Tick(trigger, GameInput.Pressed(Act.Reload), magazine, interval, reload, dt);
-            if (events.reloadStarted) Sfx.Play("Open");
-            if (events.reloadHalf)
-            {
-                Sfx.Play("Load");
-                if (current != WeaponKind.Launcher) Empty(current == WeaponKind.LewisGun ? 0 : magazine);
-            }
-            if (events.reloadDone) Sfx.Play("Close");
+            // What the hands are doing is heard, and felt in the view, as it lands.
+            if (Gun.Reloading)
+                foreach (var blow in Held.Blows(Model(current, game.Upgrades)))
+                {
+                    var at = blow.at * reload;
+                    if (before >= at || Gun.reloading < at) continue;
+                    Sfx.Play(blow.sound);
+                    game.Player.Kick(blow.knock);
+                    if (blow.empty && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
+                }
             if (!events.fired) return;
 
             shots++;
             sinceShot = 0;
             var eye = game.Player.Eye;
-            game.Player.Kick(current switch { WeaponKind.Revolver => 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.LewisGun => 0.25f, _ => 1.2f });
-            Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.LewisGun ? 1.3f : 2.2f);
+            game.Player.Kick(current switch { WeaponKind.Revolver => 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.Rifle => 0.25f, _ => 1.2f });
+            Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle ? 1.3f : 2.2f);
             if (current == WeaponKind.Launcher) Launch(eye);
             else Shoot(eye, gun);
         }
 
-        /// Spent cases, tipped out.
+        /// Spent cases, flung out.
         void Empty(int count)
         {
             var eye = Game.I.Player.Eye;
             for (var i = 0; i < count; i++)
-                Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint(8 + i, -12, 18), eye.right * Random.Range(20, 70) + Vector3.up * Random.Range(10, 60) + Game.I.Player.State.velocity);
+                Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint(8 + i, -12, 18), eye.right * Random.Range(40, 130) + Vector3.up * Random.Range(110, 210) + Game.I.Player.State.velocity);
         }
 
         void Slash()
         {
             var game = Game.I;
             var eye = game.Player.Eye;
-            var machete = game.Upgrades.Machete(Kit.I.weapons);
-            meleeCooldown = machete.interval;
+            var knife = game.Upgrades.Knife(Kit.I.weapons);
+            meleeCooldown = knife.interval;
             sinceSwing = 0;
             Sfx.Play("Swish");
             var hit = false;
@@ -128,8 +164,8 @@ namespace PumpDump
                 if (!target.Alive) continue;
                 // The nearest point of it, so big things are easier to hit.
                 var to = target.Nearest(eye.position) - eye.position;
-                if (to.magnitude > machete.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > machete.arc / 2)) continue;
-                Damage(target, machete.damage * game.Boosts.damage, eye.forward, true);
+                if (to.magnitude > knife.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > knife.arc / 2)) continue;
+                Damage(target, knife.damage * game.Boosts.damage, eye.forward, true);
                 hit = true;
             }
             if (hit)
@@ -137,11 +173,11 @@ namespace PumpDump
                 Sfx.Play("Chop");
                 game.Player.Kick(0.5f);
                 // Bloodletter: every hit feeds you.
-                if (!game.Upgrades.Has(WeaponKind.Machete, 2)) return;
+                if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
                 game.Health.Heal(Upgrades.BloodletterHeal);
                 game.Heart.blood = Mathf.Min(game.Heart.blood + Upgrades.BloodletterBlood, 1);
             }
-            else if (World.CastRay(eye.position, eye.forward * machete.reach, out var wall)) Fx.I.Dust(wall.point, wall.normal, true);
+            else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall)) Fx.I.Dust(wall.point, wall.normal, true);
         }
 
         void Damage(Target target, float amount, Vector3 direction, bool violent)
@@ -181,10 +217,10 @@ namespace PumpDump
         void Shoot(Transform eye, GunTuning gun)
         {
             var game = Game.I;
-            Sfx.Play(current switch { WeaponKind.Revolver => "Revolver", WeaponKind.LewisGun => "Lewis", _ => "Shotgun" });
-            if (current == WeaponKind.LewisGun) Fx.I.Casing("Casing", eye.TransformPoint(9, -7, 20), eye.right * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
+            Sfx.Play(current switch { WeaponKind.Revolver => "Revolver", WeaponKind.Rifle => "Automatic", _ => "Shotgun" });
+            if (current == WeaponKind.Rifle) Fx.I.Casing("Casing", eye.TransformPoint(9, -7, 20), eye.right * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
             var damage = gun.damage * game.Boosts.damage;
-            var pierce = current == WeaponKind.LewisGun && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;
+            var pierce = current == WeaponKind.Rifle && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;
             var ricochet = current == WeaponKind.Revolver && game.Upgrades.Has(current, 2);
             // A blast lands on each target all at once.
             var landed = new Dictionary<Target, (float damage, Vector3 way)>();

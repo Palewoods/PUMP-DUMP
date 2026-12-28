@@ -46,6 +46,7 @@ namespace PumpDump
             player.view.transform.localPosition = Vector3.zero;
             player.view.nearClipPlane = 1;
             player.view.farClipPlane = 20000;
+            Held.Create(player.view);
             player.tuning = Instantiate(Kit.I.movement);
             player.body = Instantiate(Kit.I.zombie).AddComponent<Actor>();
             player.skin = player.body.GetComponentInChildren<Renderer>();
@@ -71,7 +72,7 @@ namespace PumpDump
         /// Added straight to your velocity.
         public void Shove(Vector3 push) => state.velocity += push;
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
-        public void Kick(float amount) => kick = Mathf.Min(kick + amount, 2);
+        public void Kick(float amount) => kick = Mathf.Clamp(kick + amount, -2, 2);
         /// A kill gives a dash back.
         public void Refill() => state.stamina = Mathf.Min(Stamina + 1, Kit.I.movement.dashCharges);
 
@@ -167,7 +168,7 @@ namespace PumpDump
             body.grounded = state.onGround;
             body.sliding = state.sliding;
             body.aim = pitch * Mathf.Rad2Deg;
-            body.kick = Mathf.Min(kick, 1);
+            body.kick = Mathf.Clamp01(kick);
             // Looking out of its eyes, all you see of it is its shadow.
             skin.shadowCastingMode = thirdPerson ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
 

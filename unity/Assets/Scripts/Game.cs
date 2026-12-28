@@ -21,7 +21,7 @@ namespace PumpDump
         public static float Blend => Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
 
         public Player Player { get; private set; }
-        public Weapons Weapons { get; private set; } = new();
+        public Weapons Weapons { get; private set; } = new(Levels.Training);
         public HeartRules Heart { get; private set; } = new();
         public Health Health { get; } = new();
         public Upgrades Upgrades { get; set; } = new();
@@ -40,7 +40,8 @@ namespace PumpDump
         public int Left { get; private set; }
         public int Kills { get; private set; }
         public float Clock { get; private set; }
-        public bool ExitOpen => Level.exit != null && Left == 0;
+        public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0);
+        public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
         public bool Starved { get; private set; }
         public float Power => Heart.Power(Kit.I.heart.fullPowerAbove);
 
@@ -82,7 +83,7 @@ namespace PumpDump
         /// Start (or start again) with the level, heart rate and perk picked.
         public void Play()
         {
-            Weapons = new Weapons();
+            Weapons = new Weapons(LevelIndex);
             Heart = new HeartRules { bpm = Tier.bpm };
             Boosts = Boosts.Of(Tier, 1);
             Health.Reset(Tier.health, Tier.health);
@@ -125,9 +126,12 @@ namespace PumpDump
             var built = Levels.Build(LevelIndex, new GameObject("Level").transform);
             Fx.Create();
             Light(Level.mood, built.lamps);
-            for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], Mathf.PI, i, LevelIndex == Levels.Training));
+            for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
+            Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
             if (Level.exit is { } exit) Exit.Put(exit);
+            Found.latest = null;
+            foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
             Hunters = Left = hunters.Count;
             Kills = 0;
             Clock = 0;
@@ -339,7 +343,7 @@ namespace PumpDump
             Hold();
             Sfx.Play("Exit");
             // An upgrade, if there's a next level to use it in.
-            Menu.Show(Levels.Next(LevelIndex) != 0 && Upgrades.Offers(Perk).Count > 0 ? Menu.Screen.Upgrade : Menu.Screen.Cleared);
+            Menu.Show(Levels.Next(LevelIndex) != 0 && Offers.Count > 0 ? Menu.Screen.Upgrade : Menu.Screen.Cleared);
         }
     }
 
@@ -361,6 +365,54 @@ namespace PumpDump
         }
 
         void LateUpdate() => transform.rotation = Game.I.Player.Eye.rotation;
+    }
+
+    /// A gun lying about, turning in its own light. Walk into it and it's yours.
+    public class Found : MonoBehaviour
+    {
+        const float Reach = 75, Above = 100, Below = -60, Size = 1.4f, Lift = 42;
+
+        /// The last one picked up, and when, for the HUD.
+        public static WeaponKind? latest;
+        public static float when;
+        WeaponKind gun;
+        Vector3 feet;
+
+        public static void Put(WeaponKind gun, Vector3 feet)
+        {
+            var found = new GameObject("Found").AddComponent<Found>();
+            (found.gun, found.feet) = (gun, feet);
+            var model = Instantiate(Kit.I.Prop("Found" + gun), found.transform);
+            model.transform.localScale *= Size;
+            var warm = new Color(1, 0.7f, 0.35f);
+            Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
+            var glow = new GameObject("Glow").AddComponent<Light>();
+            glow.transform.SetParent(found.transform, false);
+            glow.transform.localPosition = Vector3.up * 30;
+            (glow.color, glow.range, glow.intensity) = (warm, 260, Fx.Bright(1.2f));
+            found.LateUpdate();
+        }
+
+        void LateUpdate() => transform.SetPositionAndRotation(feet + Vector3.up * (Lift + 4 * Mathf.Sin(Time.time * 2.2f)), Quaternion.Euler(0, Time.time * 80, 0));
+
+        void FixedUpdate()
+        {
+            var game = Game.I;
+            if (!game.Playing) return;
+            var to = game.Player.State.position - feet;
+            if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
+            game.Weapons.Take(gun);
+            (latest, when) = (gun, game.Clock);
+            Destroy(gameObject);
+        }
+
+        public static string Remark(WeaponKind gun) => gun switch
+        {
+            WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
+            WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
+            WeaponKind.Rifle => "FELL OFF THE BACK OF A TRUCK",
+            _ => "PLEASE CONSULT YOUR SAFETY OFFICER BEFORE USE",
+        };
     }
 
     /// The exit's light: a dull red glimmer until every hunter's dead, then a throbbing column.

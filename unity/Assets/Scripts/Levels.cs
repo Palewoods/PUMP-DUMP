@@ -20,7 +20,13 @@ namespace PumpDump
         /// Where you start (feet), facing +Z, and where the exit pad's middle is.
         public Vector3 spawn;
         public Vector3? exit;
+        /// Who they are, as the kit lists them: 0-3 the firm's hunters (null for a mix), 4-6 neighbours, 7 the association.
+        public int[] looks;
+        /// The way out is open from the start: nobody here has to die.
+        public bool flee;
         public Vector3[] hunters, dummies = { };
+        /// Guns lying about, waiting for you.
+        public (WeaponKind gun, Vector3 at)[] guns = { };
         public Mood mood;
         public System.Action<LevelBuilder> build;
     }
@@ -56,6 +62,24 @@ namespace PumpDump
             },
             new()
             {
+                name = "THE SUBURBS", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
+                spawn = V(0, 1, 950), exit = V(0, 0, -7050), flee = true,
+                hunters = new[]
+                {
+                    V(-660, 12, Lot(0)), V(700, 12, Lot(0)), V(-700, 12, Lot(1)), V(660, 12, Lot(1)), V(-660, 12, Lot(2)), V(-700, 12, Lot(3)), V(660, 12, Lot(3)), V(700, 12, Lot(4)), V(-700, 12, Lot(5)), V(660, 12, Lot(5)),
+                    V(-100, 0, -4250), V(-35, 0, -4180), V(35, 0, -4180), V(100, 0, -4250), V(-120, 0, -6640), V(-40, 0, -6640), V(40, 0, -6640), V(120, 0, -6640),
+                },
+                looks = new[] { 4, 6, 5, 4, 6, 4, 5, 6, 5, 4, 7, 7, 7, 7, 7, 7, 7, 7 },
+                guns = new[] { (WeaponKind.Shotgun, V(-450, 0, Lot(0) + 330)) },
+                mood = new Mood
+                {
+                    fog = new(0.76f, 0.6f, 0.54f), top = new(0.26f, 0.38f, 0.62f), cloud = new(1.15f, 0.66f, 0.55f), sun = new(1, 0.76f, 0.55f), sunPower = 2.5f, sunWay = V(0.5f, -0.55f, -0.65f),
+                    sky = new(0.72f, 0.7f, 0.8f), ground = new(0.36f, 0.36f, 0.27f), lamp = new(1, 0.8f, 0.5f), hands = Color.white, wet = 0.45f,
+                },
+                build = BuildSuburbs,
+            },
+            new()
+            {
                 name = "THE YARD", blurb = "A rail yard at dusk. Stacks of containers, a loading shed, and the gate out.",
                 spawn = V(0, 1, 800), exit = V(0, 0, -6900),
                 hunters = new[]
@@ -63,6 +87,7 @@ namespace PumpDump
                     V(-950, 0, -1400), V(950, 0, -1800), V(0, 0, -2400), V(-1250, 204, -2700), V(-400, 0, -4300),
                     V(300, 0, -4600), V(0, 444, -4400), V(1300, 64, -4000), V(-600, 0, -5950), V(900, 0, -5950),
                 },
+                guns = new[] { (WeaponKind.Revolver, V(0, 0, 400)) },
                 mood = new Mood
                 {
                     fog = new(0.4f, 0.21f, 0.18f), top = new(0.1f, 0.08f, 0.2f), cloud = new(1.3f, 0.45f, 0.22f), sun = new(1, 0.6f, 0.36f), sunPower = 2.4f, sunWay = V(0.6f, -0.55f, -0.5f),
@@ -79,6 +104,7 @@ namespace PumpDump
                     V(0, 0, -1300), V(-150, 0, -2400), V(150, 0, -4600), V(-1000, 390, -1000), V(-1000, 670, -3200),
                     V(-900, 810, -4300), V(1000, 430, -200), V(1000, 710, -3000), V(1000, 610, -6200), V(-1200, 950, -5400),
                 },
+                guns = new[] { (WeaponKind.Rifle, V(-1000, WestRoofs[1].height + 10, -900)) },
                 mood = new Mood
                 {
                     fog = new(0.11f, 0.13f, 0.24f), top = new(0.015f, 0.02f, 0.06f), cloud = new(0.2f, 0.22f, 0.36f), sun = new(0.6f, 0.72f, 1), sunPower = 1.5f, sunWay = V(-0.3f, -1, 0.35f),
@@ -95,6 +121,7 @@ namespace PumpDump
                     V(-1100, 0, -900), V(1100, 0, -900), V(0, 0, -700), V(-500, -PitDepth, -2600), V(500, -PitDepth, -1700), V(-300, -PitDepth, -2900),
                     V(-1640, Catwalk, -2200), V(1640, Catwalk, -2800), V(0, Catwalk, -3680), V(-600, 0, -4300), V(600, 0, -4600), V(0, 0, -4950),
                 },
+                guns = new[] { (WeaponKind.Launcher, V(0, 0, -1080)) },
                 mood = new Mood
                 {
                     fog = new(0.3f, 0.1f, 0.05f), top = new(0.06f, 0.025f, 0.03f), cloud = new(0.9f, 0.25f, 0.08f), sun = new(1, 0.52f, 0.28f), sunPower = 1.7f, sunWay = V(0.25f, -1, -0.3f),
@@ -107,6 +134,10 @@ namespace PumpDump
         /// The level after this one, or 0.
         public static int Next(int index) => index != Training && index + 1 < All.Length ? index + 1 : 0;
 
+        /// Whether you've got a weapon as a level starts: whatever lies in the levels before it. The knife's
+        /// always yours, and training has the lot.
+        public static bool Carried(WeaponKind gun, int index) => gun == WeaponKind.Knife || index == Training || System.Array.Exists(All[1..index], level => System.Array.Exists(level.guns, g => g.gun == gun));
+
         /// Everything that stands still. Hunters, dummies and light are the game's business.
         public static LevelBuilder Build(int index, Transform root)
         {
@@ -115,6 +146,85 @@ namespace PumpDump
             if (All[index].exit is { } exit) b.Model("ExitPad", exit);
             b.Finish();
             return b;
+        }
+
+        /// The middle of each plot along the road, going away.
+        static float Lot(int i) => -1300 - 860 * i;
+
+        /// Woods, then one road between twelve company houses, with their back fences and more woods behind.
+        static void BuildSuburbs(LevelBuilder b)
+        {
+            const float road = 190, end = -7300, back = 1500, edge = 2300;
+            var random = new System.Random(7);
+            float Some(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * road, -16, 1500), V(s * (edge + 100), 0, end - 600), Surface.Grass, Surface.Grass, false);
+                b.Trim(V(s * road, 0, -760), V(s * (road + 12), 4, end), Surface.Concrete, Surface.Concrete);
+                b.Trim(V(s * (road + 12), 0, -760), V(s * (road + 80), 3, end), Surface.Concrete, Surface.Paving);
+                b.Box(V(s * back, 0, -760), V(s * (back + 10), 130, end), Surface.Planks);
+                b.Solid(V(s * edge, 0, 1500), V(s * (edge + 50), 1600, end - 100));
+                for (var z = -700f; z > end; z -= 290) b.Pine(s * Some(back + 130, back + 300), z + Some(-60, 60), Some(0.85f, 1.35f), Some(0, 360));
+                for (var z = -850f; z > end; z -= 290) b.Pine(s * Some(back + 420, back + 700), z + Some(-60, 60), Some(1, 1.5f), Some(0, 360));
+            }
+            b.Box(V(-road, -16, 1500), V(road, 0, -760), Surface.Grass, Surface.Grass, false);
+            b.Box(V(-road, -16, -760), V(road, 0, end - 600), Surface.Asphalt, Surface.Asphalt, false);
+            for (var z = -900; z > end + 300; z -= 200) b.Trim(V(-4, 0, z), V(4, 0.6f, z - 90), Surface.Concrete, Surface.Concrete);
+            // The woods you come out of, with a way through.
+            b.Solid(V(-edge, 0, 1450), V(edge, 1600, 1500));
+            for (var z = 1350f; z > -600; z -= 270)
+                for (var x = -2150f; x < 2200; x += 330)
+                {
+                    float px = x + Some(-90, 90), pz = z + Some(-80, 80);
+                    if (Mathf.Abs(px) > 150 + 60 * Mathf.Sin(z / 300)) b.Pine(px, pz, Some(0.8f, 1.4f), Some(0, 360));
+                }
+
+            for (var i = 0; i < 6; i++)
+                foreach (var s in new[] { -1, 1 })
+                {
+                    var z = Lot(i);
+                    var tall = (i + (s > 0 ? 1 : 0)) % 2 == 1;
+                    b.House(tall ? i % 4 < 2 ? "HouseButter" : "HouseBlue" : i % 4 < 2 ? "HouseMint" : "HousePink", s * (tall ? 770 : 750), z, tall);
+                    // The path to the door, and the drive.
+                    b.Trim(V(s * 270, 0, z + 26), V(s * 562, 1.2f, z - 26), Surface.Concrete, Surface.Paving);
+                    if (!tall) b.Trim(V(s * 202, 0, z - s * 330 + 66), V(s * 664, 1, z - s * 330 - 66), Surface.Concrete, Surface.Concrete);
+                    var post = z - s * 60;
+                    b.Model("Mailbox", V(s * 282, 0, post), s < 0 ? 90 : -90);
+                    b.Solid(V(s * 276, 0, post + 6), V(s * 288, 56, post - 6));
+                    if (tall)
+                        foreach (var along in new[] { -330, -170, 130, 290 })
+                        {
+                            b.Model("Fence", V(s * 300, 0, z + along), s < 0 ? 90 : -90);
+                            b.Solid(V(s * 296, 0, z + along + 80), V(s * 304, 42, z + along - 80));
+                        }
+                    if (i % 2 == (s > 0 ? 0 : 1))
+                        for (var k = 0; k < 3; k++) b.Model("Flamingo", V(s * (400 + 45 * k), 0, z + 150 + 34 * (k % 2)), 40 * k + (s < 0 ? 60 : 240));
+                    else b.Pine(s * 430, z + 190 * s, 0.6f, 70 * i);
+                    // What keeps one garden out of the next.
+                    b.Box(V(s * 960, 0, z - 425), V(s * back, 130, z - 435), Surface.Planks);
+                    if (i % 2 == (s > 0 ? 1 : 0)) b.Lamp(s * 262, z - 400, 250);
+                }
+            foreach (var (x, z, paint) in new[] { (140, -1750, 0), (-140, -2700, 3), (140, -3450, 1), (-140, -5150, 2), (140, -5900, 3) }) b.Car(x, z, paint);
+            b.Model("Notice", V(-340, 0, -840), 160);
+            b.Solid(V(-390, 0, -834), V(-290, 80, -846));
+            b.Lamp(-430, -790, 250);
+
+            // The association's checkpoint, and the gates.
+            foreach (var x in new[] { -270, -100, 100, 270 })
+            {
+                b.Model("Barricade", V(x, 0, -6480), 180);
+                b.Solid(V(x - 80, 0, -6472), V(x + 80, 52, -6488), true);
+            }
+            b.Lamp(-262, -6700, 250);
+            b.Lamp(262, -6700, 250);
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * 240, 0, end), V(s * edge, 220, end - 32), Surface.Brick, Surface.Concrete);
+                b.Box(V(s * 180, 0, end + 20), V(s * 250, 290, end - 50), Surface.Brick, Surface.Concrete);
+                b.Trim(V(s * 172, 290, end + 28), V(s * 258, 306, end - 58), Surface.Concrete, Surface.Concrete);
+            }
+            b.Solid(V(-edge, 0, end - 60), V(edge, 1600, end - 100));
+            for (var x = -2100f; x < 2200; x += 300) if (Mathf.Abs(x) > 250) b.Pine(x + Some(-60, 60), end - Some(150, 400), Some(1, 1.5f), Some(0, 360));
         }
 
         static void Ground(LevelBuilder b, float x0, float z0, float x1, float z1, Surface s) =>

@@ -1,9 +1,9 @@
-"""The HUD's hardware, modelled and shot straight on: a hospital heart monitor somebody has carried around by a thigh
-bone, the strap your rounds sit in, and the plate your weapon's name is stamped on. One unit is one pixel of the
+"""The HUD's hardware, modelled and shot straight on: a hospital heart monitor somebody has carried around by its steel
+handle, the strap your rounds sit in, and the plate your weapon's name is stamped on. One unit is one pixel of the
 640 x 360 screen, x right, y up; the front faces -z. What moves (numbers, trace, blood, lamps) is drawn by the game."""
 from hands import Camera, flatten
 from lib import *
-from remains import blob, bone
+from remains import blob
 
 OUT = os.path.join(ROOT, "unity", "Assets", "Interface")
 
@@ -73,8 +73,8 @@ def monitor():
     objs += counter(66, 8, 3, 0)
     # Lamps for the dashes: brass cups; the game lights the bulbs.
     objs += [o for x in (113, 125, 137) for o in (knob(x, 15.5, 0.5, [(0, 5.6), (1.4, 5.6), (2.0, 4.8), (1.2, 4.2), (0.2, 4)], "gilt", 24), knob(x, 15.5, 0.8, [(0, 4), (1.4, 3.5), (2.6, 2.2), (3.1, 0.6)], "glass", 18, 70))]
-    # A thigh bone for a handle, wired on.
-    objs += [*bone((46, 80, 7), (126, 78.5, 7), 3.5)]
+    # A steel carrying handle, wired on.
+    objs += [turned((46, 80, 7), (126, 78.5, 7), [(0, 2.6), (0.6, 3.4), (6, 3.4), (7, 2.7), (73, 2.7), (74, 3.4), (79.4, 3.4), (80, 2.6)], "iron", 16)]
     for x in (62, 111):
         objs += [block(x - 4, 64, x + 4, 72, 1.5, 2, 12, "iron", 1)]
         for k in range(4):

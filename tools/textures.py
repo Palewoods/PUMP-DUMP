@@ -97,6 +97,15 @@ def world():
     d = np.hypot(np.minimum(x % 64, 64 - x % 64) - 6, np.minimum(y % 64, 64 - y % 64) - 6)
     light = np.where(d < 1.2, light * 1.5, np.where(d < 2.4, light * 0.7, light))
     paint(light * 0.42, (0.86, 0.8, 0.78), "Plates")
+    # Lawn: short blades leaning every way, mown in stripes nobody would notice missing.
+    rng = np.random.default_rng(12)
+    light = 0.62 + 0.3 * cloud(N, 5, 90) + 0.07 * (x // 32 % 2)
+    for _ in range(2600):
+        bx_, by_, lean, tall = rng.integers(N), rng.integers(N), rng.integers(-1, 2), rng.integers(2, 6)
+        shade = rng.uniform(0.75, 1.3)
+        for k in range(tall):
+            light[(by_ - k) % N, (bx_ + lean * k // 2) % N] *= 1 + (shade - 1) * (0.5 + 0.5 * k / tall)
+    paint(light * 0.52, (0.62, 0.8, 0.4), "Grass")
     # Open steel grating, for catwalks.
     bars = (x % 16 < 3) | (y % 8 < 2)
     light = np.where(bars, np.where((x % 16 == 0) | (y % 8 == 0), 1.35, 0.95), 0.18) * (0.8 + 0.35 * grime)

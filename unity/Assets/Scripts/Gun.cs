@@ -8,7 +8,7 @@ namespace PumpDump
     {
         public struct Events
         {
-            public bool fired, reloadStarted, reloadHalf, reloadDone;
+            public bool fired;
         }
 
         /// Trimmed to the magazine on the first tick.
@@ -28,14 +28,11 @@ namespace PumpDump
             loaded = Mathf.Min(loaded, magazine);
             if (Reloading)
             {
-                var before = reloading;
                 reloading += dt;
-                events.reloadHalf = before < reloadTime / 2 && reloading >= reloadTime / 2;
                 if (reloading >= reloadTime)
                 {
                     reloading = -1;
                     loaded = magazine;
-                    events.reloadDone = true;
                 }
                 return events;
             }
@@ -49,7 +46,6 @@ namespace PumpDump
             else if (loaded < magazine && (reload || loaded == 0))
             {
                 reloading = 0;
-                events.reloadStarted = true;
             }
             return events;
         }

@@ -141,15 +141,14 @@ def pallet_parts():
 
 
 def tyres_parts():
-    """Three bald tyres, used as a bin for bones."""
+    """Three bald tyres, one on another."""
     parts = []
-    tread = [(0.6, 9.4), (0.2, 12), (0.6, 16), (1.8, 18.4), (3.2, 19.2), (6.4, 19.2), (7.8, 18.4), (9, 16), (9.4, 12), (9, 9.4)]
+    tread = [(0.6, 9.4), (0.2, 12), (0.6, 16), (1.8, 18.4), (3.2, 19.2), (6.4, 19.2), (7.8, 18.4), (9, 16), (9.4, 12), (9, 9.4), (2, 9)]
     for k, (x, z, t) in enumerate(((0, 0, 0), (1.8, -1.2, 1), (-1.4, 1.6, -2.4))):
         parts.append(moved(disc((x, k * 9.6, z), (x, k * 9.6 + 9.6, z), tread, "rubber", 20, (0, 0, 1), 50), rot=rz(t), about=(x, k * 9.6, z)))
         for j in range(20):  # what is left of the tread
             a = math.tau * (j + 0.5 * (k % 2)) / 20
             parts.append(box((x + math.cos(a) * 19, k * 9.6 + 4.8, z + math.sin(a) * 19), (1.2, 4.4, 3.4), "rubber", rot=ry(-math.degrees(a)) @ rx(18), edge=0))
-    parts += bone((-2, 17, 1), (6, 41, -4), 1.5) + bone((2, 18, 3), (-9, 38, 7), 1.3) + bone((0, 18, -2), (1, 36, 10), 1.1) + skull((-3.6, 31, -3.4), 0.95, ry(35) @ rx(-14))
     return parts
 
 
@@ -324,16 +323,16 @@ def billboard_parts():
 
 
 def clock_parts():
-    """220 across, facing +z, 12 deep. It is told in bones."""
+    """220 across, facing +z, 12 deep. Plain iron hands."""
     parts = [disc((0, 0, -6), (0, 0, 7), [(0, 108), (2, 112), (8, 112), (12, 108), (12, 101), (8.6, 98)], "darksteel", 36, (0, 1, 0), 40), disc((0, 0, 2), (0, 0, 5), [(0, 98.6), (1.6, 98.6)], "glow_window", 36)]
     parts += rivets([(math.cos(a) * 106.6, math.sin(a) * 106.6, 6) for a in (math.tau * k / 18 for k in range(18))], (0, 0, 1), 2.8, "steel")
-    for k in range(12):  # finger bones for the hours, crossed at the quarters
-        mark = bone((0, 74 if k % 3 == 0 else 80, 4.6), (0, 94, 4.6), 2.5 if k % 3 == 0 else 1.8)
+    for k in range(12):  # bars for the hours, longer at the quarters
+        mark = [box((0, 84 if k % 3 == 0 else 87, 5), (7 if k % 3 == 0 else 4, 20 if k % 3 == 0 else 14, 2), "black", edge=0.4)]
         parts += [moved(o, rot=rz(30 * k)) for o in mark]
-    minute = bone((0, -14, 7.4), (0, 72, 7.4), 3)
-    hour = bone((0, -10, 6), (0, 46, 6), 4)
+    minute = [slab([(6.4, -18, 0.3), (6.4, 76, 0.3), (7.6, 76, 0.3), (7.6, -18, 0.3)], -2.4, 2.4, "darksteel", 0.3)]
+    hour = [slab([(5, -14, 0.3), (5, 48, 0.3), (6.2, 48, 0.3), (6.2, -14, 0.3)], -3.8, 3.8, "darksteel", 0.3)]
     parts += [moved(o, rot=rz(-118)) for o in minute] + [moved(o, rot=rz(52)) for o in hour]
-    parts += skull((0, 1, 6.6), 1.9)
+    parts += [disc((0, 0, 4), (0, 0, 10), [(0, 9), (4, 9), (6, 6)], "brass", 18)]
     # The back: plate, ribs, a hatch.
     parts += [disc((0, 0, -5.6), (0, 0, -9), [(0, 100), (2, 98)], "darksteel", 24)] + [moved(box((0, 0, -9), (190, 7, 4), "rust", edge=0.9), rot=rz(a)) for a in (0, 60, 120)] + [disc((0, 0, -8), (0, 0, -14), [(0, 26), (4, 26), (6, 22)], "brass", 18)]
     return parts
@@ -369,7 +368,6 @@ def furnace_parts():
             teeth += [hull([(k * 22 + dx, y, 238 + dz) for dx, y, dz in ((-9, 24, -7), (9, 24, -7), (-9, 24, 7), (9, 24, 7), (-1.6, 50, 0), (1.6, 50, 0))], "rust", 0.8)]
         tray = [hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((116, 26, 222), (116, 26, 268), (104, 4, 222), (104, 4, 262))], "darksteel", 2.4), blob((0, 24, 246), (92, 13, 17), "concrete", 12, 5, 0.12)]
         side = [lip, fire, *teeth, *tray]
-        side += bone((-58, 32, 252), (-22, 42, 244), 3.4) + bone((20, 34, 256), (66, 38, 240), 3) + bone((-10, 30, 260), (14, 54, 236), 2.8) + skull((-36, 38, 246), 2.4, ry(-14) @ rx(8)) + skull((44, 40, 250), 2.2, ry(24) @ rz(16))
         # Eyes over it, pipes either side, a wheel.
         side += [moved(box((s * 46, 220, 220), (58, 24, 6), "glow_fire", edge=0), rot=rz(s * 13), about=(s * 46, 222, 0)) for s in (-1, 1)] + [moved(box((s * 46, 236, 226), (70, 11, 18), "darksteel", edge=1.6), rot=rz(s * 13), about=(s * 46, 222, 0)) for s in (-1, 1)]
         side += [panel(tube([(-156, 172, 238), (-156, 380, 238), (-150, 440, 226), (-126, 500, 190)], [13] * 4, "rust", exact=10), 50), panel(tube([(156, 172, 238), (156, 290, 238)], [13] * 2, "rust", exact=10), 50)] + [disc((x, y, 238), (x, y + 10, 238), [(0, 18), (10, 18)], "darksteel", 10, (0, 0, 1)) for x, y in ((-156, 250), (156, 196), (156, 272))]
@@ -432,10 +430,8 @@ def cart_parts():
     parts += [panel(tube([(-46, 50, s * 20), (-60, 62, s * 20)], [1.6] * 2, "darksteel", exact=6), 50) for s in (-1, 1)] + [rod((-60, 62, -22), (-60, 62, 22), 1.9, "wood")]
     # The load.
     rng = random.Random(12)
-    parts.append(blob((0, 48, 0), (42, 14, 27), "bone", 12, 2, 0.1))
-    for x, z, y, t, k in ((-26, 8, 62, 20, 1.5), (-6, 15, 64, -12, 1.55), (15, 12, 63, 26, 1.45), (30, -6, 61, 70, 1.4), (4, -10, 69, 8, 1.6), (-19, -13, 64, 170, 1.45), (17, -17, 63, 200, 1.4)):
-        parts += skull((x, y, z), k, ry(t) @ rx(rng.uniform(-22, 10)) @ rz(rng.uniform(-24, 24)))
-    parts += bone((-36, 58, -4), (-12, 72, 4), 2) + bone((22, 60, 22), (46, 66, 2), 1.9) + bone((-10, 62, -24), (14, 74, -4), 1.8) + bone((26, 62, -20), (2, 70, 6), 1.7)
+    for x, z, y, t in ((-24, 9, 58, 12), (4, 12, 59, -9), (27, 4, 58, 20), (-14, -13, 60, -16), (15, -13, 60, 8), (0, 0, 70, 30)):  # sacks, thrown in
+        parts.append(moved(blob((0, 0, 0), (17, 9.5, 12), "canvas", 12, 2, 0.12), (x, y, z), ry(t) @ rz(rng.uniform(-9, 9))))
     return parts
 
 

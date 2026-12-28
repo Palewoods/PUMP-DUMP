@@ -20,7 +20,25 @@ namespace PumpDump
         static readonly (Vector3 muzzle, float crouch, float spread)[] Builds =
         {
             (new(3.5f, 48, 38), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
+            // Dressing gown, cook, nightdress; the association.
+            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(0.5f, 53, 38), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
         };
+
+        /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
+        /// from close up, with bird shot.
+        const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
+        const int FirstNeighbour = 4, Association = 7;
+
+        static readonly string[] Neighbourly =
+        {
+            "HAROLD? THERE'S A MAN ON THE LAWN", "IS HE... IS HE DEAD?", "THE BURGERS AREN'T EVEN DONE YET", "SIR, THIS IS A PRIVATE ROAD", "WE ALREADY GAVE TO CHARITY",
+            "I SAID WE NEEDED A GATE. DIDN'T I SAY?", "NOT ON MY GRASS", "MY MOTHER IS TRYING TO SLEEP", "IS THIS ABOUT THE HEDGE?", "LINDA, FETCH THE GOOD SHELLS",
+        };
+        static readonly string[] Official = { "HOMEOWNERS ASSOCIATION. YOU ARE IN BREACH OF BYLAW NINE", "SECOND SQUAD, PROTECT THE HYDRANGEAS", "TAKE IT UP WITH TOM MORROW" };
+
+        /// The last thing anybody shouted, and when, for the HUD.
+        public static string said;
+        public static float saidAt;
 
         static MovementTuning tuning;
 
@@ -32,20 +50,26 @@ namespace PumpDump
         Vector3 previous, post, lastSeen;
         float yaw, startYaw, health, cooldown, strafe, strafeTimer, stuck, flash, quirk;
         float windup = -1, deadFor = -1;
+        /// Since a neighbour noticed you, or -1.
+        float noticed = -1;
+        int number, look;
         bool alerted, respawns;
+
+        bool Neighbour => look is >= FirstNeighbour and < Association;
 
         public override bool Alive => deadFor < 0;
         public override Vector3 Feet => state.position;
 
-        /// The level's `index`th hunter, which picks its looks.
-        public static Hunter Spawn(Vector3 post, float yaw, int index, bool respawns)
+        /// The level's `index`th hunter, looking like the kit's `look`th.
+        public static Hunter Spawn(Vector3 post, int index, int look, bool respawns)
         {
             var go = new GameObject("Hunter " + index);
             go.transform.position = post;
             var hunter = go.AddComponent<Hunter>();
             hunter.half = new Vector3(13, 37, 10);
-            hunter.body = Instantiate(Kit.I.hunters[index % Kit.I.hunters.Length], go.transform).AddComponent<Actor>();
-            (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[index % Kit.I.hunters.Length];
+            hunter.body = Instantiate(Kit.I.hunters[look], go.transform).AddComponent<Actor>();
+            (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[look];
+            (hunter.number, hunter.look) = (index, look);
             hunter.muzzleGlow = hunter.body.Look("glow_muzzle");
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
@@ -53,7 +77,8 @@ namespace PumpDump
             hunter.warning.color = new Color(1, 0.45f, 0.12f);
             hunter.warning.range = 260;
             hunter.post = post;
-            hunter.startYaw = yaw;
+            // Neighbours look out over the road, everyone else back the way you come.
+            hunter.startYaw = !hunter.Neighbour ? Mathf.PI : post.x < 0 ? Mathf.PI / 2 : -Mathf.PI / 2;
             hunter.quirk = index * 0.618034f % 1;
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
@@ -66,7 +91,8 @@ namespace PumpDump
             state = MovementState.At(post);
             previous = lastSeen = post;
             yaw = startYaw;
-            health = Full;
+            health = Neighbour ? 70 : Full;
+            noticed = -1;
             deadFor = windup = -1;
             alerted = false;
             cooldown = AttackCooldown * (0.5f + quirk);
@@ -97,6 +123,7 @@ namespace PumpDump
             flash = 1;
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
+            noticed = Stare;
             Fx.I.Blood(Middle + Vector3.up * 8, direction, violent ? 26 : 9);
             if (health > 0) return;
             deadFor = 0;
@@ -135,14 +162,31 @@ namespace PumpDump
             var eye = state.position + Eye;
             var toPlayer = player.EyePosition - eye;
             var distance = toPlayer.magnitude;
-            var sees = distance < SightRange && World.Clear(eye, player.EyePosition);
+            // The suburbs mind their own business until you're outside their house, or at their checkpoint.
+            var sees = distance < (look == Association && !alerted ? NoticeRange : SightRange) && World.Clear(eye, player.EyePosition);
+            if (Neighbour && noticed < Stare)
+            {
+                sees = false;
+                if (noticed < 0 && distance > NoticeRange) { }
+                else if ((noticed = Mathf.Max(noticed, 0) + dt) >= Stare) (alerted, lastSeen) = (true, player.State.position);
+            }
             if (sees)
             {
+                if (!alerted && look == Association) Shout(Official[number % Official.Length]);
                 alerted = true;
                 lastSeen = player.State.position;
             }
 
             var wish = Vector2.zero;
+            if (Neighbour && noticed >= 0 && !alerted)
+            {
+                if (noticed < WalkOut) wish = Vector2.up;
+                else
+                {
+                    if (noticed - dt < WalkOut) Shout(Neighbourly[number % Neighbourly.Length]);
+                    yaw = Mathf.Atan2(toPlayer.x, toPlayer.z);
+                }
+            }
             if (alerted)
             {
                 var flat = Movement.Flat((sees ? player.State.position : lastSeen) - state.position);
@@ -154,7 +198,7 @@ namespace PumpDump
                     strafeTimer = StrafeTime * (0.7f + 0.6f * quirk);
                 }
                 if (!sees) wish = flat.magnitude > 60 ? Vector2.up : Vector2.zero;
-                else if (distance > KeepAway) wish = Vector2.up;
+                else if (distance > (Neighbour ? KeepAway / 2 : KeepAway)) wish = Vector2.up;
                 else if (distance < TooClose) wish = Vector2.down;
                 else wish = new Vector2(strafe, 0);
             }
@@ -195,16 +239,26 @@ namespace PumpDump
             }
         }
 
+        /// One voice at a time, or nobody could read it.
+        static void Shout(string words)
+        {
+            if (said != null && Game.I.Clock - saidAt < 1.6f) return;
+            (said, saidAt) = (words, Game.I.Clock);
+        }
+
         void Fire(Player player)
         {
             var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
             var chest = player.State.position + Vector3.up * 36;
             var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
-            Slug.Fire(muzzle, (aim - muzzle).normalized);
+            var way = (aim - muzzle).normalized;
+            if (!Neighbour) Slug.Fire(muzzle, way);
+            else
+                for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife);
             body.kick = 1;
             Fx.I.Flash(muzzle, new Color(1, 0.6f, 0.25f), 420, 0.08f, 1.6f);
             Fx.I.Smoke(muzzle, 12);
-            Sfx.At("Rifle", muzzle);
+            Sfx.At(Neighbour ? "Shotgun" : "Rifle", muzzle);
         }
 
         void Update()
@@ -215,7 +269,8 @@ namespace PumpDump
             body.speed = Alive ? Movement.Flat(state.velocity).magnitude : 0;
             body.grounded = state.onGround || !Alive;
             var player = Game.I.Player;
-            if (alerted && Alive)
+            if (Neighbour && !alerted) body.aim = -40; // not sure about you yet
+            else if (alerted && Alive)
             {
                 var to = player.EyePosition - Vector3.up * 14 - (state.position + Eye);
                 body.aim = Mathf.Lerp(body.aim, Mathf.Clamp(Mathf.Atan2(to.y, Movement.Flat(to).magnitude) * Mathf.Rad2Deg, -45, 50), 1 - Mathf.Exp(-10 * dt));
@@ -237,17 +292,20 @@ namespace PumpDump
     {
         public const float Speed = 1300, Damage = 15, Radius = 7;
 
+        float damage;
+
         Vector3 velocity;
-        float life = 4;
+        float life;
         Material look;
 
-        public static void Fire(Vector3 from, Vector3 direction)
+        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "Slug";
             Destroy(go.GetComponent<Collider>());
             var slug = go.AddComponent<Slug>();
             slug.velocity = direction * Speed;
+            (slug.damage, slug.life) = (damage, life);
             var r = go.GetComponent<Renderer>();
             r.material = Kit.I.slug;
             slug.look = r.material; // its own copy, where `a = b = c` would hand over the shared one
@@ -274,7 +332,7 @@ namespace PumpDump
                 var at = from + travel * t;
                 var along = Mathf.Clamp01(Vector3.Dot(at - low, high - low) / (high - low).sqrMagnitude);
                 if (Vector3.Distance(at, Vector3.Lerp(low, high, along)) >= 16 + Radius || player.State.dash != null) continue;
-                Game.I.HurtPlayer(Damage);
+                Game.I.HurtPlayer(damage);
                 Destroy(gameObject);
                 return;
             }

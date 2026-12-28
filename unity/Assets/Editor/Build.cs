@@ -57,6 +57,7 @@ namespace PumpDump.EditorTools
             var tags = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
             var layers = tags.FindProperty("layers");
             layers.GetArrayElementAtIndex(World.Layer).stringValue = "World";
+            layers.GetArrayElementAtIndex(Held.Layer).stringValue = "Held";
             layers.GetArrayElementAtIndex(Fx.DebrisLayer).stringValue = "Debris";
             tags.ApplyModifiedPropertiesWithoutUndo();
             Physics.gravity = Vector3.down * 900;
@@ -114,7 +115,7 @@ namespace PumpDump.EditorTools
             pipeline.mainLightShadowmapResolution = 4096;
             pipeline.shadowDepthBias = 1.2f;
             pipeline.shadowNormalBias = 1.2f;
-            Set(pipeline, ("m_SoftShadowsSupported", true), ("m_Cascade4Split", new Vector3(0.07f, 0.2f, 0.48f)), ("m_MainLightRenderingMode", 1), ("m_AdditionalLightsRenderingMode", 1));
+            Set(pipeline, ("m_SoftShadowsSupported", true), ("m_SupportsLightLayers", true), ("m_Cascade4Split", new Vector3(0.07f, 0.2f, 0.48f)), ("m_MainLightRenderingMode", 1), ("m_AdditionalLightsRenderingMode", 1));
             EditorUtility.SetDirty(pipeline);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             for (var i = 0; i < QualitySettings.names.Length; i++)
@@ -165,6 +166,11 @@ namespace PumpDump.EditorTools
             m.SetTexture("_BaseMap", Texture($"Assets/Models/{texture}.png"));
             m.SetTexture("_MetallicGlossMap", Texture($"Assets/Models/{texture}_m.png"));
             m.EnableKeyword("_METALLICSPECGLOSSMAP");
+            if (AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Models/{texture}_n.png") is { } bumps && bumps)
+            {
+                m.SetTexture("_BumpMap", bumps);
+                m.EnableKeyword("_NORMALMAP");
+            }
             m.SetFloat("_Smoothness", 1);
             m.SetColor("_BaseColor", Color.white);
             // On but black, so a hit can turn it white.
@@ -191,6 +197,7 @@ namespace PumpDump.EditorTools
             foreach (var path in Directory.GetFiles("Assets/Models", "*.fbx").Select(p => p.Replace('\\', '/')))
             {
                 var name = Path.GetFileNameWithoutExtension(path);
+                if (name.StartsWith("Found")) name = name[5..]; // the same gun without hands, so the same paint
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
                 var known = importer.GetExternalObjectMap();
                 var changed = false;
@@ -202,6 +209,7 @@ namespace PumpDump.EditorTools
                     var ours = glow < 0 ? Paint(name, name) : full[glow..] switch
                     {
                         "glow_lamp" => Glowing($"{name}_glow_lamp", name, new Color(4.2f, 3, 1.6f)),
+                        "glow_window" => Glowing($"{name}_glow_window", name, new Color(1.9f, 1.35f, 0.75f)),
                         "glow_eye" => Glowing($"{name}_glow_eye", name, new Color(3, 2.4f, 0.8f)),
                         "glow_muzzle" => Glowing($"{name}_glow_muzzle", name, new Color(1.5f, 0.5f, 0.1f)),
                         _ => Glowing($"{name}_glow_fire", name, new Color(4.5f, 1.8f, 0.5f)),
@@ -265,18 +273,20 @@ namespace PumpDump.EditorTools
             kit.look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Data + "Look.asset");
             kit.sheets = All<TextAsset>("Assets/Sprites", "*.json").Select(info => new Kit.SheetAsset { name = info.name, info = info, texture = Texture($"Assets/Sprites/{info.name}.png") }).ToArray();
             kit.sounds = All<AudioClip>("Assets/Audio", "*.wav");
-            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD") };
+            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH") };
             kit.zombie = Model("Zombie");
             kit.dummy = Model("Dummy");
             kit.gibs = Model("Gibs");
             kit.rocket = Model("RocketShot");
             kit.bits = Model("Bits");
-            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
-            kit.props = All<GameObject>("Assets/Models", "*.fbx").Where(m => !people.Contains(m.name)).ToArray();
+            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "HunterE", "HunterF", "HunterG", "HunterH", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
+            // A model with poses written beside it is one you hold.
+            kit.held = All<TextAsset>("Assets/Models", "*.json").Select(poses => new Kit.HeldAsset { name = poses.name, model = Model(poses.name), poses = poses }).ToArray();
+            kit.props = All<GameObject>("Assets/Models", "*.fbx").Where(m => !people.Contains(m.name) && !kit.held.Any(h => h.name == m.name)).ToArray();
 
             kit.pictures = new[]
             {
-                Surface("Asphalt", 0.3f), Surface("Brick", 0.22f), Surface("Concrete", 0.2f), Surface("Grating", 0.5f, 0.7f), Surface("Hazard", 0.4f, 0.2f),
+                Surface("Asphalt", 0.3f), Surface("Brick", 0.22f), Surface("Concrete", 0.2f), Surface("Grating", 0.5f, 0.7f), Surface("Hazard", 0.4f, 0.2f), Surface("Grass", 0.06f),
                 Surface("Paving", 0.28f), Surface("Planks", 0.22f), Surface("Plates", 0.5f, 0.65f), Surface("Roof", 0.25f),
                 Surface("Door", 0.35f), Surface("Shutter", 0.45f, 0.5f), Surface("WindowDark", 0.85f, 0.4f),
                 Flat("WindowLit", "WindowLit", colour: new Color(1.7f, 1.35f, 0.9f), solid: true), Surface("Billboard", 0.3f),
@@ -291,6 +301,8 @@ namespace PumpDump.EditorTools
             kit.tracer = Flat("Tracer", "Tracer", true, Color.white * 2.5f);
             kit.slug = Flat("Slug", "Slug", colour: Color.white * 2);
             kit.slug.mainTextureScale = new Vector2(0.25f, 1);
+            kit.muzzle = Flat("Muzzle", "Muzzle", colour: Color.white * 2.2f);
+            kit.muzzle.mainTextureScale = new Vector2(0.25f, 1);
             kit.glow = Flat("Glow", "Glow", true);
             kit.pulse = Flat("Pulse", "Pulse");
             kit.beacon = Flat("Beacon", "Beam", true);

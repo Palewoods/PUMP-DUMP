@@ -26,7 +26,7 @@ namespace PumpDump
         static bool Fits(Vector3 feet) => World.PushOut(16, 72, feet + Vector3.up * 2, 0.1f).magnitude < 2;
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 3)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 4)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -39,16 +39,48 @@ namespace PumpDump
             }
             foreach (var dummy in level.dummies) Assert.Less(Mathf.Abs(Drop(dummy)), 3, "dummy");
             if (level.exit is { } exit) Assert.Less(Mathf.Abs(Drop(exit)), 12, "exit");
+            foreach (var (gun, at) in level.guns)
+            {
+                Assert.Less(Mathf.Abs(Drop(at)), 3, gun.ToString());
+                Assert.IsTrue(Fits(at), $"the {gun} is stuck in something");
+                Assert.IsNotNull(Kit.I.Prop("Found" + gun));
+            }
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 4)] int who)
+        public void Everybody_given_a_look_has_a_model()
         {
-            root = Object.Instantiate(who < 4 ? Kit.I.hunters[who] : Kit.I.zombie);
+            foreach (var level in Levels.All)
+            {
+                if (level.looks == null) continue;
+                Assert.AreEqual(level.hunters.Length, level.looks.Length, level.name);
+                foreach (var look in level.looks) Assert.IsTrue(look < Kit.I.hunters.Length && Kit.I.hunters[look], $"{level.name} look {look}");
+            }
+        }
+
+        [Test]
+        public void Guns_are_yours_from_the_level_after_you_find_them()
+        {
+            for (var gun = WeaponKind.Revolver; gun <= WeaponKind.Launcher; gun++)
+            {
+                Assert.IsFalse(Levels.Carried(gun, 1), $"you start with the {gun}");
+                Assert.IsTrue(Levels.Carried(gun, Levels.Training), $"training has no {gun}");
+                var where = System.Array.FindIndex(Levels.All, level => System.Array.Exists(level.guns, g => g.gun == gun));
+                Assert.Greater(where, 0, $"the {gun} is nowhere");
+                for (var i = 1; i < Levels.All.Length; i++) Assert.AreEqual(i > where, Levels.Carried(gun, i), $"{gun} in level {i}");
+            }
+            Assert.IsTrue(Levels.Carried(WeaponKind.Knife, 1));
+            Assert.IsFalse(new Upgrades().Offers(Perk.None, 2).Exists(o => o.weapon == WeaponKind.Launcher), "offered an upgrade for a gun you haven't found");
+        }
+
+        [Test]
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 8)] int who)
+        {
+            root = Object.Instantiate(who < 8 ? Kit.I.hunters[who] : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who == 4 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who == 8 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -62,8 +94,22 @@ namespace PumpDump
             Assert.That(high, Is.InRange(60, 85), "top of the head");
         }
 
+        /// The poses are written by Blender and the pieces are named there, so the two can drift apart.
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 3)] int index)
+        public void Every_weapon_has_the_pieces_its_poses_move()
+        {
+            foreach (var name in new[] { "Knife", "KnifeGrand", "Revolver", "Shotgun", "ShotgunQuad", "Rifle", "RifleBig", "Launcher", "LauncherQuad", "Heart" })
+            {
+                var held = System.Array.Find(Kit.I.held, h => h.name == name);
+                Assert.IsNotNull(held, name);
+                var parts = System.Array.ConvertAll(held.model.GetComponentsInChildren<Renderer>(), r => r.name);
+                foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(held.poses.text, "\"name\": \"(.*?)\"")) CollectionAssert.Contains(parts, m.Groups[1].Value, name);
+                if (name == "Heart") Assert.AreEqual(2, System.Array.FindAll(held.model.GetComponentsInChildren<SkinnedMeshRenderer>(), s => s.sharedMesh.blendShapeCount > 0).Length, "the heart and hand can't be squeezed");
+            }
+        }
+
+        [Test]
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 4)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -99,7 +145,8 @@ namespace PumpDump
         {
             Assert.AreEqual(2, Levels.Next(1));
             Assert.AreEqual(3, Levels.Next(2));
-            Assert.AreEqual(0, Levels.Next(3));
+            Assert.AreEqual(4, Levels.Next(3));
+            Assert.AreEqual(0, Levels.Next(4));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
     }

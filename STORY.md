@@ -1,0 +1,105 @@
+# PUMP&DUMP: story sketch
+
+What's settled is in the first half. Everything marked **idea** is open.
+
+## In one breath
+
+A company kills a man and brings him back, as part of its product development. He wakes up on the table with his own
+heart in his hand, and it only beats when he squeezes it. He gets out through the woods, comes out in a nice suburb where
+everybody has a shotgun, and starts working his way up the org chart.
+
+## Tone
+
+Dark, with a nasty sense of humour. The world takes itself completely seriously; the joke is that it does. Nobody winks
+at the camera. A man in a robe worries about his timesheet while the dead sit up behind him.
+
+## Who's who
+
+- **You.** Trenchcoat, fedora, dead. Who you were is left open: nobody knows, and nobody at Morrow wrote it down
+  properly. The paperwork just has you as a unit number. That leaves room to fill it in later.
+- **Morrow Freight.** The cult *is* the company. There's no secret temple behind a respectable front: the ritual is a
+  department, with a budget. It owns the docks, the trains, the city block, the foundry, the hospital, and most of the
+  police. Its promise to staff is that nobody at Morrow ever has to retire. You're not fighting a cult, you're fighting
+  an empire.
+- **Tom Morrow.** Founder, chairman, and the one who ran the ritual. Gets away. The name is the joke: everybody who has
+  a complaint, wants paying, or asks when it stops is told "Tom Morrow", and nobody hears the capital letters. Everything
+  is Tom Morrow. It never comes, until it does. Played completely straight: nobody in the game notices.
+  Not a prophet: no beard, no chanting, no speeches about darkness. A tired, polite executive in a good suit who has done
+  this forty times, checks a watch during the prayers, and is mainly annoyed that you've put the quarter behind. They
+  don't believe in anything. That's what is frightening about them. They leave by the back door, tell somebody to deal
+  with it, and you hear them on loudspeakers and answering machines for the rest of the game, always reasonable, slowly
+  less so.
+- **The neighbours.** Morrow Heights is a company suburb. They're confused, then armed. None of them has to die.
+- **The Homeowners Association.** Military squads in helmets and plate carriers over polo shirts, with a clipboard each.
+  They enforce the bylaws.
+- **The hunters.** Morrow Loss Prevention. Paid by the hour. You are the loss.
+## Why the game works the way it does
+
+- **Your heart is in your hand** because they cut it out for the ritual and never got to put it back.
+- **You have to squeeze it** because it came back dead. The ritual woke you, not the heart.
+- **They keep coming** because you're the first one it ever worked on. You're worth more than the city.
+- **PUMP&DUMP** is the name of the procedure in the staff handbook: pump the heart, dump the ones that don't wake up.
+- **The gore stays funny** because everyone treats it as a workplace incident.
+
+## Finding your guns
+
+You wake up with nothing but the ritual knife they used on you. Every gun is found on the way, and once found it's yours.
+
+| Gun | Where |
+|---|---|
+| Ritual knife | You start with it |
+| Shotgun | The Suburbs, on a front lawn |
+| Revolver | The Yard, just inside |
+| Galil | The Rooftops, on the way up |
+| Rocket launcher | The Foundry, at the edge of the pit |
+
+## Opening: The Ritual (to build)
+
+The clearing in the woods behind Morrow Heights. Candles in jam jars, robes over work clothes, folding chairs, a sign-in
+sheet.
+
+1. **Black.** Chanting, slightly out of time. A heartbeat that stops. Somebody coughs. Then your hand closes, and
+   there's one beat.
+2. **You open your eyes** looking up at a ring of hoods. Tom Morrow is holding your heart and reading from a clipboard.
+   You take it back. This is where you learn to squeeze: the screen is going dark and one key fixes it.
+3. **They applaud.** Then they see your face. First kills: robed staff who mostly run, so learning is safe. Tom Morrow
+   is already walking to the car.
+4. **You go the other way**, through the trees, towards some lights.
+
+## Level 1: The Suburbs
+
+You come out of the woods at dawn into Morrow Heights, a street of company houses. Everyone is confused: there's a dead
+man walking down the road. They come out in dressing gowns, curlers and a barbecue apron, stare, say something, and then
+fetch the shotgun. Halfway down, the Homeowners Association turns up in squads, and there's a checkpoint before the gates.
+
+**You don't have to kill anybody.** The gates are open from the start. Getting out alive is the only goal, and the tag on
+screen counts what you did.
+
+## The other levels
+
+All of these are getting new maps, one at a time.
+
+| Level | What it is in the story |
+|---|---|
+| The Yard | Morrow's rail yard. You learn what's in the containers: people, with shipping labels. |
+| The Rooftops | Morrow's city. Every shop on the street is theirs. You climb the clock tower to see where the train went. |
+| The Foundry | Disposals. Where the ones that didn't wake up go. The "dump". |
+
+## After that (ideas, pick any)
+
+- **The Ship.** Where the containers come from. Tight corridors, then open deck in a storm.
+- **The Hospital.** Morrow's clean, public face. Upstairs is spotless, downstairs isn't.
+- **Head Office.** A tower, floor by floor: post room, accounts, human resources, the board.
+- **Tom Morrow's last meeting.** They've had the procedure done on themself, by people who were in a hurry.
+
+**Endings to choose between (ideas):** you put your heart back in and finally rest; you crush it and take them all with
+you; or you win, and the company sends you a job offer.
+
+## How it's told
+
+Fast, and never in the way of the shooting. No long cutscenes.
+
+- The opening in the woods, played from your eyes.
+- A card between levels: an internal memo about you, two or three lines, more worried each time.
+- Notices, labels and signs you can read or run straight past.
+- Tom Morrow on the loudspeaker. Loss Prevention shouting about overtime.

@@ -15,10 +15,20 @@ namespace PumpDump
             public TextAsset info;
         }
 
+        [Serializable]
+        public class HeldAsset
+        {
+            public string name;
+            public GameObject model;
+            public TextAsset poses;
+        }
+
         public MovementTuning movement;
         public WeaponsTuning weapons;
         public HeartTuning heart;
         public SheetAsset[] sheets;
+        /// Weapons in the hands, as models: see Held.
+        public HeldAsset[] held;
         public AudioClip[] sounds;
         public GameObject[] hunters;
         public GameObject zombie, dummy, gibs, rocket, bits;
@@ -26,7 +36,7 @@ namespace PumpDump
         public GameObject[] props;
         /// Surfaces and things on walls, named as their textures are.
         public Material[] pictures;
-        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, tracer, pulse, beacon, shade, rope, sky;
+        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, muzzle, tracer, pulse, beacon, shade, rope, sky;
         /// The HUD's and menus' pieces.
         public Texture2D[] art;
         public TextAsset fonts;

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 99ab6c4516d7165489f8ed4b81433f05, type: 3}
   m_Name: Weapons
   m_EditorClassIdentifier: PumpDump::PumpDump.WeaponsTuning
-  machete:
+  knife:
     damage: 70
     reach: 130
     arc: 80
@@ -35,7 +35,7 @@ MonoBehaviour:
     spread: 5.5
     damage: 12
     range: 6000
-  lewisGun:
+  rifle:
     magazine: 50
     automatic: 1
     interval: 0.075

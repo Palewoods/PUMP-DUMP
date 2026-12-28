@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Brick, Concrete, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
+    public enum Surface { Asphalt, Brick, Concrete, Grass, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.
@@ -219,6 +219,61 @@ namespace PumpDump
             Model(name, at, yaw, scale);
             Collide(at + Vector3.up * (size.y / 2), size, Quaternion.Euler(0, yaw, 0), name is not ("Pallet" or "Tyres" or "WaterTower"));
             Under(at + Vector3.up * (size.y / 2), size * 0.42f);
+        }
+
+        /// A house facing the road down the middle: a long low one, or a tall one with a porch. Its front door
+        /// stands open on a hall deep enough to stand in. The numbers match blender/suburb.py.
+        public void House(string name, float x, float z, bool tall)
+        {
+            var turn = Quaternion.Euler(0, x < 0 ? 90 : -90, 0);
+            var at = V(x, 0, z);
+            Model(name, at, turn.eulerAngles.y);
+            void Block(float x0, float x1, float y0, float y1, float z0, float z1)
+            {
+                var a = new Vector3(x0, y0, z0);
+                var b = new Vector3(x1, y1, z1);
+                Collide(at + turn * ((a + b) / 2), b - a, turn);
+            }
+            void Tiles(float x0, float x1, float low, float high, float eave, float ridge)
+            {
+                var up = new Vector3(0, high - low, ridge - eave);
+                var lie = Quaternion.LookRotation(up, Vector3.up);
+                Collide(at + turn * (new Vector3((x0 + x1) / 2, (low + high) / 2, (eave + ridge) / 2) - lie * Vector3.up * 4), new Vector3(x1 - x0, 8, up.magnitude), turn * lie);
+            }
+            float wide = tall ? 202 : 242, front = tall ? 112 : 132, height = tall ? 236 : 126;
+            foreach (var s in new[] { -1, 1 }) Block(Mathf.Min(s * 32, s * wide), Mathf.Max(s * 32, s * wide), 0, height, -172, front);
+            Block(-32, 32, 0, height, -172, front - 78);
+            Block(-32, 32, 104, height, front - 78, front);
+            Block(-32, 32, 0, 12, front - 78, front);
+            if (tall)
+            {
+                Tiles(-222, 222, 226, 342, 140, -30);
+                Tiles(-222, 222, 226, 342, -200, -30);
+                Block(195, 229, 0, 380, -53, -27);
+                Block(-202, 202, 0, 12, front, 199);
+                Block(-45, 45, 0, 6, 199, 216);
+                Tiles(-208, 208, 115, 138, 206, 108);
+                foreach (var post in new[] { -194, -60, 60, 194 }) Block(post - 4, post + 4, 12, 110, 188, 196);
+            }
+            else
+            {
+                Tiles(-262, 262, 116, 220, 160, -20);
+                Tiles(-262, 262, 116, 220, -200, -20);
+                Block(-167, -133, 150, 262, -93, -67);
+                Block(-55, 55, 0, 11, front, 187);
+                Block(-42, 42, 0, 5, 187, 203);
+                Block(-62, 62, 105, 112, front, 192);
+                Block(wide, 420, 0, 104, -166, 88);
+                Tiles(238, 434, 98, 172, 110, -39);
+                Tiles(238, 434, 98, 172, -188, -39);
+            }
+            Under(at + Vector3.up * 50 + turn * new Vector3(0, 0, -20), new Vector3(150, 50, wide));
+        }
+
+        public void Pine(float x, float z, float size, float yaw)
+        {
+            Model("Pine", V(x, 0, z), yaw, size);
+            Solid(V(x - 11, 0, z + 11), V(x + 11, 300 * size, z - 11));
         }
 
         public void Crate(float x, float y, float z, float size)

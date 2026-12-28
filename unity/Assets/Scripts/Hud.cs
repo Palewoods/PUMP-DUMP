@@ -2,34 +2,15 @@ using UnityEngine;
 
 namespace PumpDump
 {
-    /// What's drawn flat over the world: the weapon or heart in your hands, the heart monitor, the
-    /// rack of rounds, how many hunters are left, and the menus. The same layout as the drawings.
+    /// What's drawn flat over the world: the heart monitor, the rack of
+    /// rounds, how many hunters are left, and the menus. The same layout as the drawings.
     public class Hud : MonoBehaviour
     {
         static readonly Color Lcd = new Color32(110, 235, 140, 255), LcdRed = new Color32(235, 70, 60, 255);
         static readonly Color Blood = new Color32(120, 14, 14, 255), Bone = new Color32(228, 214, 190, 255), Dark = new Color32(14, 9, 10, 230);
-        const float HitTime = 0.12f, KillTime = 0.28f, SqueezeTime = 0.3f, IntroTime = 2.6f;
+        const float HitTime = 0.12f, KillTime = 0.28f, IntroTime = 2.6f, FoundTime = 4;
         /// Seconds the monitor takes to draw across.
         const float SweepTime = 2.4f;
-
-        float stride, swayed;
-        Vector2 look;
-        float lastYaw;
-
-        void Update()
-        {
-            var game = Game.I;
-            if (!game.Playing) return;
-            var state = game.Player.State;
-            var speed = state.onGround && !state.sliding ? Movement.Flat(state.velocity).magnitude : 0;
-            stride += Time.deltaTime * speed / 62;
-            swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(speed / 300), Time.deltaTime * 6);
-            // What you hold drags behind when you turn.
-            var turn = Mathf.DeltaAngle(lastYaw * Mathf.Rad2Deg, game.Player.Yaw * Mathf.Rad2Deg);
-            lastYaw = game.Player.Yaw;
-            look.x = Mathf.Lerp(look.x, Mathf.Clamp(turn * 2.5f, -7, 7), 1 - Mathf.Exp(-14 * Time.deltaTime));
-            look.y = Mathf.Lerp(look.y, state.onGround ? 0 : Mathf.Clamp(state.velocity.y / 90, -2, 7), 1 - Mathf.Exp(-9 * Time.deltaTime));
-        }
 
         void OnGUI()
         {
@@ -43,57 +24,14 @@ namespace PumpDump
                 return;
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
-            if (!game.Player.SeesSelf) Hands(game);
             var low = game.Heart.blood < Kit.I.heart.warnBelow;
             if (game.Heart.Flatlined) Paint.Cover("Flatline", 0.75f + 0.25f * Mathf.Sin(Time.time * 5));
             if (game.Health.flash > 0) Paint.Cover("Hurt", game.Health.flash);
             Crosshair(game);
             Monitor(game, low);
-            if (game.Weapons.current != WeaponKind.Machete) Rounds(game);
+            if (game.Weapons.current != WeaponKind.Knife) Rounds(game);
             Left(game);
             Words(game, low);
-        }
-
-        /// The sheets are cut off at the right and bottom, so they only ever sway down and to the right.
-        void Hands(Game game)
-        {
-            var weapons = game.Weapons;
-            var centred = Settings.CentredWeapon;
-            var bob = new Vector2((1 + Mathf.Sin(stride * Mathf.PI)) * 4, Mathf.Abs(Mathf.Cos(stride * Mathf.PI)) * 5) * swayed;
-            var at = new Vector2(Mathf.Max(0, bob.x + Mathf.Max(look.x, 0) + 2), Mathf.Max(0, bob.y + look.y));
-            // Up from below when it's brought out.
-            var up = 1 - Mathf.Clamp01(weapons.drawnFor / Weapons.SwitchTime);
-            at.y += up * up * 150;
-            at = new Vector2(Mathf.Round(at.x), Mathf.Round(at.y));
-
-            void Put(string name, string anim, float t, bool middle)
-            {
-                var sheet = Kit.I.Sheet(middle && name != "Heart" ? name + "_mid" : centred && name == "Heart" ? "Heart_mid" : name);
-                var shift = middle ? (Paint.Width - 640) / 2 : Paint.Width - 640;
-                Paint.Frame(sheet, anim, t, Mathf.Round(sheet.info.x + shift + at.x), Mathf.Round(sheet.info.y + Paint.Height - 360 + at.y));
-            }
-
-            var heart = game.Heart;
-            if (heart.held)
-            {
-                var state = heart.blood < Kit.I.heart.warnBelow ? "low" : "full";
-                if (heart.sinceSqueeze < SqueezeTime) Put("Heart", "squeeze_" + state, heart.sinceSqueeze / SqueezeTime, true);
-                else if (heart.Flatlined) Put("Heart", "dead", Mathf.Repeat(Time.time * 0.7f, 1), true);
-                else Put("Heart", "beat_" + state, heart.sinceBeat * heart.bpm / 60, true);
-                return;
-            }
-            // A slash takes over from whatever's out.
-            if (weapons.sinceSwing < Weapons.SwingTime)
-            {
-                Put(Weapons.Sheet(WeaponKind.Machete, game.Upgrades), "swing", weapons.sinceSwing / Weapons.SwingTime, centred);
-                return;
-            }
-            var name = Weapons.Sheet(weapons.current, game.Upgrades);
-            var (_, interval, reload) = weapons.Rules(weapons.current);
-            var fire = weapons.current switch { WeaponKind.LewisGun => 0.075f, WeaponKind.Revolver => 0.26f, WeaponKind.Shotgun => 0.36f, _ => 0.42f };
-            if (weapons.Gun.Reloading && weapons.current != WeaponKind.Machete) Put(name, "reload", weapons.Gun.reloading / reload, centred);
-            else if (weapons.current != WeaponKind.Machete && weapons.sinceShot < fire && weapons.drawnFor > weapons.sinceShot) Put(name, "fire", weapons.sinceShot / fire, centred);
-            else Put(name, "idle", 0, centred);
         }
 
         static void Crosshair(Game game)
@@ -145,8 +83,8 @@ namespace PumpDump
             var magazine = weapons.Rules(weapons.current).magazine;
             var loaded = Mathf.Min(weapons.Gun.loaded, magazine);
             Paint.Art("Rail", x, y);
-            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun => (2, 26, 4), WeaponKind.LewisGun => (3, 11, 10), _ => (4, 26, 4) };
-            // The Lewis gun's pan holds more than the rail: each round on it stands for a share.
+            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun => (2, 26, 4), WeaponKind.Rifle => (3, 11, 10), _ => (4, 26, 4) };
+            // The rifle's magazine holds more than the rail: each round on it stands for a share.
             var shown = Mathf.Min(magazine, most);
             var full = Mathf.CeilToInt((float)loaded / magazine * shown);
             for (var i = 0; i < shown; i++) Paint.Cut("Rounds", x + 8 + i * step, y - 3, new RectInt(i < full ? cell * 16 : 0, 0, 16, 44));
@@ -159,8 +97,8 @@ namespace PumpDump
         {
             var x = Paint.Width - 92;
             Paint.Art("Toe", x, 0);
-            // They get back up in training, so count the kills.
-            Paint.Text((game.LevelIndex == Levels.Training ? game.Kills : game.Left).ToString(), x + 42, 37, "Head", Blood, 0.5f);
+            // They get back up in training, and needn't die in the suburbs, so count the kills.
+            Paint.Text((game.LevelIndex == Levels.Training || game.Level.flee ? game.Kills : game.Left).ToString(), x + 42, 37, "Head", Blood, 0.5f);
         }
 
         /// The few times the game needs to say something.
@@ -174,10 +112,16 @@ namespace PumpDump
                 var fade = Mathf.Clamp01((IntroTime - game.Clock) * 1.5f);
                 Paint.Text(game.Level.name, middle, 72, "Ink", new Color(0.72f, 0.06f, 0.06f, fade), 0.5f, new Color(0.03f, 0.01f, 0.01f, fade * 0.8f));
             }
+            if (Found.latest is { } gun && game.Clock - Found.when < FoundTime)
+            {
+                Say($"{Weapons.Name(gun)}  [{(int)gun + 1}]", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
+            }
+            if (Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
             if (game.ExitOpen && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);
-                Say("THEY'RE ALL DEAD. GET OUT", 20, Bone);
+                Say(game.Left > 0 ? "GET OUT ALIVE" : "THEY'RE ALL DEAD. GET OUT", 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
