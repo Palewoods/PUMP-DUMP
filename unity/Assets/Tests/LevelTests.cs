@@ -40,6 +40,7 @@ namespace PumpDump
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
             Assert.IsNotNull(Find("Calm"));
             Assert.AreEqual(Find("Calm").samples, Find("Fight").samples);
+            Assert.AreEqual(Find("Calm").samples, Find("FightFuzz").samples);
         }
 
         [Test]

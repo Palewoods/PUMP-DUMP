@@ -331,10 +331,17 @@ class Song:
     @staticmethod
     def fuzz(dry, gain=30.0, tone=0.0):
         """Not an amp turned up: a fuzz box in front of one. Everything goes in, lows and all, and it comes out as wool."""
-        x = drive(cut(dry, "high", 45), gain, 0.25)
-        x = drive(cut(cut(x, "high", 55), "low", 3800, 1), 3.5, 0.1)
-        x = eq(x, ("low", 130, 4, 0.7), ("peak", 850, -8 + tone, 0.6), ("peak", 2600, 4, 0.8))
-        return cut(cut(x, "high", 48), "low", 3700, 3) * 0.42
+        if not FILTHY:
+            x = drive(cut(dry, "high", 45), gain, 0.25)
+            x = drive(cut(cut(x, "high", 55), "low", 3800, 1), 3.5, 0.1)
+            x = eq(x, ("low", 130, 4, 0.7), ("peak", 850, -8 + tone, 0.6), ("peak", 2600, 4, 0.8))
+            return cut(cut(x, "high", 48), "low", 3700, 3) * 0.42
+        # Two of them, one into the other. The second folds the note over on itself, which puts a torn octave on top.
+        x = drive(cut(dry, "high", 45), gain * 2.5, 0.3)
+        torn = cut(np.abs(cut(x, "high", 120)), "high", 200)
+        x = drive(cut(x + torn * 0.55, "low", 6500, 1), 6, 0.2)
+        x = eq(cut(x, "high", 50), ("low", 150, -1, 0.7), ("peak", 700, -5 + tone, 0.6), ("peak", 2000, 7, 0.6), ("peak", 3800, 4, 1.0))
+        return cut(cut(x, "high", 48), "low", 6200, 3) * 0.32
 
     def acid(self, steps, low, res, square=False, grit=3.0):
         """`steps`: a word for each sixteenth, round and round: a number of steps above e1 or - for nothing, with ! for
@@ -372,7 +379,10 @@ class Song:
             s = np.sin(TAU * hz(midi - 12) * t) * np.minimum(1, t * 300) * np.minimum(1, (long - t) * 80) * np.exp(-t * (5 if choked == "m" else 0.8))
             self.put(dry, np.stack([y, y], 1), beat, 0.8, loose=0.004)
             self.put(sub, np.stack([s, s], 1), beat, 0.8, loose=0)
-        dirt = cut(cut(drive(cut(dry, "high", 60), grit), "low", 2600, 3), "high", 180) * 0.3
+        if FILTHY:
+            dirt = cut(cut(drive(cut(dry, "high", 60), grit * 4, 0.2), "low", 4000, 2), "high", 140) * 0.6
+        else:
+            dirt = cut(cut(drive(cut(dry, "high", 60), grit), "low", 2600, 3), "high", 180) * 0.3
         return dirt + cut(dry, "low", 400) * 1.0 + sub * 0.4
 
     def pluckies(self, notes, who="soft", pan=0.0, gain=0.6, slide=0.0):
@@ -542,6 +552,8 @@ class Kit:
 
 
 KIT = None
+# Every pedal on the floor pressed at once, for when the heart is going fast.
+FILTHY = False
 
 
 def beat(song, bars, kick="", snare="", hat="", open_="", crash=(), ride="", fills=()):
@@ -890,7 +902,9 @@ def borrow(kit):
 
 
 def make(name):
-    x = PIECES[name]()
+    global FILTHY
+    FILTHY = name.endswith("Fuzz")
+    x = PIECES[name.removesuffix("Fuzz")]()
     raw = (x * 32767).astype("<i2").tobytes()
     os.makedirs(OUT, exist_ok=True)
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "s16le", "-ar", str(RATE), "-ac", "2", "-i", "-", "-c:a", "libvorbis", "-q:a", "5", os.path.join(OUT, name + ".ogg")], input=raw, check=True)
@@ -899,7 +913,7 @@ def make(name):
 
 
 if __name__ == "__main__":
-    names = sys.argv[2:] or list(PIECES)
+    names = sys.argv[2:] or [*PIECES, "TitleFuzz", *(p + "Fuzz" for p in PIECES if p.endswith("Fight"))]
     squeeze(np.zeros(RATE)), wah(np.zeros(RATE), np.full(RATE, 500.0)), Song(120, 1).acid(["0"], 200, 0.5)  # compiled once, before the rest are started
     with ProcessPoolExecutor(min(6, len(names)), initializer=borrow, initargs=(Kit(),)) as pool:
         for line in pool.map(make, names):

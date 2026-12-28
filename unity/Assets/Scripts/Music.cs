@@ -7,16 +7,19 @@ namespace PumpDump
     public class Music : MonoBehaviour
     {
         const float Loudest = 0.45f, Cool = 4;
+        /// Any faster than this and the guitars get filthy.
+        const int Racing = 100;
         /// By level.
         public static readonly string[] Sets = { "Foundry", "Suburbs", "Yard", "Rooftops", "Foundry" };
 
         AudioSource calm, fight;
         AudioLowPassFilter calmWall, fightWall;
         string set = "";
+        bool filthy;
         float fade, sinceFight = 99, open = 1;
         /// 0 calm, 1 fighting.
         public float Heat { get; private set; }
-        public string Now => $"{set} {Heat:0.0}";
+        public string Now => $"{set} {Heat:0.0} {(fight.clip ? fight.clip.name : "")}";
 
         void Awake()
         {
@@ -49,12 +52,17 @@ namespace PumpDump
                 Menu.Screen.Settings or Menu.Screen.Controls when set != "" => set,
                 _ => Sets[game.LevelIndex],
             };
-            fade = Mathf.MoveTowards(fade, want == set ? 1 : 0, dt / 0.7f);
-            if (want != set && fade <= 0) Put(want);
+            // The title tune is there both ways at once, and follows whichever heart rate you're looking at.
+            var tiers = Kit.I.heart.tiers;
+            var racing = tiers[screen == Menu.Screen.HeartRate && game.Menu.Selected < tiers.Length ? game.Menu.Selected : game.TierIndex].bpm > Racing;
+            var same = want == set && (set == "Title" || filthy == racing);
+            fade = Mathf.MoveTowards(fade, same ? 1 : 0, dt / 0.7f);
+            if (!same && fade <= 0) Put(want, racing);
 
             sinceFight += dt;
             if (game.Playing && Fighting(game)) sinceFight = 0;
-            if (screen is Menu.Screen.Died or Menu.Screen.Cleared or Menu.Screen.Upgrade) sinceFight = 99;
+            if (set == "Title") sinceFight = racing ? 0 : 99;
+            else if (screen is Menu.Screen.Died or Menu.Screen.Cleared or Menu.Screen.Upgrade) sinceFight = 99;
             Heat = Mathf.MoveTowards(Heat, sinceFight < Cool ? 1 : 0, dt / (sinceFight < Cool ? 0.5f : 2.5f));
 
             // Behind a wall when you're paused, dead, or your heart has stopped.
@@ -76,11 +84,11 @@ namespace PumpDump
             return false;
         }
 
-        void Put(string name)
+        void Put(string name, bool racing)
         {
-            (set, Heat, sinceFight) = (name, 0, 99);
+            (set, filthy, Heat, sinceFight) = (name, racing, 0, 99);
             var at = AudioSettings.dspTime + 0.1;
-            foreach (var (source, clip) in new[] { (calm, name == "Title" ? name : name + "Calm"), (fight, name + "Fight") })
+            foreach (var (source, clip) in new[] { (calm, name == "Title" ? name : name + "Calm"), (fight, name == "Title" ? "TitleFuzz" : name + (racing ? "FightFuzz" : "Fight")) })
             {
                 source.Stop();
                 source.clip = System.Array.Find(Kit.I.music, m => m.name == clip);
