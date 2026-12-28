@@ -185,36 +185,32 @@ class Rig:
 
 
 class Flash:
-    """The muzzle flash: a ragged star, and its light on the gun and hands."""
+    """The muzzle flash: burning powder painted by tools/effects.py, and its light on the gun and hands."""
 
     def __init__(self, size):
-        rng = random.Random(5)
-        verts, faces = [V(0, 0, 0)], []
-        n = 18
-        for k in range(n):
-            a = 2 * math.pi * k / n
-            r = size * (rng.uniform(0.75, 1.15) if k % 2 == 0 else rng.uniform(0.3, 0.45))
-            verts.append(V(math.cos(a) * r, math.sin(a) * r, 0))
-        faces = [(0, k + 1, (k + 1) % n + 1) for k in range(n)]
-        self.objs = []
-        for scale, colour in ((1.0, (1, 0.25, 0.02)), (0.68, (1, 0.62, 0.12)), (0.36, (1, 0.95, 0.7))):
-            mat = bpy.data.materials.new("flash")
-            mat.use_nodes = True
-            nt = mat.node_tree
-            nt.nodes.clear()
-            emit, out = nt.nodes.new("ShaderNodeEmission"), nt.nodes.new("ShaderNodeOutputMaterial")
-            emit.inputs[0].default_value = (*colour, 1)
-            nt.links.new(emit.outputs[0], out.inputs[0])
-            o = make("flash", [v * scale + V(0, 0, -0.1 / scale) for v in verts], faces, None)
-            o.data.materials.append(mat)
-            self.objs.append(o)
+        size *= 1.35
+        o = make("flash", [V(-size, -size, 0), V(size, -size, 0), V(size, size, 0), V(-size, size, 0)], [(0, 1, 2, 3)], None)
+        self.uv = o.data.uv_layers.new(name="UVMap").data
+        mat = bpy.data.materials.new("flash")
+        mat.use_nodes = True
+        nt = mat.node_tree
+        nt.nodes.clear()
+        tex, emit, clear, mix, out = (nt.nodes.new("ShaderNode" + n) for n in ("TexImage", "Emission", "BsdfTransparent", "MixShader", "OutputMaterial"))
+        tex.image, tex.interpolation = bpy.data.images.load(os.path.join(ROOT, "unity", "Assets", "Textures", "Muzzle.png")), "Closest"
+        for a, b in ((tex.outputs[0], emit.inputs[0]), (tex.outputs[1], mix.inputs[0]), (clear.outputs[0], mix.inputs[1]), (emit.outputs[0], mix.inputs[2]), (mix.outputs[0], out.inputs[0])):
+            nt.links.new(a, b)
+        o.data.materials.append(mat)
+        self.objs = [o]
         self.light = bpy.data.objects.new("flash light", bpy.data.lights.new("flash light", "POINT"))
         self.light.data.color, self.light.data.shadow_soft_size = (1, 0.6, 0.25), 0.5
         bpy.context.scene.collection.objects.link(self.light)
 
     def set(self, whole, muzzles, k, brightness=30000):
         """`k`: 0 off, 1 full size."""
-        m = whole @ Matrix.Translation(V(*muzzles)) @ rz(40 * k).to_4x4() @ Matrix.Scale(max(k, 0.01), 4)
+        frame = 0 if k > 0.8 else 1 if k > 0.45 else 2  # the picture shrinks as it tears, so it's scaled by less
+        for corner, (u, v) in zip(self.uv, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            corner.uv = ((frame + u) / 4, v)
+        m = whole @ Matrix.Translation(V(*muzzles)) @ rz(40 * k).to_4x4() @ Matrix.Scale(max(math.sqrt(max(k, 0)), 0.01), 4)
         for o in self.objs:
             o.matrix_world = TO_BLENDER @ m @ TO_BLENDER.inverted()
             o.hide_render = k <= 0

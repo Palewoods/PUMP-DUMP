@@ -1,4 +1,4 @@
-"""Draws the world's textures and effect sprites into unity/Assets/Textures: python tools/textures.py
+"""Draws the world's textures into unity/Assets/Textures: python tools/textures.py
 
 House style: one hue per surface, light and dark painted in, edges lit from the top left, very little
 grain. World textures are 128 pixels for 128 units and tile."""
@@ -156,61 +156,6 @@ def fittings():
     save(np.where(((x + y) % 32 < 16)[..., None], (0.78, 0.55, 0.12), (0.09, 0.08, 0.08)), "Hazard")
 
 
-def effects():
-    rng = np.random.default_rng(4)
-
-    def disc(n):
-        y, x = np.mgrid[0:n, 0:n]
-        c = (n - 1) / 2
-        return np.hypot(x - c, y - c) / (n / 2), np.arctan2(y - c, x - c)
-    # Blood on walls and floors: four splats in a row.
-    sheet = np.zeros((64, 256))
-    for k in range(4):
-        r, a = disc(64)
-        edge = 0.42 + 0.16 * np.sin(a * (5 + k) + k) + 0.1 * np.sin(a * 11 + k * 2)
-        blob = r < edge
-        yy, xx = np.mgrid[0:64, 0:64]
-        for _ in range(16):
-            t, d, s = rng.uniform(0, 6.3), rng.uniform(16, 30), rng.uniform(1, 3.4)
-            blob |= np.hypot(xx - 32 - np.cos(t) * d, yy - 32 - np.sin(t) * d) < s
-        sheet[:, k * 64:k * 64 + 64] = blob
-    shade = np.where(np.tile(np.mgrid[0:64, 0:64][0], (1, 4)) % 64 < 28, 0.55, 0.42)
-    save(np.dstack([shade, shade * 0.05, shade * 0.05]), "Splat", sheet)
-    # An explosion: eight frames of a ball that swells, breaks up and goes to smoke.
-    frames, n = 8, 64
-    fire = np.zeros((n, n * frames, 4))
-    ramp = np.array([(1, 0.97, 0.8), (1, 0.82, 0.36), (0.98, 0.52, 0.12), (0.72, 0.22, 0.07), (0.27, 0.16, 0.15), (0.16, 0.13, 0.14)])
-    lumps = cloud(n, 4, 9)
-    for f in range(frames):
-        t = f / (frames - 1)
-        r, a = disc(n)
-        size = 0.45 + 0.5 * min(1, t * 2.4) ** 0.5
-        body = r / size + (lumps - 0.5) * (0.5 + 0.9 * t)
-        heat = np.clip(body * 2.4 + t * 4.2 - 0.8, 0, 5).astype(int)
-        fire[:, f * n:(f + 1) * n, :3] = ramp[heat]
-        fire[:, f * n:(f + 1) * n, 3] = (body < 1) & (lumps > (t - 0.45) * 1.15)
-    save(fire[..., :3], "Explosion", fire[..., 3])
-    # A puff of dust or smoke: four frames, white, tinted in the game.
-    puff = np.zeros((32, 128, 2))
-    for f in range(4):
-        r, a = disc(32)
-        l = cloud(32, 4, 20 + f)
-        puff[:, f * 32:f * 32 + 32, 0] = 0.72 + 0.4 * (l > 0.5)
-        puff[:, f * 32:f * 32 + 32, 1] = (r + (l - 0.5) * 0.8 < 0.55 + 0.12 * f) & (l > f * 0.13)
-    save(np.repeat(puff[..., :1], 3, -1), "Puff", puff[..., 1])
-    # A slug of light, and a soft glow.
-    r, _ = disc(32)
-    save(np.dstack([np.ones_like(r), np.where(r < 0.45, 0.95, 0.55), np.where(r < 0.45, 0.75, 0.15)]), "Slug", r < 0.8)
-    r, _ = disc(64)
-    save(np.ones((64, 64, 3)), "Glow", np.round(np.clip(1 - r, 0, 1) ** 2 * 10) / 10)
-    # Speed lines for dashes: clear in the middle.
-    y, x = np.mgrid[0:180, 0:320]
-    dx, dy = (x + 0.5) / 160 - 1, ((y + 0.5) / 90 - 1) * 0.5625
-    spoke = ((np.arctan2(dy, dx) / (2 * np.pi) + 0.5) * 110).astype(np.int64)
-    save(np.ones((180, 320, 3)) * (0.88, 0.92, 1), "Streaks", ((spoke * 2654435761) % 7 < 2) * np.clip((np.hypot(dx, dy) - 0.42) / 0.55, 0, 1) * 0.8)
-
-
 world()
 fittings()
-effects()
 print(len(os.listdir(OUT)), "files in", OUT)

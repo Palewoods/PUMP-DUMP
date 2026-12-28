@@ -22,7 +22,7 @@ namespace PumpDump
         public AudioClip[] sounds;
         public GameObject[] hunters;
         public GameObject zombie, dummy, gibs, rocket, bits;
-        public Material puff, blood, explosion, splat, slug, glow, tracer, beacon, screen;
+        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, tracer, pulse, beacon, screen;
         public Texture2D face, heartIcon, streaks;
         public Font font;
 
