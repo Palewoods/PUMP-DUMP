@@ -25,8 +25,15 @@ namespace PumpDump
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
             var low = game.Heart.blood < Kit.I.heart.warnBelow;
-            if (game.Heart.Flatlined) Paint.Cover("Flatline", 0.75f + 0.25f * Mathf.Sin(Time.time * 5));
+            if (game.Heart.Flatlined && !(game.Ritual && game.Ritual.Now == Ritual.Part.Dark)) Paint.Cover("Flatline", 0.75f + 0.25f * Mathf.Sin(Time.time * 5));
             if (game.Health.flash > 0) Paint.Cover("Hurt", game.Health.flash);
+            if (game.Ritual)
+            {
+                game.Ritual.Draw();
+                if (game.Ritual.Now >= Ritual.Part.Heart) Monitor(game, low);
+                Words(game, low && game.Ritual.Now == Ritual.Part.Heart);
+                return;
+            }
             Crosshair(game);
             Monitor(game, low);
             if (game.Weapons.current != WeaponKind.Knife) Rounds(game);
@@ -110,7 +117,7 @@ namespace PumpDump
             float middle = Mathf.Round(Paint.Width / 2);
             void Say(string text, float y, Color colour) => Paint.Text(text, middle, y, "Body", colour, 0.5f, Dark);
 
-            if (game.Clock < IntroTime)
+            if (game.Clock < IntroTime && !game.Ritual)
             {
                 var fade = Mathf.Clamp01((IntroTime - game.Clock) * 1.5f);
                 Paint.Text(game.Level.name, middle, 72, "Ink", new Color(0.72f, 0.06f, 0.06f, fade), 0.5f, new Color(0.03f, 0.01f, 0.01f, fade * 0.8f));
@@ -121,10 +128,10 @@ namespace PumpDump
                 Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
-            if (game.ExitOpen && game.Level.exit is { } exit)
+            if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);
-                Say(game.Left > 0 ? "GET OUT ALIVE" : "THEY'RE ALL DEAD. GET OUT", 20, Bone);
+                Say(game.Left > 0 ? "GET OUT ALIVE" : game.LevelIndex == Levels.Forest ? "NOBODY LEFT WHO'LL TRY IT. GET OUT" : "THEY'RE ALL DEAD. GET OUT", 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;

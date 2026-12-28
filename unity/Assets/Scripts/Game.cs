@@ -28,10 +28,14 @@ namespace PumpDump
         public Boosts Boosts { get; private set; } = Boosts.None;
         public Menu Menu { get; private set; }
         public Music Music { get; private set; }
+        /// The opening, while it's on.
+        public Ritual Ritual { get; private set; }
+        /// You've seen it, this run.
+        public bool Woken { get; set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
 
         /// The run's choices, kept for retries and the next level.
-        public int LevelIndex { get; set; } = 1;
+        public int LevelIndex { get; set; } = Levels.Forest;
         public int TierIndex { get; set; }
         public Perk Perk { get; set; }
 
@@ -43,7 +47,8 @@ namespace PumpDump
         public float Clock { get; private set; }
         public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
-        public bool Starved { get; private set; }
+        /// What last hurt you.
+        public string Cause { get; private set; }
         public float Power => Heart.Power(Kit.I.heart.fullPowerAbove);
 
         readonly List<Hunter> hunters = new();
@@ -100,6 +105,20 @@ namespace PumpDump
             Load();
             Menu.Show(Menu.Screen.None);
             Carry();
+            if (LevelIndex != Levels.Forest || Woken) return;
+            Woken = true;
+            Ritual = Ritual.Begin();
+        }
+
+        /// On your feet, with everybody looking at you.
+        public void Wake()
+        {
+            Ritual = null;
+            (Heart.held, Heart.blood) = (false, 1);
+            Health.flash = Clock = 0;
+            Hunter.said = null;
+            Weapons.drawnFor = 0;
+            Player.Place(Level.spawn);
         }
 
         /// Stop the world and free the mouse for a menu; and let go again.
@@ -130,6 +149,7 @@ namespace PumpDump
                 SceneManager.UnloadSceneAsync(old).completed += _ => Resources.UnloadUnusedAssets();
             }
             hunters.Clear();
+            Ritual = null;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
             if (!air.isPlaying) air.Play();
@@ -142,7 +162,7 @@ namespace PumpDump
             if (Level.exit is { } exit) Exit.Put(exit);
             Found.latest = null;
             foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
-            Hunters = Left = hunters.Count;
+            Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             Kills = 0;
             Clock = 0;
             Player.Place(Level.spawn);
@@ -184,7 +204,7 @@ namespace PumpDump
                 lamp.transform.position = at;
                 lamp.color = mood.lamp;
                 lamp.range = LampRange;
-                lamp.intensity = Fx.Bright(9);
+                lamp.intensity = Fx.Bright(mood.lampPower);
                 Halo.Put(at, mood.lamp, 130);
             }
         }
@@ -250,6 +270,14 @@ namespace PumpDump
         {
             if (!Playing) return;
             var dt = Time.fixedDeltaTime;
+            if (Ritual)
+            {
+                Ritual.Tick(dt);
+                foreach (var hunter in hunters) hunter.Attend(dt, Ritual && Ritual.Now >= Ritual.Part.Heart);
+                GameInput.Clear();
+                Clock += dt;
+                return;
+            }
             Player.Tick(dt);
             TickHeart(dt);
             Weapons.Tick(dt);
@@ -258,7 +286,7 @@ namespace PumpDump
             GameInput.Clear();
             Clock += dt;
             Left = 0;
-            foreach (var hunter in hunters) if (hunter.Alive) Left++;
+            foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless) Left++;
             if (Health.current <= 0) Die();
             else if (ExitOpen && Level.exit is { } exit)
             {
@@ -267,7 +295,7 @@ namespace PumpDump
             }
         }
 
-        void TickHeart(float dt)
+        public void TickHeart(float dt)
         {
             var tuning = Kit.I.heart;
             // Q pulls the heart out or puts it back. So does picking a weapon.
@@ -289,14 +317,14 @@ namespace PumpDump
                 Sfx.Play("Squelch");
                 Player.Kick(0.35f);
                 // Pulse: only for a beat the heart needed, so there's no spamming a full one.
-                if (Perk == Perk.Pulse && needed && Heart.sincePulse >= Upgrades.PulseCooldown(tuning)) Pulse();
+                if (Perk == Perk.Pulse && needed && !Ritual && Heart.sincePulse >= Upgrades.PulseCooldown(tuning)) Pulse();
             }
             // A heart running low saps your boosts.
             Boosts = Boosts.Of(Tier, Power);
-            if (Heart.Flatlined)
+            if (Heart.Flatlined && !Ritual)
             {
                 Health.Bleed(tuning.flatlineDamage * dt);
-                Starved = true;
+                Cause = "HEART STOPPED";
             }
         }
 
@@ -325,11 +353,11 @@ namespace PumpDump
             if (Upgrades.Level(Perk) >= 2) Heart.blood = Mathf.Min(Heart.blood + Upgrades.FrenzyBlood, 1);
         }
 
-        public void HurtPlayer(float damage)
+        public void HurtPlayer(float damage, string cause = "GUNSHOT")
         {
             if (!Playing || Dev.Safe) return;
             Health.Hit(damage);
-            Starved = false;
+            Cause = cause;
             Player.Shake(0.45f);
             Sfx.Play("Hurt");
         }

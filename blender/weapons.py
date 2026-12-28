@@ -396,7 +396,7 @@ def flash():
 
 # ---- ritual knife ----
 
-def knife(grand=False):
+def blade_parts(grand=False):
     """What they opened you up with, minutes ago: a hand-forged double-edged dagger of a real one's size, the edge
     nicked and the steel dirty. The grand one is longer and wavy. The blood is painted (`spilt` in weather.py)."""
     grip = [(0.45, -1.75, 0.5, 0.6), (-0.6, -1.75, 0.58, 0.8), (-2.2, -1.82, 0.64, 0.9), (-3.8, -1.98, 0.6, 0.84), (-5.4, -2.2, 0.52, 0.7), (-6.0, -2.3, 0.55, 0.74)]
@@ -434,6 +434,11 @@ def knife(grand=False):
             out = w - chip(z, i) * k
             edges[i].append([(0.057 * k, y + s * (w - g - 0.01), z), (0.003, y + s * out, z), (-0.003, y + s * out, z), (-0.057 * k, y + s * (w - g - 0.01), z)])
     parts += [panel(loft(body, "usedsteel", 0), 25)] + [panel(loft(ring, "usededge", 0), 20) for ring in edges]
+    return parts
+
+
+def knife(grand=False):
+    parts = blade_parts(grand)
     parts += Hand((0, -1.95, -3.1), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.75, 1.0), (2.0, -4.2, -8), (4.5, -10.5, -20), sweep=(235, 245, 245, 235), start=58, thumb=(-55, -165),
                   thumb_rise=1.3).build("knife hand")
     finish({"Frame": join(parts, "Frame")}, "KnifeGrand" if grand else "Knife", 2048, at=(9.5, -7, 13))

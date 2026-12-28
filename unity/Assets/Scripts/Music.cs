@@ -10,7 +10,7 @@ namespace PumpDump
         /// Any faster than this and the guitars get filthy.
         const int Racing = 100;
         /// By level.
-        public static readonly string[] Sets = { "Foundry", "Suburbs", "Yard", "Rooftops", "Foundry" };
+        public static readonly string[] Sets = { "Foundry", "Yard", "Suburbs", "Yard", "Rooftops", "Foundry" };
 
         AudioSource calm, fight;
         AudioLowPassFilter calmWall, fightWall;
@@ -56,7 +56,7 @@ namespace PumpDump
             var tiers = Kit.I.heart.tiers;
             var racing = tiers[screen == Menu.Screen.HeartRate && game.Menu.Selected < tiers.Length ? game.Menu.Selected : game.TierIndex].bpm > Racing;
             var same = want == set && (set == "Title" || filthy == racing);
-            fade = Mathf.MoveTowards(fade, same ? 1 : 0, dt / 0.7f);
+            fade = Mathf.MoveTowards(fade, same && !(game.Ritual && game.Playing) ? 1 : 0, dt / 0.7f);
             if (!same && fade <= 0) Put(want, racing);
 
             sinceFight += dt;

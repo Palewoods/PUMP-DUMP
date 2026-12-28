@@ -182,7 +182,7 @@ namespace PumpDump
             // A slash takes over from whatever's out, and the heart from everything.
             var swinging = state.sinceSwing < Weapons.SwingTime;
             var name = game.Heart.held ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
-            var shown = game.Playing && !game.Player.SeesSelf;
+            var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf);
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
             flash.gameObject.SetActive(false);
             var mirrored = shown && Settings.Side == Side.Left;

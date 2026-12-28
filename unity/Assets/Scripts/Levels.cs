@@ -8,6 +8,8 @@ namespace PumpDump
     {
         public Color fog, top, cloud, sun, sky, ground, lamp;
         public float sunPower, stars, wet;
+        /// How bright each lamp is.
+        public float lampPower = 9;
         /// Which way the sunlight travels.
         public Vector3 sunWay;
         /// The light on what you're holding.
@@ -17,12 +19,15 @@ namespace PumpDump
     public class Level
     {
         public string name, blurb;
+        /// What they're called when they're counted.
+        public string toll = "HUNTERS KILLED";
         /// What the place sounds like when nobody's shooting: a clip.
         public string air = "Wind";
         /// Where you start (feet), facing +Z, and where the exit pad's middle is.
         public Vector3 spawn;
         public Vector3? exit;
-        /// Who they are, as the kit lists them: 0-3 the firm's hunters (null for a mix), 4-6 neighbours, 7 the association.
+        /// Who they are, as the kit lists them: 0-3 the firm's hunters (null for a mix), 4-6 neighbours, 7 the association, 8 and 9 the
+        /// staff in their robes: one with a knife, one with a clipboard, who runs.
         public int[] looks;
         /// The way out is open from the start: nobody here has to die.
         public bool flee;
@@ -37,7 +42,9 @@ namespace PumpDump
     /// test yard: hunters come back, and there's no exit.
     public static class Levels
     {
-        public const int Training = 0;
+        public const int Training = 0, Forest = 1;
+        /// The middle of the altar's foot.
+        public static readonly Vector3 Altar = V(0, 0, 150);
         const float PitDepth = 320, Catwalk = 384, TowerHeight = 1300;
 
         /// The west roofs on the way up to the clock tower, each a jump higher: from z, to z, height.
@@ -64,8 +71,26 @@ namespace PumpDump
             },
             new()
             {
+                name = "THE FOREST", air = "Night", toll = "STAFF LET GO", blurb = "You died an hour ago. It didn't take. Forty people from head office are about to regret the catering.",
+                spawn = V(0, 1, 78), exit = V(0, 0, -6700),
+                hunters = new[]
+                {
+                    V(-52, 0, 182), V(54, 0, 174), V(57, 0, 122), V(-58, 0, 128), V(-120, 0, 40), V(128, 0, 46), V(262, 0, -60), V(-160, 0, -150), V(150, 0, -330),
+                    V(Trail(-1000), 0, -1000), V(Trail(-1450) + 50, 0, -1450), V(Trail(-1850), 0, -1850), V(Trail(-2350) - 40, 0, -2350), V(Trail(-2350) + 60, 0, -2420), V(Trail(-3300), 0, -3300), V(Trail(-3750) + 40, 0, -3750),
+                    V(-200, 0, -4500), V(260, 0, -4800), V(-20, 0, -5250), V(-430, 102, -5000), V(150, 0, -4950), V(-190, 0, -6250), V(230, 0, -6300), V(40, 0, -6150),
+                },
+                looks = new[] { 8, 9, 8, 9, 9, 8, 9, 8, 9, 8, 9, 8, 8, 8, 8, 9, 0, 1, 2, 3, 8, 0, 2, 9 },
+                mood = new Mood
+                {
+                    fog = new(0.06f, 0.085f, 0.12f), top = new(0.012f, 0.018f, 0.045f), cloud = new(0.12f, 0.16f, 0.25f), sun = new(0.55f, 0.7f, 1), sunPower = 1.1f, sunWay = V(-0.45f, -0.9f, 0.4f),
+                    sky = new(0.17f, 0.22f, 0.34f), ground = new(0.09f, 0.09f, 0.08f), lamp = new(1, 0.62f, 0.3f), lampPower = 3, hands = new(0.95f, 0.9f, 0.85f), wet = 0.4f, stars = 1,
+                },
+                build = BuildForest,
+            },
+            new()
+            {
                 name = "THE SUBURBS", air = "Night", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
-                spawn = V(0, 1, 950), exit = V(0, 0, -7050), flee = true,
+                spawn = V(0, 1, 950), exit = V(0, 0, -7050), flee = true, toll = "RESIDENTS KILLED",
                 hunters = new[]
                 {
                     V(-660, 12, Lot(0)), V(700, 12, Lot(0)), V(-700, 12, Lot(1)), V(660, 12, Lot(1)), V(-660, 12, Lot(2)), V(-700, 12, Lot(3)), V(660, 12, Lot(3)), V(700, 12, Lot(4)), V(-700, 12, Lot(5)), V(660, 12, Lot(5)),
@@ -148,6 +173,127 @@ namespace PumpDump
             if (All[index].exit is { } exit) b.Model("ExitPad", exit);
             b.Finish();
             return b;
+        }
+
+        /// How far to one side the path through the forest has wandered by `z`.
+        static float Trail(float z) => 250 * Mathf.Sin(z / 620) * Mathf.InverseLerp(-500, -1100, z) * Mathf.InverseLerp(-4500, -3900, z);
+
+        /// A clearing with an altar, a path through the pines and over a ravine, the company's camp, and where they parked.
+        static void BuildForest(LevelBuilder b)
+        {
+            const float edge = 1500, back = 900, end = -7100, near = -2600, far = -2920, deep = -260;
+            var random = new System.Random(13);
+            float Some(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+
+            // The ground, in two halves, and the bottom of the ravine between them.
+            b.Box(V(-edge - 900, deep - 16, back + 700), V(edge + 900, 0, near), Surface.Dirt, Surface.Grass, false);
+            b.Box(V(-edge - 900, deep - 16, far), V(edge + 900, 0, end - 900), Surface.Dirt, Surface.Grass, false);
+            b.Box(V(-edge - 900, deep - 16, near), V(edge + 900, deep, far), Surface.Dirt, Surface.Dirt, false);
+            foreach (var s in new[] { -1, 1 }) b.Solid(V(s * edge, deep, back), V(s * (edge + 50), 1600, end - 100));
+            b.Solid(V(-edge, 0, back), V(edge, 1600, back + 50));
+            b.Solid(V(-edge, 0, end - 60), V(edge, 1600, end - 100));
+            // Two trees down across it, and a way up each side if you fall in.
+            foreach (var (x, size) in new[] { (Trail(-2760), 1f), (Trail(-2760) + 640, 0.9f) })
+            {
+                b.Model("Log", V(x, -30 * size, (near + far) / 2), 90, size);
+                b.Solid(V(x - 21 * size, -30 * size, near + 90), V(x + 21 * size, 20 * size, far - 90));
+            }
+            b.Slope(V(60, deep, near - 55), V(620, 0, near - 55), 110, Surface.Dirt);
+            b.Slope(V(-420, deep, far + 55), V(-980, 0, far + 55), 110, Surface.Dirt);
+
+            // The path: trodden, in overlapping lengths, each a hair higher than the last.
+            for (var z = -380f; z > -6900; z -= 130)
+            {
+                if (z < near + 90 && z > far) continue;
+                float x = Trail(z), wide = 74 + 14 * Mathf.Sin(z / 170);
+                b.Trim(V(x - wide, 0, z + 85), V(x + wide, 0.4f + 0.35f * (Mathf.RoundToInt(-z / 130) % 2), z - 85), Surface.Dirt, Surface.Dirt);
+            }
+            for (var i = 0; i < 9; i++) // and everything round the altar, by forty pairs of sensible shoes
+            {
+                var a = i * 40 * Mathf.Deg2Rad;
+                var at = new Vector2(Mathf.Sin(a) * 170, Mathf.Cos(a) * 170 + 20);
+                b.Trim(V(at.x - 150, 0, at.y + 130), V(at.x + 150, 0.5f + 0.2f * i, at.y - 130), Surface.Dirt, Surface.Dirt);
+            }
+
+            // Pines, wherever nobody has cleared them.
+            bool Clear(float x, float z) => new Vector2(x, z + 40).magnitude < 560 || new Vector2(x, z + 4850).magnitude < 780 || (z < -5700 && Mathf.Abs(x) < 620)
+                || Mathf.Abs(x - Trail(z)) < 170 || (z < near + 60 && z > far - 60) || (z < near + 160 && z > near && x > 0 && x < 760) || (z > far - 160 && z < far && x < -300 && x > -1100);
+            for (var z = back - 40; z > end - 700; z -= 215)
+                for (var x = -edge - 450f; x < edge + 500; x += 275)
+                {
+                    float px = x + Some(-95, 95), pz = z + Some(-85, 85);
+                    if (!Clear(px, pz)) b.Pine(px, pz, Some(0.85f, 1.55f), Some(0, 360));
+                }
+            // Rocks shouldering up through it, to jump off or hide behind.
+            foreach (var (x, z, size) in new[] { (-330, -820, 1.5f), (330, -1180, 1.9f), (-200, -1620, 1.3f), (360, -2020, 2.2f), (-420, -2300, 1.7f), (330, -3150, 1.6f), (-330, -3480, 2.1f), (270, -3900, 1.4f), (-560, 180, 1.6f), (540, 330, 1.8f) })
+            {
+                var at = V(x + Trail(z), -8, z);
+                b.Model("Boulder", at, x * 7 % 360, size);
+                b.Solid(at + new Vector3(-31, 0, -28) * size, at + new Vector3(31, 48, 28) * size);
+            }
+            b.Tufts(V(-edge, 0, back), V(edge, 0, near), 2100, 41);
+            b.Tufts(V(-edge, 0, far), V(edge, 0, end), 2100, 42);
+            b.Tufts(V(-edge, deep, near - 130), V(edge, deep, far + 130), 240, 43);
+
+            void Torch(float x, float z, bool light = true, float y = 0)
+            {
+                b.Model("Torch", V(x, y, z), x * 13);
+                b.Solid(V(x - 3, y, z + 3), V(x + 3, y + 84, z - 3));
+                if (light) b.lamps.Add(V(x, y + 92, z));
+            }
+
+            // The clearing. The stones were here first; the chairs are from the conference centre.
+            b.Model("Altar", Altar);
+            b.Solid(Altar + new Vector3(-20, 0, -44), Altar + new Vector3(20, 34, 44));
+            for (var i = 0; i < 9; i++)
+            {
+                if (i == 4) continue; // the way out
+                var a = i * 40 * Mathf.Deg2Rad;
+                float x = Mathf.Sin(a) * 400, z = Mathf.Cos(a) * 400 + 40, size = 1.5f + 0.35f * Mathf.Sin(i * 2.4f);
+                b.Model("Menhir", V(x, -10, z), i * 77, size);
+                b.Solid(V(x - 17 * size, -10, z + 13 * size), V(x + 17 * size, 100 * size, z - 13 * size));
+            }
+            foreach (var (x, z, light) in new[] { (-112, 236, true), (112, 236, false), (-104, 92, false), (104, 92, true), (-300, -220, true), (300, -220, false), (-86, -420, false), (86, -420, true) }) Torch(x, z, light);
+            for (var row = 0; row < 4; row++)
+                for (var seat = 0; seat < 10; seat++)
+                {
+                    var x = (seat < 5 ? -1 : 1) * (62 + 31 * (seat % 5));
+                    if (random.NextDouble() < 0.12) continue;
+                    b.Model("Chair", V(x + Some(-4, 4), 0, -90 - 62 * row + Some(-5, 5)), 180 + Some(-14, 14));
+                }
+            b.Model("Buffet", V(330, 0, -70), -82);
+            b.Solid(V(314, 0, -20), V(346, 31, -120));
+            b.Model("Agenda", V(-128, 0, -372), 160);
+            foreach (var (x, z) in new[] { (-40, 226), (44, 232), (-66, 70), (70, 66), (-36, -60), (38, -64), (-40, -190), (36, -200), (-46, -330), (48, -340) }) b.Model("Jars", V(x, 0, z), x * 11);
+
+            // Along the path, one side and then the other.
+            for (var i = 0; i < 11; i++)
+            {
+                var z = -640 - 330 * i;
+                if (z < near + 40 && z > far - 40) continue;
+                Torch(Trail(z) + (i % 2 == 0 ? 112 : -112), z, i % 2 == 0);
+                if (i % 3 == 1) b.Model("Jars", V(Trail(z) + 100, 0, z), 70 * i);
+            }
+
+            foreach (var x in new[] { -700, -80, 560 }) Torch(x, x > 0 ? far + 40 : near - 130, true, deep); // so you can see your way out of the ravine
+
+            // The camp: everything a small event needs, delivered by the firm itself.
+            b.Containers(-430, -5000, 1, 0);
+            b.Containers(480, -4700, 2, 2);
+            b.Containers(250, -5330, 1, 1);
+            foreach (var (x, y, z, size) in new[] { (-300, 0, -4640, 64), (-362, 0, -4660, 48), (-300, 64, -4640, 48), (120, 0, -4700, 64), (330, 0, -5010, 80), (-60, 0, -5090, 64), (-130, 0, -5070, 48), (60, 0, -5480, 64) }) b.Crate(x, y, z, size);
+            b.Lamp(-250, -4420, 230);
+            b.Lamp(300, -5120, 230);
+            b.Lamp(-240, -5480, 230);
+            b.Thing("Barrel", V(200, 0, -4480), new(30, 46, 30));
+            b.Thing("Barrel", V(236, 0, -4500), new(30, 46, 30));
+            b.Thing("Pallet", V(-180, 0, -5290), new(48, 7, 48), 20);
+
+            // Where they left the cars, and lamps to find them by.
+            b.Trim(V(-560, 0, -5850), V(560, 1.6f, -6620), Surface.Asphalt, Surface.Asphalt);
+            foreach (var (x, z, paint) in new[] { (-440, -6050, 1), (-300, -6050, 3), (440, -6080, 2), (300, -6450, 0), (-440, -6440, 2) }) b.Car(x, z, paint);
+            b.Lamp(-540, -6250, 250);
+            b.Lamp(540, -6250, 250);
         }
 
         /// The middle of each plot along the road, going away.

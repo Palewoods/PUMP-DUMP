@@ -218,10 +218,60 @@ def places():
         write(name, x / np.abs(x).max() * 0.5)
 
 
+def gathering():
+    """Forty people from head office, reading it off a sheet, not quite together; and then being polite about it."""
+    rng, long = np.random.default_rng(40), 16
+    t = time(long)
+    vowels = {"o": ((430, 1), (820, 0.5), (2500, 0.05)), "a": ((680, 1), (1150, 0.6), (2600, 0.08)), "u": ((330, 1), (700, 0.3), (2300, 0.03)), "m": ((240, 0.5), (1000, 0.03), (2200, 0.01))}
+    # Two notes a phrase, eight beats of a second each.
+    sung = [("m", 0.18, 0), ("o", 0.95, 0), ("u", 0.6, -2), ("m", 0.18, 0), ("a", 0.95, 0), ("o", 1.1, -2)]
+    out = np.zeros(len(t))
+    for voice in range(11):
+        late = rng.normal(0, 0.06) + 0.38 * (voice == 4)  # there's always one
+        root = 98 * (0.5 if voice % 5 == 3 else 1.5 if voice % 5 == 1 else 1) * 2 ** (rng.normal(0, 0.12) / 12)
+        marks, at = [], 0.0
+        for k in range(long // 4):
+            at = 4 * k + 0.1
+            for v, n, step in sung:
+                marks.append((at, v, step))
+                at += n * 0.92
+            marks.append((at, None, -2))
+        when = np.array([m[0] for m in marks]) + 0.1
+        now = (t - late) % long
+        note = np.interp(now, when, [m[2] for m in marks]) + 0.12 * np.sin(TAU * (4.6 + 0.5 * rng.random()) * t + voice) + 0.25 * np.interp(t, np.linspace(0, long, 40), np.r_[rng.normal(size=39), 0])
+        turn = np.cumsum(root * 2 ** (note / 12)) / RATE
+        turn *= np.round(turn[-1]) / turn[-1]  # comes round to where it began
+        for h in range(1, 26):
+            f = root * h
+            strength = [0 if v is None else sum(a * np.exp(-((f - at) / (90 + at * 0.09)) ** 2) for at, a in vowels[v]) + 0.02 / h for _, v, _ in marks]
+            loud = np.interp(now, when, strength)
+            if loud.max() > 1e-3:
+                out += np.sin(TAU * h * turn + h * voice) * loud / h ** 0.35
+    out += cut(rng.normal(size=len(t)), "band", (1500, 5000)) * 0.02 * out.std()
+    # Trees all round, and round again, so it loops.
+    tail = np.zeros(len(t))
+    n = int(1.8 * RATE)
+    tail[:n] = rng.normal(size=n) * np.exp(-np.arange(n) / RATE * 4)
+    wet = np.fft.irfft(np.fft.rfft(out) * np.fft.rfft(tail), len(out))
+    x = cut(out / out.std() + 0.6 * wet / wet.std(), "low", 2600)
+    write("Chant", x / np.abs(x).max() * 0.6)
+
+    claps = np.zeros(int(4.2 * RATE))
+    for person in range(14):
+        at, every, stop = rng.uniform(0, 0.5), rng.uniform(0.2, 0.32), rng.uniform(1.6, 2.9) + 1.1 * (person == 6)
+        pitch, near = rng.uniform(800, 1900), rng.uniform(0.3, 1)
+        while at < stop:
+            n = int(0.05 * RATE)
+            hit = cut(rng.normal(size=n), "band", (pitch * 0.6, pitch * 1.7)) * np.exp(-np.arange(n) / RATE * 110)
+            claps[int(at * RATE):][:n] += hit * near * rng.uniform(0.6, 1)
+            at += every * rng.uniform(0.92, 1.1)
+    save("Applause", claps + 0.3 * np.convolve(claps, tail[:n * 8] / np.abs(tail[:n * 8]).sum() * 12)[:len(claps)], 0.55, 1.3)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places()
+    guns(), reloads(), flesh(), moving(), places(), gathering()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

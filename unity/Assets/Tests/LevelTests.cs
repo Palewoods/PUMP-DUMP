@@ -34,7 +34,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 4)] int index)
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 5)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
@@ -44,7 +44,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 4)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 5)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -105,17 +105,17 @@ namespace PumpDump
                 for (var i = 1; i < Levels.All.Length; i++) Assert.AreEqual(i > where, Levels.Carried(gun, i), $"{gun} in level {i}");
             }
             Assert.IsTrue(Levels.Carried(WeaponKind.Knife, 1));
-            Assert.IsFalse(new Upgrades().Offers(Perk.None, 2).Exists(o => o.weapon == WeaponKind.Launcher), "offered an upgrade for a gun you haven't found");
+            Assert.IsFalse(new Upgrades().Offers(Perk.None, 3).Exists(o => o.weapon == WeaponKind.Launcher), "offered an upgrade for a gun you haven't found");
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 8)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 11)] int who)
         {
-            root = Object.Instantiate(who < 8 ? Kit.I.hunters[who] : Kit.I.zombie);
+            root = Object.Instantiate(who < 10 ? Kit.I.hunters[who] : who == 10 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who == 8 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who >= 10 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -133,7 +133,7 @@ namespace PumpDump
         [Test]
         public void Every_model_wears_its_own_shine()
         {
-            var models = new System.Collections.Generic.List<GameObject> { Kit.I.zombie, Kit.I.dummy, Kit.I.gibs, Kit.I.rocket, Kit.I.bits };
+            var models = new System.Collections.Generic.List<GameObject> { Kit.I.morrow, Kit.I.zombie, Kit.I.dummy, Kit.I.gibs, Kit.I.rocket, Kit.I.bits };
             models.AddRange(Kit.I.hunters);
             models.AddRange(Kit.I.props);
             models.AddRange(System.Array.ConvertAll(Kit.I.held, h => h.model));
@@ -162,7 +162,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 4)] int index)
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 5)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -193,13 +193,54 @@ namespace PumpDump
             Assert.AreEqual("LEFT 25 M, DOWN", Hud.Way(new Vector3(0, -900, 1000), Mathf.PI / 2));
         }
 
+        /// The opening finds its pieces by name.
+        [Test]
+        public void The_opening_has_everything_it_needs()
+        {
+            Assert.IsTrue(Kit.I.Prop("Laid").transform.Find("ArmR"), "an arm to reach with");
+            Assert.IsTrue(Kit.I.Prop("Stuck").transform.Find("Fist"), "a hand on the knife");
+            foreach (var sound in new[] { "Chant", "Applause", "Heartbeat1", "Rip1" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name == sound || s.name == sound.TrimEnd('1')), sound);
+            var level = Levels.All[Levels.Forest];
+            Assert.IsEmpty(level.guns, "you start with the knife and nothing else");
+            Assert.IsTrue(System.Array.Exists(level.looks, l => l == 8), "nobody to fight");
+        }
+
+        /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
+        [Test]
+        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie")] string name)
+        {
+            var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/{name}.fbx");
+            var picture = new Texture2D(2, 2);
+            picture.LoadImage(System.IO.File.ReadAllBytes($"Assets/Models/{name}.png"));
+            var lit = 0;
+            foreach (var r in model.GetComponentsInChildren<Renderer>())
+            {
+                var mesh = r is SkinnedMeshRenderer skin ? skin.sharedMesh : r.GetComponent<MeshFilter>().sharedMesh;
+                var uvs = mesh.uv;
+                for (var i = 0; i < r.sharedMaterials.Length; i++)
+                {
+                    if (!r.sharedMaterials[i].name.Contains("glow_")) continue;
+                    var corners = mesh.GetTriangles(i);
+                    for (var t = 0; t < corners.Length; t += 3)
+                    {
+                        var uv = (uvs[corners[t]] + uvs[corners[t + 1]] + uvs[corners[t + 2]]) / 3;
+                        if (picture.GetPixelBilinear(uv.x, uv.y).maxColorComponent > 0.3f) lit++;
+                        else lit--;
+                    }
+                }
+            }
+            Object.DestroyImmediate(picture);
+            Assert.Greater(lit, 0, "most of what glows is dark");
+        }
+
         [Test]
         public void Levels_run_in_order_and_training_goes_nowhere()
         {
             Assert.AreEqual(2, Levels.Next(1));
             Assert.AreEqual(3, Levels.Next(2));
             Assert.AreEqual(4, Levels.Next(3));
-            Assert.AreEqual(0, Levels.Next(4));
+            Assert.AreEqual(5, Levels.Next(4));
+            Assert.AreEqual(0, Levels.Next(5));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
     }

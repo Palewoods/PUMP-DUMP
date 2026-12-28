@@ -14,6 +14,12 @@ HOLE = (-2.3, 50.4, 3.5)
 put = SHAPE.torso
 
 
+def use(shape):
+    """Whose body the rest of these work on, from now."""
+    global SHAPE, put
+    SHAPE, put = shape, shape.torso
+
+
 def turned_at(y):
     return rx(SHAPE.lean * smooth(40, 57, y)) @ ry(SHAPE.turn * smooth(40, 52, y))
 
@@ -234,7 +240,26 @@ def creased(obj, arms):
     put_back(obj, p + n * fold[:, None])
 
 
-def zombie():
+def slack(s, wrist, name, **more):
+    """A hand hanging, with nothing in it."""
+    w = V(*wrist)
+    return Hand(w - V(s * 0.9, 4.7, -0.3), (0, 0, -1), (s, 0.25, 0), (0, -1, 0), (0.95, 1.25), w, w + V(-s * 1.2, 10, -1), sweep=(165, 172, 178, 182), start=30, thumb=(-40, -95), thumb_rise=1.5, scale=0.94).build(name, sleeve=None, **more)
+
+
+def zombie(flat=False):
+    """`flat`: on his back on the altar, before any of it, for him to look down at: arms at his sides, no gun, no head."""
+    use(Shape(legs=1.05, torso=1.02) if flat else SHAPE)
+    if flat:
+        arms = {s: (put((s * 7.3, 55.7, -0.6)), put((s * 9.0, 44.5, -1.6)), put((s * 10.0, 34.5, -0.4))) for s in (1, -1)}
+        hands = [slack(s, arms[s][2], f"laid {s}", torn=s < 0) for s in (1, -1)]
+        for h in (*hands[0], *hands[1]):
+            thin(h, 4200)
+    else:
+        arms, held = armed()
+    clothed(arms, held if not flat else hands, flat)
+
+
+def armed():
     # The gun first, held at the hip; the arms reach for it.
     grip, along = V(7.4, 43.4, 6.0), V(-0.3, 0.12, 0.95).normalized()
     side, up = frame(along)
@@ -253,8 +278,10 @@ def zombie():
     for h in hands:
         thin(h, 4200)
     gun = shotgun(held=False)
-    held = bind(fixed([place_(o) for o in (*gun, *hands)]), "Chest")
+    return arms, bind(fixed([place_(o) for o in (*gun, *hands)]), "Chest")
 
+
+def clothed(arms, held, flat):
     # What the clothes hang on.
     chest = torso()
     lo, hi = (-10, 38, -8), (10, 64, 8)
@@ -351,6 +378,23 @@ def zombie():
     kicked = kicked.mesh((-9, 3, -11), (9, 38, 4), 0.5, "slacks")
     drape(skirt, [trousers, kicked], lambda p: ease(41, 42.4, p[:, 1]), 60, 0.02, 2)
 
+    if flat:  # his right arm comes off, for when it reaches for the knife
+        body = [body, shirt, trousers, skirt, *boots, *held[1], blob(put(HOLE) + V(0, 0, -2.0), (2.1, 2.7, 1.5), "gore", 16)]
+        sewn(coat, 0.2, 9000), sewn(skirt, 0.2, 7000), sewn(trousers, 0.14, 4500)
+        off = coat.copy()
+        off.data = coat.data.copy()
+        bpy.context.scene.collection.objects.link(off)
+        past = lambda p: p[:, 0] - 7.5 - 1.5 * np.clip(p[:, 1] - 53, 0, 9)
+        parts = [join([*body, snip(coat, lambda p: -past(p))], "Body"), join([*held[0], snip(off, past)], "ArmR")]
+        for o in (whole, bare, shins, under, kicked):
+            bpy.data.objects.remove(o)
+        spill = [(put(HOLE), 6.5, 2.0), (V(-4, 42, 5), 5.0, 1.6), (V(-8, 38, 3), 4.0, 1.5)]
+        bake(parts, os.path.join(MODELS, "Laid"), 2048, 0.25, 4, spill, real=True)
+        preview("Laid", parts, ((0, 0.75, 0.6), (0.7, 0.5, 0.9), (-1, 0.2, 0.5)), 640)
+        export(parts, "Laid")
+        save_blend("Laid")
+        return
+
     # A cape over his shoulders.
     cape = sheet([[put(ring_((lerp(59.2, 57.6, t), lerp(3.7, 16.5, t), lerp(3.3, 13, t), lerp(3.6, 15.5, t), -0.8), lerp(0.95, math.tau - 0.95, k / 104))) for k in range(105)] for t in (j / 30 for j in range(31))], "duster")
     snip(cape, lambda p: (lambda q: 1.0 - np.hypot(q[:, 0] / 16.5, (q[:, 2] + 0.8) / np.where(q[:, 2] > -0.8, 13, 15.5)) - ragged(np.arctan2(q[:, 0], q[:, 2]) * 14, 81, 2.8, 0.6) / 15)(upright(p)))
@@ -421,4 +465,4 @@ def zombie():
     assemble("Zombie", [*worn, *boots, *head(), *fedora(), *collars, *held], SHAPE, spill, real=True)
 
 
-ALL = {"zombie": zombie}
+ALL = {"zombie": zombie, "laid": lambda: zombie(True)}

@@ -21,6 +21,7 @@ namespace PumpDump
         /// Weapons in the hands, as models: see Held.
         public HeldAsset[] held;
         public AudioClip[] sounds, music;
+        public GameObject morrow;
         public GameObject[] hunters;
         public GameObject zombie, dummy, gibs, rocket, bits;
         /// What stands about in the levels.

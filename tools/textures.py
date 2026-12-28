@@ -202,6 +202,14 @@ def world():
     rgb = lay(rgb, flat((0.3, 0.25, 0.17), 0.5 + 0.8 * grit), 0.4 * step(0.66, 0.76, field(5, 5, 32)))  # worn through
     believable("Grass", rgb, high)
 
+    # A path through pines: trodden earth, needles, and stones coming up through it.
+    clods, stones = field(40, 40, 33), step(0.7, 0.78, field(26, 26, 34, 2))
+    rgb = flat((0.2, 0.15, 0.105), 0.55 + 0.5 * mid + 0.3 * clods)
+    high = 5 * clods + 3 * mid
+    strokes(rgb, high, 26000, 11, 0.7, [(0.36, 0.24, 0.13), (0.28, 0.17, 0.09), (0.16, 0.11, 0.07)], 35, 2)
+    rgb = lay(rgb, flat((0.3, 0.29, 0.26), 0.7 + 0.5 * grit), 0.8 * stones)
+    believable("Dirt", rgb, high + 4 * stones)
+
     bars = np.maximum(1 - step(1.1, 1.4, np.abs(u % 16 - 8)), 1 - step(0.6, 0.9, np.abs(v % 8 - 4)))
     rgb = lay(flat((0.3, 0.29, 0.28), 0.65 + 0.6 * (mid - 0.3)), (0.3, 0.17, 0.1), 0.8 * step(0.5, 0.65, big * 0.5 + mid * 0.5))
     believable("Grating", rgb * (0.08 + 0.92 * bars)[..., None], 5 * bars)

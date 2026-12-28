@@ -32,6 +32,11 @@ namespace PumpDump
                 {
                     case "start": // level, heart rate, perk
                         (game.LevelIndex, game.TierIndex, game.Perk) = ((int)N(1), (int)N(2), (Perk)(int)N(3));
+                        game.Woken = true;
+                        game.Play();
+                        break;
+                    case "wake": // from the very beginning; heart rate
+                        (game.LevelIndex, game.TierIndex, game.Woken) = (Levels.Forest, (int)N(1), false);
                         game.Play();
                         break;
                     case "at": game.Player.Place(new Vector3(N(1), N(2), N(3)), N(4) * Mathf.Deg2Rad, N(5) * Mathf.Deg2Rad); break;

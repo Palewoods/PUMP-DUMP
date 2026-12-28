@@ -4,8 +4,9 @@ What's settled is in the first half. Everything marked **idea** is open.
 
 ## In one breath
 
-A company kills a man and brings him back, as part of its product development. He wakes up on the table with his own
-heart in his hand, and it only beats when he squeezes it. He gets out through the woods, comes out in a nice suburb where
+A company kills a man and brings him back, as part of its product development. He wakes up on the altar with the
+knife still in his chest, pulls it out, and finds that his heart only beats when he squeezes it. He cuts his way out
+through the woods, comes out in a nice suburb where
 everybody has a shotgun, and starts working his way up the org chart.
 
 ## Tone
@@ -35,7 +36,8 @@ at the camera. A man in a robe worries about his timesheet while the dead sit up
 - **The hunters.** Morrow Loss Prevention. Paid by the hour. You are the loss.
 ## Why the game works the way it does
 
-- **Your heart is in your hand** because they cut it out for the ritual and never got to put it back.
+- **Your heart is in your hand** because the knife went through it, and pulling the knife out finished the job. Reaching
+  in and pumping it is the only thing that works.
 - **You have to squeeze it** because it came back dead. The ritual woke you, not the heart.
 - **They keep coming** because you're the first one it ever worked on. You're worth more than the city.
 - **PUMP&DUMP** is the name of the procedure in the staff handbook: pump the heart, dump the ones that don't wake up.
@@ -47,26 +49,34 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 
 | Gun | Where |
 |---|---|
-| Ritual knife | You start with it |
+| Ritual knife | The Forest, in your own chest |
 | Shotgun | The Suburbs, on a front lawn |
 | Revolver | The Yard, just inside |
 | Galil | The Rooftops, on the way up |
 | Rocket launcher | The Foundry, at the edge of the pit |
 
-## Opening: The Ritual (to build)
+## Opening: The Ritual
 
-The clearing in the woods behind Morrow Heights. Candles in jam jars, robes over work clothes, folding chairs, a sign-in
-sheet.
+The clearing in the woods behind Morrow Heights. Candles in jam jars, robes over work clothes, folding chairs, a coffee
+urn and an agenda on an easel. Played from your own eyes, at the start of a new run only, and it can be skipped.
 
-1. **Black.** Chanting, slightly out of time. A heartbeat that stops. Somebody coughs. Then your hand closes, and
-   there's one beat.
-2. **You open your eyes** looking up at a ring of hoods. Tom Morrow is holding your heart and reading from a clipboard.
-   You take it back. This is where you learn to squeeze: the screen is going dark and one key fixes it.
-3. **They applaud.** Then they see your face. First kills: robed staff who mostly run, so learning is safe. Tom Morrow
-   is already walking to the car.
-4. **You go the other way**, through the trees, towards some lights.
+1. **Black.** Chanting, slightly out of time. A heartbeat slows and stops. Somebody asks if that's right. It is. Polite
+   applause.
+2. **You open your eyes** on the stars, a ring of hoods, and Tom Morrow with a clipboard. Then you look down, and the
+   knife is still in you.
+3. **You pull it out.** It takes three goes. It hurts your heart, which stops.
+4. **You pull your heart out and pump it.** This is where you learn to squeeze: the screen is closing and one key fixes
+   it. Tom Morrow has a nine o'clock, and leaves somebody else to deal with it.
+5. **You get up**, and nobody in the clearing has been trained for that.
 
-## Level 1: The Suburbs
+## Level 1: The Forest
+
+The rampage, with nothing but the knife. The staff in robes either come at you with a ceremonial dagger they've never
+used, or remember they only came for the coffee and run; the runners needn't die. After the clearing a torchlit path
+winds through the pines and over a ravine to the company's camp, where Loss Prevention have real guns, and then to where
+everybody parked.
+
+## Level 2: The Suburbs
 
 You come out of the woods at dawn into Morrow Heights, a street of company houses. Everyone is confused: there's a dead
 man walking down the road. They come out in dressing gowns, curlers and a barbecue apron, stare, say something, and then

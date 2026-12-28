@@ -22,12 +22,18 @@ namespace PumpDump
             (new(3.5f, 48, 38), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
             // Dressing gown, cook, nightdress; the association.
             (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(0.5f, 53, 38), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
+            // Head office, in robes: one with a knife, one with a clipboard. No guns: it was a nice evening out.
+            (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int FirstNeighbour = 4, Association = 7;
+        const int FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9;
+        /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
+        const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 10, StabTurn = 0.7f;
+        /// When the next of them may have a go. All at once is over in five seconds.
+        static float turn;
 
         static readonly string[] Neighbourly =
         {
@@ -35,6 +41,9 @@ namespace PumpDump
             "I SAID WE NEEDED A GATE. DIDN'T I SAY?", "NOT ON MY GRASS", "MY MOTHER IS TRYING TO SLEEP", "IS THIS ABOUT THE HEDGE?", "LINDA, FETCH THE GOOD SHELLS",
         };
         static readonly string[] Official = { "HOMEOWNERS ASSOCIATION. YOU ARE IN BREACH OF BYLAW NINE", "SECOND SQUAD, PROTECT THE HYDRANGEAS", "TAKE IT UP WITH TOM MORROW" };
+
+        static readonly string[] Loyal = { "LIE BACK DOWN, SIR", "WE HAD A REHEARSAL AND EVERYTHING", "FOR THE COMPANY!", "I'VE NEVER DONE THIS BIT BEFORE", "HR SAID THIS WAS SYMBOLIC" };
+        static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
 
         /// The last thing anybody shouted, and when, for the HUD.
         public static string said;
@@ -58,6 +67,9 @@ namespace PumpDump
         /// After you.
         public bool Angry => alerted && Alive;
 
+        /// Runs away, and needn't be dealt with.
+        public bool Harmless => look == Clerk;
+        bool Staff => look >= Knifer;
         bool Neighbour => look is >= FirstNeighbour and < Association;
 
         public override bool Alive => deadFor < 0;
@@ -74,6 +86,7 @@ namespace PumpDump
             (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[look];
             (hunter.number, hunter.look) = (index, look);
             hunter.muzzleGlow = hunter.body.Look("glow_muzzle");
+            if (hunter.Staff) hunter.muzzleGlow.SetColor("_EmissionColor", new Color(4.5f, 5, 4));
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
             hunter.warning.transform.localPosition = hunter.muzzleAt + Vector3.forward * 6;
@@ -81,7 +94,8 @@ namespace PumpDump
             hunter.warning.range = 260;
             hunter.post = post;
             // Neighbours look out over the road, everyone else back the way you come.
-            hunter.startYaw = !hunter.Neighbour ? Mathf.PI : post.x < 0 ? Mathf.PI / 2 : -Mathf.PI / 2;
+            var altar = Movement.Flat(Levels.Altar - post);
+            hunter.startYaw = hunter.Staff && altar.magnitude < 450 ? Mathf.Atan2(altar.x, altar.z) : !hunter.Neighbour ? Mathf.PI : post.x < 0 ? Mathf.PI / 2 : -Mathf.PI / 2;
             hunter.quirk = index * 0.618034f % 1;
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
@@ -94,7 +108,7 @@ namespace PumpDump
             state = MovementState.At(post);
             previous = lastSeen = post;
             yaw = startYaw;
-            health = Neighbour ? 70 : Full;
+            health = Staff ? 45 : Neighbour ? 70 : Full;
             noticed = -1;
             deadFor = windup = -1;
             alerted = false;
@@ -126,7 +140,7 @@ namespace PumpDump
             flash = 1;
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
-            noticed = Stare;
+            noticed = Mathf.Max(noticed, Stare);
             Fx.I.Blood(Middle + Vector3.up * 8, direction, violent ? 26 : 9);
             if (health > 0)
             {
@@ -172,7 +186,7 @@ namespace PumpDump
             var toPlayer = player.EyePosition - eye;
             var distance = toPlayer.magnitude;
             // The suburbs mind their own business until you're outside their house, or at their checkpoint.
-            var sees = distance < (look == Association && !alerted ? NoticeRange : SightRange) && World.Clear(eye, player.EyePosition);
+            var sees = distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, player.EyePosition);
             if (Neighbour && noticed < Stare)
             {
                 sees = false;
@@ -182,6 +196,7 @@ namespace PumpDump
             if (sees)
             {
                 if (!alerted && look == Association) Shout(Official[number % Official.Length]);
+                if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
                 alerted = true;
                 lastSeen = player.State.position;
             }
@@ -196,7 +211,17 @@ namespace PumpDump
                     yaw = Mathf.Atan2(toPlayer.x, toPlayer.z);
                 }
             }
-            if (alerted)
+            var hold = false;
+            if (alerted && Staff)
+            {
+                noticed = Mathf.Max(noticed, 0) + dt;
+                var away = Movement.Flat((sees ? player.State.position : lastSeen) - state.position);
+                var bold = !Harmless || away.magnitude > 1300;
+                if (away.magnitude > 1) yaw = Mathf.Atan2(away.x, away.z) + (bold ? 0 : Mathf.PI + 0.5f * strafe * (quirk - 0.3f));
+                hold = windup >= 0;
+                if (noticed > Gape * (0.4f + quirk) && !hold && (Harmless ? !bold : away.magnitude > (sees ? 58 : 60))) wish = Vector2.up;
+            }
+            else if (alerted)
             {
                 var flat = Movement.Flat((sees ? player.State.position : lastSeen) - state.position);
                 if (flat.magnitude > 1) yaw = Mathf.Atan2(flat.x, flat.z);
@@ -239,6 +264,11 @@ namespace PumpDump
                 previous = post;
             }
 
+            if (Staff)
+            {
+                if (!Harmless) Stab(dt, player, sees ? distance : 9999);
+                return;
+            }
             if (windup >= 0)
             {
                 windup += dt;
@@ -254,10 +284,41 @@ namespace PumpDump
             }
         }
 
-        /// One voice at a time, or nobody could read it.
-        static void Shout(string words)
+        /// Back goes the arm, a moment to get out of the way, and in.
+        void Stab(float dt, Player player, float distance)
         {
-            if (said != null && Game.I.Clock - saidAt < 1.6f) return;
+            cooldown -= dt;
+            if (windup < 0)
+            {
+                if (distance < StabFrom && cooldown <= 0 && noticed > Gape && Time.time >= turn)
+                {
+                    windup = 0;
+                    turn = Time.time + StabTurn;
+                }
+                return;
+            }
+            windup += dt;
+            if (windup < StabWindup) return;
+            windup = -1;
+            cooldown = StabAgain * (0.8f + 0.5f * quirk);
+            body.kick = -1.6f; // the whole of them goes with it
+            Sfx.At("Swish", Middle);
+            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(StabDamage, "STABBED, AGAIN");
+        }
+
+        /// At the ceremony: they stand where they were put, until the sacrifice sits up. Then they'd like a little more room.
+        public void Attend(float dt, bool away)
+        {
+            noticed = away ? Mathf.Max(noticed, 0) + dt : -1;
+            var back = away && Staff && noticed is > 0.5f and < 1.3f && Movement.Flat(Levels.Altar - state.position).magnitude < 200;
+            previous = state.position;
+            state = Movement.Step(state, new MoveInput { wish = back ? Vector2.down * 0.4f : Vector2.zero, yaw = yaw }, Slowed(), dt);
+        }
+
+        /// One voice at a time, or nobody could read it. `over`: except this one.
+        public static void Shout(string words, bool over = false)
+        {
+            if (!over && said != null && Game.I.Clock - saidAt < 1.6f) return;
             (said, saidAt) = (words, Game.I.Clock);
         }
 
@@ -285,6 +346,7 @@ namespace PumpDump
             body.grounded = state.onGround || !Alive;
             var player = Game.I.Player;
             if (Neighbour && !alerted) body.aim = -40; // not sure about you yet
+            else if (Staff) body.aim = Mathf.Lerp(body.aim, windup >= 0 ? 34 : Harmless || !alerted ? -6 : 4, 1 - Mathf.Exp(-16 * dt));
             else if (alerted && Alive)
             {
                 var to = player.EyePosition - Vector3.up * 14 - (state.position + Eye);
@@ -296,6 +358,7 @@ namespace PumpDump
             var glow = windup >= 0 ? windup / Windup : 0;
             body.brace = Mathf.Lerp(body.brace, windup >= 0 ? 1 : 0, 1 - Mathf.Exp(-12 * dt));
             body.Flash(flash * 0.8f);
+            if (Staff) return;
             muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;
             warning.intensity = Fx.Bright(0.5f * glow);

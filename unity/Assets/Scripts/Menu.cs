@@ -212,6 +212,7 @@ namespace PumpDump
         void Fresh(int level)
         {
             Game.I.Upgrades = new Upgrades();
+            Game.I.Woken = false;
             Game.I.LevelIndex = level;
             Show(Screen.HeartRate);
         }
@@ -349,12 +350,12 @@ namespace PumpDump
                     break;
                 case Screen.Died:
                     Paint.Cover("Flatline");
-                    Report("DEAD AGAIN", ("CAUSE", game.Starved ? "HEART STOPPED" : "GUNSHOT"), ("TIME", Hud.Clock(game.Clock)), ("HUNTERS KILLED", game.LevelIndex == Levels.Training ? game.Kills.ToString() : $"{game.Hunters - game.Left} OF {game.Hunters}"));
+                    Report("DEAD AGAIN", ("CAUSE", game.Cause), ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.LevelIndex == Levels.Training ? game.Kills.ToString() : $"{Mathf.Max(game.Hunters - game.Left, 0)} OF {game.Hunters}"));
                     break;
                 case Screen.Cleared:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.45f));
                     var next = Levels.Next(game.LevelIndex);
-                    Report("YOU GOT OUT", ("TIME", Hud.Clock(game.Clock)), (game.Level.flee ? "RESIDENTS KILLED" : "HUNTERS KILLED", game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
+                    Report("YOU GOT OUT", ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
                     break;
             }
         }

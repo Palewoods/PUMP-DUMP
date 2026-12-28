@@ -2,6 +2,7 @@
 
 bake() in lib.py measures the model in texture space (position, facing, sharp edges, nooks, material) and
 paint() turns that into colour and shine."""
+import lib
 import numpy as np
 
 PAINTED = ("paint_", "red", "yellow", "olive", "helmet", "primer")
@@ -155,12 +156,14 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
 REAL = {
     "blued": ("steel", (0.055, 0.058, 0.065)), "deepblue": ("steel", (0.02, 0.022, 0.028)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
     "steel": ("steel", (0.3, 0.29, 0.28)), "darksteel": ("steel", (0.12, 0.12, 0.12)), "iron": ("steel", (0.1, 0.09, 0.085)), "gilt": ("brass", (0.3, 0.19, 0.075)), "usedsteel": ("used", (0.15, 0.147, 0.14)), "usededge": ("used", (0.27, 0.265, 0.25)), "usediron": ("used", (0.035, 0.034, 0.034)), "brass": ("brass", (0.3, 0.19, 0.075)),
-    "wood": ("wood", (0.11, 0.052, 0.024)), "woodup": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
+    "crate": ("wood", (0.17, 0.095, 0.045)), "wood": ("wood", (0.11, 0.052, 0.024)), "woodup": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
     "rotskin": ("flesh", (0.19, 0.178, 0.1)), "nail": ("horn", (0.075, 0.058, 0.032)), "bone": ("horn", (0.33, 0.27, 0.17)), "enamel": ("horn", (0.33, 0.27, 0.15)),
     "gore": ("wet", (0.05, 0.007, 0.006)), "wet": ("wet", (0.09, 0.008, 0.007)), "red": ("paper", (0.1, 0.014, 0.011)),
     "duster": ("cloth", (0.05, 0.034, 0.022)), "duster_dark": ("cloth", (0.032, 0.022, 0.015)), "felt": ("cloth", (0.026, 0.022, 0.02)), "wool": ("cloth", (0.09, 0.016, 0.014)), "slacks": ("cloth", (0.034, 0.03, 0.027)),
     "olive": ("paint", (0.05, 0.05, 0.032)), "yellow": ("paint", (0.2, 0.125, 0.03)), "primer": ("paint", (0.1, 0.085, 0.07)), "paint_blue": ("wet", (0.05, 0.085, 0.11)), "eyewhite": ("wet", (0.3, 0.26, 0.2)),
     "heart": ("organ", (0.135, 0.019, 0.015)), "artery": ("organ", (0.19, 0.05, 0.036)), "vein": ("organ", (0.085, 0.032, 0.045)), "fat": ("organ", (0.36, 0.23, 0.11)), "wound": ("wet", (0.05, 0.007, 0.006)),
+    "robe": ("cloth", (0.075, 0.007, 0.008)), "robe_dark": ("cloth", (0.026, 0.005, 0.006)), "suit": ("cloth", (0.03, 0.032, 0.038)), "rope": ("cloth", (0.2, 0.14, 0.075)), "living": ("skin", (0.4, 0.215, 0.145)), "lip": ("skin", (0.27, 0.095, 0.08)),
+    "iris": ("wet", (0.03, 0.05, 0.06)), "hair_grey": ("hair", (0.12, 0.115, 0.105)), "wax": ("horn", (0.48, 0.42, 0.3)), "sheet": ("paper", (0.5, 0.48, 0.42)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
 }
 
@@ -214,7 +217,8 @@ def real(maps, names, seed=1, spills=()):
         if not here.any():
             continue
         done |= here
-        if n.startswith("glow_"):  # a material of its own
+        if n.startswith("glow_"):  # a material of its own, but the game multiplies its light by this picture
+            rgb[here] = lib.GLOWS[n]
             continue
         kind, base = REAL.get(n, ("none", None))
         if base is None:
@@ -275,6 +279,13 @@ def real(maps, names, seed=1, spills=()):
             # Dull and finely pitted: shine and crisp carved lines are what make it look moulded.
             g = 0.09 + 0.05 * step(0.5, 0.7, big) - 0.06 * pores
             h = 0.004 * veins - 0.008 * split + 0.009 * pores + 0.007 * fine
+        elif kind == "skin":  # alive, middle-aged and up too late
+            c = mix(c, np.array(base) * (0.95, 0.55, 0.5), 0.55 * step(0.45, 0.75, mid) + 0.5 * outer)  # blood where bone and gristle push it out
+            c = mix(c, np.array(base) * (0.62, 0.55, 0.6), 0.45 * step(0.5, 0.75, fbm(p, 0.7, seed + 22, 3)))
+            c = mix(c, np.array(base) * (0.5, 0.33, 0.28), 0.35 * step(0.74, 0.8, fbm(p, 6, seed + 23, 2)) + 0.75 * deep)  # freckles, and creases
+            pores = fbm(p, 14, seed + 36, 2)
+            c *= (0.84 + 0.18 * fine + 0.14 * pores)[..., None]
+            g, h = 0.2 + 0.12 * step(0.5, 0.7, big) - 0.08 * pores, 0.007 * pores + 0.004 * fine
         elif kind == "horn":
             cracks = ridge(p, (2.2, 2.2, 1.1), seed + 40, 18) * step(0.45, 0.65, mid)
             c = mix(c, np.array(base) * (0.42, 0.33, 0.25), 0.9 * step(0.4, 0.75, mid))
@@ -306,6 +317,10 @@ def real(maps, names, seed=1, spills=()):
             c *= (0.75 + 0.4 * mid)[..., None]
             c = mix(c, (0.25, 0.17, 0.12), outer * 0.5)
             g = 0.34 - 0.1 * mid
+        elif kind == "hair":
+            strand = fbm(p, (9, 5, 0.7), seed + 51, 3)
+            c *= (0.45 + 1.1 * strand)[..., None]
+            g, h = 0.3 + 0.15 * strand, 0.02 * strand
         elif kind == "hide":
             cracks = ridge(p, 1.9, seed + 50, 12)
             c = mix(c * (0.8 + 0.4 * mid)[..., None], np.array(base) * 2.6 + 0.012, outer * 0.7)
@@ -379,7 +394,7 @@ WORLD = {
     "steel": "metal", "darksteel": "metal", "iron": "metal", "brass": "metal", "chrome": "chrome", "rust": "rust", "wood": "wood", "stave": "wood", "crate": "wood",
     "red": "paint", "yellow": "paint", "olive": "paint", "lid": "paint", "primer": "paint", "trim": "board", "trimup": "board", "sidingmint": "board", "sidingpink": "board", "sidingbutter": "board", "sidingblue": "board",
     "shuttergreen": "board", "shutterwhite": "board", "frontdoor": "board", "shingle": "shingle", "shinglered": "shingle", "brickwork": "stone", "concrete": "stone", "flowerpot": "stone",
-    "bark": "bark", "leaves": "leaf", "needles": "leaf", "glass": "glass", "rubber": "rubber", "leather": "rubber", "bag": "film", "bag_grey": "film", "bag_pink": "film",
+    "stone": "rock", "altarstone": "rock", "bark": "bark", "leaves": "leaf", "needles": "leaf", "glass": "glass", "rubber": "rubber", "leather": "rubber", "bag": "film", "bag_grey": "film", "bag_pink": "film",
     "canvas": "cloth", "denim": "cloth", "curtain": "cloth", "gore": "wet", "flamingo": "plastic", "enamel": "plastic", "clockface": "plastic",
 }
 
@@ -401,6 +416,7 @@ def world(maps, names, colours, decals=(), scale=1.0, seed=1):
             continue
         done |= here
         if n.startswith("glow_"):
+            rgb[here] = colours[n][0]
             continue
         kind = WORLD.get(n) or ("paint" if n.startswith("paint") else "plain")
         base = np.asarray(colours[n][0], float)
@@ -471,6 +487,15 @@ def world(maps, names, colours, decals=(), scale=1.0, seed=1):
             c = mix(c, base * 0.25, 0.8 * crack)
             c = mix(c, (0.06, 0.055, 0.045), 0.5 * step(0.52, 0.7, runs) * wall + 0.35 * step(0.5, 0.7, big))
             g, h = 0.09, 0.14 * grit - 0.3 * crack
+        elif kind == "rock":  # out in the woods since the ice left it there
+            lumps, grit = fbm(p, 0.16, seed + 47, 4), value(p, 1.6, seed + 45)
+            crack = np.maximum(ridge(p, 0.03, seed + 46, 22), 0.7 * ridge(p, 0.09, seed + 48, 16) * step(0.45, 0.6, big))
+            c *= (0.3 + 0.75 * lumps + 0.35 * grit)[..., None]
+            c = mix(c, base * 0.12, 0.9 * crack)
+            c = mix(c, (0.17, 0.17, 0.13), 0.7 * step(0.6, 0.66, fbm(p, 0.2, seed + 49, 3)) * step(0.45, 0.6, mid))  # lichen, in rings
+            moss = step(0.42, 0.62, 0.55 * up + 0.5 * fbm(p, 0.07, seed + 51, 4) - 0.05 + 0.2 * deep) * (0.12 if n == "altarstone" else 1)
+            c = mix(c, np.array((0.035, 0.05, 0.016)) * (0.45 + 0.9 * fine + 0.4 * grit)[..., None], 0.9 * moss)
+            g, h = 0.1 * (1 - moss), 1.6 * lumps + 0.2 * grit - 0.9 * crack + moss * (0.5 + 0.7 * fine)
         elif kind == "bark":  # plates of it, split lengthways
             plate = fbm(p, (0.36, 0.05, 0.36), seed + 50, 3)
             cut = np.clip(1 - np.abs(plate - 0.5) * 13, 0, 1)
@@ -520,7 +545,7 @@ def world(maps, names, colours, decals=(), scale=1.0, seed=1):
         u, v = rel @ d["right"] / d["width"] + 0.5, 0.5 - rel @ d["up"] / (d["width"] * tall / wide)
         on = (u > 0) & (u < 1) & (v > 0) & (v < 1) & (maps["nrm"] @ facing > 0.5) & (np.abs(rel @ facing) < d["depth"])
         ink = np.zeros(shape)
-        ink[on] = d["mask"][np.clip((v[on] * tall).astype(int), 0, tall - 1), np.clip((u[on] * wide).astype(int), 0, wide - 1)] * step(0.36, 0.46, fbm(maps["pos"][on], 0.4 * k, seed + 80, 4))
+        ink[on] = d["mask"][np.clip((v[on] * tall).astype(int), 0, tall - 1), np.clip((u[on] * wide).astype(int), 0, wide - 1)] * (step(0.36, 0.46, fbm(maps["pos"][on], 0.4 * k, seed + 80, 4)) if d["worn"] else 1)
         rgb = mix(rgb, np.asarray(d["colour"]) * 0.88, ink * 0.88)
     spread(done, rgb, metal, smooth)
     assert all(np.isfinite(a).all() for a in (rgb, metal, smooth, high)), "a mark painted NaN, which bakes as black"
