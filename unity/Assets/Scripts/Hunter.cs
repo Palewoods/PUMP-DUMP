@@ -54,6 +54,8 @@ namespace PumpDump
         float noticed = -1;
         int number, look;
         bool alerted, respawns;
+        /// After you.
+        public bool Angry => alerted && Alive;
 
         bool Neighbour => look is >= FirstNeighbour and < Association;
 

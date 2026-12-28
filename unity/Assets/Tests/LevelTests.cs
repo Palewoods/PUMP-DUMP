@@ -26,6 +26,14 @@ namespace PumpDump
         static bool Fits(Vector3 feet) => World.PushOut(16, 72, feet + Vector3.up * 2, 0.1f).magnitude < 2;
 
         [Test]
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 4)] int index)
+        {
+            AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
+            Assert.IsNotNull(Find("Calm"));
+            Assert.AreEqual(Find("Calm").samples, Find("Fight").samples);
+        }
+
+        [Test]
         public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 4)] int index)
         {
             Build(index);

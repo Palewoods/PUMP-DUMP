@@ -272,6 +272,7 @@ namespace PumpDump.EditorTools
             kit.heart = Asset(Data + "Heart.asset", () => ScriptableObject.CreateInstance<HeartTuning>());
             kit.look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Data + "Look.asset");
             kit.sounds = All<AudioClip>("Assets/Audio", "*.wav");
+            kit.music = All<AudioClip>("Assets/Music", "*.ogg");
             kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH") };
             kit.zombie = Model("Zombie");
             kit.dummy = Model("Dummy");

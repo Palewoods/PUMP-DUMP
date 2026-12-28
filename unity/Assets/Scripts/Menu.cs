@@ -54,7 +54,7 @@ namespace PumpDump
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
                 Screen.Controls => new() { "BACK" },
-                Screen.Settings => new() { Settings.CentredWeapon ? "GUN: CENTRE" : "GUN: RIGHT", UnityEngine.Screen.fullScreen ? "FULL SCREEN" : "WINDOW", "", "", "BACK" },
+                Screen.Settings => new() { Settings.CentredWeapon ? "GUN: CENTRE" : "GUN: RIGHT", UnityEngine.Screen.fullScreen ? "FULL SCREEN" : "WINDOW", "", "", "", "BACK" },
                 _ => new(),
             };
         }
@@ -76,7 +76,7 @@ namespace PumpDump
             return Current switch
             {
                 Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * 29, 184, 33),
-                Screen.Settings => i is 2 or 3 ? new Rect(330, 96 + (i - 2) * 62, 150, 30) : new Rect(i == Selected ? 78 : 70, 92 + (i == 4 ? 156 : i * 34), 184, 33),
+                Screen.Settings => i is 2 or 3 or 4 ? new Rect(330, 96 + (i - 2) * 62, 150, 30) : new Rect(i == Selected ? 78 : 70, 92 + (i == 5 ? 156 : i * 34), 184, 33),
                 Screen.Controls => new Rect(228, 316, 184, 33),
                 Screen.Paused => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
                 _ => new Rect(228 + (i == Selected ? 8 : 0), 204 + i * 28, 184, 33),
@@ -106,7 +106,7 @@ namespace PumpDump
             var count = Count;
             int along = (On(k?.rightArrowKey) || On(k?.dKey) || On(g?.dpad.right) ? 1 : 0) - (On(k?.leftArrowKey) || On(k?.aKey) || On(g?.dpad.left) ? 1 : 0);
             int down = (On(k?.downArrowKey) || On(k?.sKey) || On(g?.dpad.down) ? 1 : 0) - (On(k?.upArrowKey) || On(k?.wKey) || On(g?.dpad.up) ? 1 : 0);
-            if (Current == Screen.Settings && along != 0 && Selected is 2 or 3) Slide(Selected, Level(Selected) + along * 0.1f);
+            if (Current == Screen.Settings && along != 0 && Selected is 2 or 3 or 4) Slide(Selected, Level(Selected) + along * 0.1f);
             else if (along + down != 0) Select((Selected + (along + down > 0 ? 1 : count - 1)) % count);
 
             if (Mouse.current is { } m && !Dev.Running) Point(m);
@@ -143,7 +143,7 @@ namespace PumpDump
                 if (clicked && Cards && Take.Contains(at)) over = Selected;
                 if (clicked && over >= 0)
                 {
-                    if (Current == Screen.Settings && over is 2 or 3) dragging = over;
+                    if (Current == Screen.Settings && over is 2 or 3 or 4) dragging = over;
                     else Pick(over);
                 }
             }
@@ -154,13 +154,14 @@ namespace PumpDump
 
         const float Slowest = 0.2f, Fastest = 3;
 
-        static float Level(int row) => row == 2 ? Mathf.InverseLerp(Slowest, Fastest, Settings.Sensitivity) : Settings.Volume;
+        static float Level(int row) => row == 2 ? Mathf.InverseLerp(Slowest, Fastest, Settings.Sensitivity) : row == 3 ? Settings.Volume : Settings.Music;
 
         static void Slide(int row, float to)
         {
             to = Mathf.Clamp01(to);
             if (row == 2) Settings.Sensitivity = Mathf.Lerp(Slowest, Fastest, to);
-            else Settings.Volume = to;
+            else if (row == 3) Settings.Volume = to;
+            else Settings.Music = to;
         }
 
         // ---- choices ----
@@ -228,7 +229,7 @@ namespace PumpDump
                     if (full) UnityEngine.Screen.SetResolution(size.width, size.height, FullScreenMode.FullScreenWindow);
                     else UnityEngine.Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
                     break;
-                case Screen.Settings when i == 4: Back(); break;
+                case Screen.Settings when i == 5: Back(); break;
                 case Screen.Paused when i == 0: Resume(); break;
                 case Screen.Paused when i == 1: game.Play(); break;
                 case Screen.Paused when i == 2: Open(Screen.Controls); break;
@@ -313,6 +314,7 @@ namespace PumpDump
                     Labels();
                     Slider(2, "MOUSE SPEED");
                     Slider(3, "VOLUME");
+                    Slider(4, "MUSIC");
                     break;
                 case Screen.Paused:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));

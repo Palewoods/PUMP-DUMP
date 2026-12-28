@@ -27,6 +27,7 @@ namespace PumpDump
         public Upgrades Upgrades { get; set; } = new();
         public Boosts Boosts { get; private set; } = Boosts.None;
         public Menu Menu { get; private set; }
+        public Music Music { get; private set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
 
         /// The run's choices, kept for retries and the next level.
@@ -66,6 +67,7 @@ namespace PumpDump
             wind.Play();
             Player = Player.Create();
             Menu = new Menu();
+            Music = gameObject.AddComponent<Music>();
             gameObject.AddComponent<Hud>();
         }
 

@@ -20,7 +20,7 @@ namespace PumpDump
         public HeartTuning heart;
         /// Weapons in the hands, as models: see Held.
         public HeldAsset[] held;
-        public AudioClip[] sounds;
+        public AudioClip[] sounds, music;
         public GameObject[] hunters;
         public GameObject zombie, dummy, gibs, rocket, bits;
         /// What stands about in the levels.

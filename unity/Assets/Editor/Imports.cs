@@ -7,7 +7,7 @@ namespace PumpDump.EditorTools
     class Imports : AssetPostprocessor
     {
         // Bump it when these rules change, to bring everything in again.
-        public override uint GetVersion() => 6;
+        public override uint GetVersion() => 7;
 
         void OnPreprocessTexture()
         {
@@ -34,6 +34,18 @@ namespace PumpDump.EditorTools
                 t.sRGBTexture = false;
                 t.alphaIsTransparency = false;
             }
+        }
+
+        void OnPreprocessAudio()
+        {
+            if (!assetPath.StartsWith("Assets/Music/")) return;
+            // Unpacked as it plays, but not streamed: two of them have to stay in step.
+            var a = (AudioImporter)assetImporter;
+            var s = a.defaultSampleSettings;
+            s.loadType = AudioClipLoadType.CompressedInMemory;
+            s.compressionFormat = AudioCompressionFormat.Vorbis;
+            s.quality = 0.7f;
+            a.defaultSampleSettings = s;
         }
 
         void OnPreprocessModel()

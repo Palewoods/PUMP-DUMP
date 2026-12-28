@@ -92,6 +92,7 @@ namespace PumpDump
         /// Weapons held up the middle of the screen instead of to the right.
         public static bool CentredWeapon { get => PlayerPrefs.GetInt("centred", 0) == 1; set => PlayerPrefs.SetInt("centred", value ? 1 : 0); }
         public static float Sensitivity { get => PlayerPrefs.GetFloat("sensitivity", 1); set => PlayerPrefs.SetFloat("sensitivity", value); }
+        public static float Music { get => PlayerPrefs.GetFloat("music", 0.8f); set => PlayerPrefs.SetFloat("music", value); }
         public static float Volume { get => PlayerPrefs.GetFloat("volume", 0.8f); set { PlayerPrefs.SetFloat("volume", value); AudioListener.volume = value; } }
     }
 }
