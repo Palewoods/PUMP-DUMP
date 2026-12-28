@@ -354,7 +354,16 @@ def zombie():
     tie = [thicken(make("tie", [V(x * w + 0.9 + 0.12 * (57 - y), y, z) for y, w, z in ((57, 0.7, 4.8), (54, 1.1, 6.5), (49, 1.5, 7.0), (45, 1.9, 6.8), (43.2, 0.3, 6.6)) for x in (-1, 0, 1)], [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(4) for k in (0, 1)], "wool"), 0.35), blob((0.7, 57.2, 4.6), (1.2, 1.1, 0.9), "wool", 8)]
     bind([chest, *ribs, *tie], torso_weights)
     arms = limb((11, 54.4, -0.6), (14.8, 46.0, 0.6), (6.9, 43.7, 10.0), "duster", 3.0, "duster_dark", 1) + limb((-11, 54.4, -0.6), (-13.4, 46.4, 9), (-5.0, 45.6, 19.8), "duster", 3.0, "duster_dark", 2)
-    capes = [thicken(make("cape", [around((y, w, f, b, z), s * a, 0) for y, w, f, b, z in ((58.6, 7.0, 4.4, 6.4, -0.6), (55.4, 13.0, 6.2, 8.0, -0.6), (51.6, 14.4, 7.2, 9.2, -0.6)) for a in (0.95, 1.3, 1.65, 2.0, 2.35, 2.7, 3.0)], [(i * 7 + k, i * 7 + k + 1, i * 7 + k + 8, i * 7 + k + 7) for i in range(2) for k in range(6)], "duster"), 0.5) for s in (-1, 1)]
+    # One cape over both shoulders, hanging in folds, its edge torn.
+    rows, n = curve(((58.8, 6.6, 4.4, 6.4, -0.6), (56.6, 12.6, 6.0, 7.9, -0.6), (53.0, 14.6, 6.8, 9.0, -0.6), (47.6, 14.9, 7.2, 10.2, -0.6)), 1.6), 33
+    verts = []
+    for i, (y, w, f, b, z) in enumerate(rows):
+        t = i / (len(rows) - 1)
+        for k in range(n):
+            a = lerp(1.2, math.tau - 1.2, k / (n - 1))
+            ragged = (1.3 * math.sin(a * 5 + 1) + (1.8 if k in (9, 22) else 0)) * smooth(0.7, 1, t)
+            verts.append(around((y + ragged, w, f, b, z), a, 0.75 * t * math.sin(a * 9)))
+    capes = [thicken(make("cape", verts, [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(len(rows) - 1) for k in range(n - 1)], "duster"), 0.5)]
     bind([*arms, *capes], "Chest")
     # The skirt: one sheet, deep folds, split up the back, its hem in rags.
     rng = random.Random(3)
@@ -365,6 +374,8 @@ def zombie():
         t = j / (m - 1)
         for k in range(n):
             a = lerp(0.12 + 0.25 * t, math.tau - 0.12 - 0.25 * t, k / (n - 1))
+            if j > 2 and k in ((n - 1) // 2, (n + 1) // 2):  # the split opens from nothing to a hand's width
+                a = math.pi + (-1 if k == (n - 1) // 2 else 1) * (0.005 + 0.17 * (t - 3 / 7) / (4 / 7))
             fold = (0.25 + 1.5 * t) * math.sin(a * 7 + 0.6)
             y = lerp(39.6, 12.5, t) + (tear[k] if j == m - 1 else 0)
             verts.append(around((y, 8.8 + 6.4 * t ** 1.2, 5.9 + 4.6 * t, 6.2 + 7.6 * t ** 1.2, -1.2 * t), a, fold))
@@ -573,8 +584,9 @@ def hunter(name, kind, skin, hair):
         headgear += [panel(hat, 60), panel(tube([(-4.0, 60.0, 3.9), (-2.2, 61.6, 5.4), (0, 62.0, 6.3), (2.2, 61.6, 5.4), (4.0, 60.0, 3.9)], [0.3, 0.8, 0.8, 0.8, 0.3], hair, up=(0, 1, 0), exact=8), 80)]
     parts += bind(low, "Hips") + bind(high, "Chest") + bind(headgear, "Head")
     face = head(skin, 1.0 + 0.08 * fat, jaw, nose, brow, hair=hair)
-    if kind != "butcher":  # hair showing under the hat
-        parts += [bind(shell(((62.4, 4.55, 4.6, 4.9, -0.1), (65, 4.9, 4.9, 5.4, -0.1), (68.4, 4.9, 4.9, 5.6, -0.1)), lambda y: 1.62 if y > 64 else 1.9, hair, 0.5, 14, 1.2), "Head")]
+    w = 1.0 + 0.08 * fat
+    # Hair showing under the hat.
+    parts += [bind(shell(((62.4, 4.55 * w, 4.6, 4.9, -0.1), (65, 4.9 * w, 4.9, 5.4, -0.1), (68.4, 4.9 * w, 4.9, 5.6, -0.1)), lambda y: 1.62 if y > 64 else 1.9, hair, 0.5, 14, 1.2), "Head")]
     flesh = dict(rotten=False, skin=skin)
     hands = Hand(grip, -up, -along + side * 0.4, side, (1.1, 0.95), rw, (15.2, 46, 1), sweep=(235, 245, 245, 235), start=60, scale=1.3, index=[grip + side * 1.2 + up * 1.5 + along * 0.3, grip + side * 1.2 + up * 1.7 + along * 1.8, grip + side * 0.6 + up * 1.5 + along * 2.9]).build(name + " right", 800, None, **flesh)
     hands += Hand(fore, -along, -up, side, (1.5, 1.45), lw, (-12.2, 45.4, 11.4), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.3).build(name + " left", 800, None, **flesh)
