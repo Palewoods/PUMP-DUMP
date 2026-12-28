@@ -170,6 +170,14 @@ namespace PumpDump
                 for (var z = -850f; z > end; z -= 290) b.Pine(s * Some(back + 420, back + 700), z + Some(-60, 60), Some(1, 1.5f), Some(0, 360));
             }
             b.Box(V(-road, -16, 1500), V(road, 0, -760), Surface.Grass, Surface.Grass, false);
+            // Nobody mows the woods, the foot of a back fence or the strip behind it.
+            b.Tufts(V(-1900, 0, 1400), V(1900, 0, -740), 900, 21);
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Tufts(V(s * (back - 45), 0, -760), V(s * (back - 8), 0, end), 260, 22 + s);
+                b.Tufts(V(s * (back + 20), 0, -760), V(s * (back + 500), 0, end), 260, 25 + s);
+                b.Tufts(V(s * (road + 86), 0, -800), V(s * (back - 60), 0, end), 330, 28 + s);
+            }
             b.Box(V(-road, -16, -760), V(road, 0, end - 600), Surface.Asphalt, Surface.Asphalt, false);
             for (var z = -900; z > end + 300; z -= 200) b.Trim(V(-4, 0, z), V(4, 0.6f, z - 90), Surface.Concrete, Surface.Concrete);
             // The woods you come out of, with a way through.

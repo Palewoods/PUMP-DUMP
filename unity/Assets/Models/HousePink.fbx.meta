@@ -7,6 +7,16 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Hedge
+    second: {fileID: 2100000, guid: 77f6d60e76a260f468c5a81155282084, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: cut_Hedge
+    second: {fileID: 2100000, guid: 143f3f78f6840bb4382066b4546ca6e5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 09d727f42107b9b4390e3d34856b7473, type: 2}
   - first:

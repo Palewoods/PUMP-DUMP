@@ -143,6 +143,7 @@ MATERIALS = {
     "enamel": ((0.62, 0.55, 0.4), None, 1, 0, 0.5, None, 0),
     "bag": ((0.012, 0.012, 0.014), None, 0.4, 0.0, 0.62, None, 0.7),
     "trim": ((0.62, 0.6, 0.54), None, 1, 0, 0.3, None, 0),
+    "trimup": ((0.62, 0.6, 0.54), None, 1, 0, 0.3, None, 0),
     "sidingmint": ((0.3, 0.46, 0.38), None, 1, 0, 0.25, None, 0),
     "sidingpink": ((0.56, 0.31, 0.29), None, 1, 0, 0.25, None, 0),
     "sidingbutter": ((0.6, 0.47, 0.22), None, 1, 0, 0.25, None, 0),
@@ -927,7 +928,8 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
     """Unwrap `objs` together and bake their materials into one colour texture and one metal/smoothness
     texture, then leave them with a single material named after the file. Glowing materials stay.
     With `decals` (a list, even an empty one) the surfaces are painted by weather.py instead; `real` has it
-    make them believable, with bumps in a third texture."""
+    make them believable, with bumps in a third texture, and `decals` is then where blood has been spilt; `real="world"`
+    does it for things in the levels, whose `decals` are print and drips."""
     objs = [o for o in objs if o.type == "MESH"]
     name = os.path.basename(path)
     scene = bpy.context.scene
@@ -956,6 +958,15 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=1.5 / size, area_weight=0.3, correct_aspect=True, scale_to_bounds=False)
     bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for o in objs:  # a face gets more of the picture than a coat: "detail" is how many times finer
+        finer = o.data.attributes.get("detail")
+        if finer:
+            for p in o.data.polygons:
+                k = finer.data[p.vertices[0]].value or 1
+                for i in p.loop_indices:
+                    o.data.uv_layers.active.data[i].uv *= k
+    bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.uv.pack_islands(margin=2.0 / size, rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -1050,8 +1061,10 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
         names = sorted(used)
         table = {**MATERIALS, **{g: (c, None, 1, 0, 0) for g, c in GLOWS.items()}}
         maps = survey()
-        if real:
-            rgb, metal_map, smooth_map, high = weather.real(maps, names, len(name))
+        if real == "world":
+            rgb, metal_map, smooth_map, high = weather.world(maps, names, table, decals, scale, len(name))
+        elif real:
+            rgb, metal_map, smooth_map, high = weather.real(maps, names, len(name), decals)
         else:
             rgb, metal_map, smooth_map = weather.paint(maps, names, table, decals, scale, len(name), dusty)
     colour = shoot("_c", "sRGB") if decals is None else None
@@ -1145,6 +1158,38 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
 
 
 # ---- output ----
+
+def cards(name, picture, sheets):
+    """Flat pieces showing a cut-out picture from Assets/Textures: leaves. `sheets`: (rows of points from the root to the
+    tip, which way each point faces). Light goes by that, not by the way the card lies, so a tree reads as one soft mass."""
+    points, facing, faces, spots_ = [], [], [], []
+    for rows, out in sheets:
+        at, wide = len(points), len(rows[0])
+        for j, row in enumerate(rows):
+            points += row
+            facing += out[j]
+            spots_ += [(i / (wide - 1), j / (len(rows) - 1)) for i in range(wide)]
+        faces += [(at + j * wide + i, at + j * wide + i + 1, at + (j + 1) * wide + i + 1, at + (j + 1) * wide + i) for j in range(len(rows) - 1) for i in range(wide - 1)]
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata([B(p) for p in points], [], faces)
+    uv = mesh.uv_layers.new(name="UVMap")
+    for loop in mesh.loops:
+        uv.data[loop.index].uv = spots_[loop.vertex_index]
+    mesh.shade_smooth()
+    mesh.normals_split_custom_set_from_vertices([B(n).normalized() for n in facing])
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mat = bpy.data.materials.get("cut_" + picture) or bpy.data.materials.new("cut_" + picture)
+    mat.use_nodes = True
+    nt = mat.node_tree
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = bpy.data.images.load(os.path.join(ROOT, "unity", "Assets", "Textures", picture + ".png"), check_existing=True)
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    nt.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+    mesh.materials.append(mat)
+    return obj
+
 
 def export(objs, name, armature=None, pictures=True):
     """An FBX for Unity, with its pictures (unless it borrows another model's)."""

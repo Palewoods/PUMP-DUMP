@@ -7,7 +7,7 @@ namespace PumpDump.EditorTools
     class Imports : AssetPostprocessor
     {
         // Bump it when these rules change, to bring everything in again.
-        public override uint GetVersion() => 7;
+        public override uint GetVersion() => 10;
 
         void OnPreprocessTexture()
         {
@@ -18,8 +18,10 @@ namespace PumpDump.EditorTools
             t.npotScale = TextureImporterNPOTScale.None;
             t.textureCompression = TextureImporterCompression.Uncompressed;
             // The models' are big, and at 360 lines nobody can tell.
-            if (assetPath.StartsWith("Assets/Models/")) t.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (assetPath.StartsWith("Assets/Models/") || assetPath.EndsWith("_n.png") || System.IO.File.Exists(assetPath.Replace(".png", "_n.png"))) t.textureCompression = TextureImporterCompression.CompressedHQ;
             t.maxTextureSize = 8192;
+            // Only what you hold gets close enough for its shine and bumps to need more than this.
+            if (System.Text.RegularExpressions.Regex.Match(assetPath, "^(Assets/Models/.*)_[mn][.]png$") is { Success: true } map && !System.IO.File.Exists(map.Groups[1].Value + ".json")) t.maxTextureSize = 1024;
             t.mipmapEnabled = !flat;
             t.alphaIsTransparency = true;
             t.wrapMode = flat ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
@@ -27,6 +29,13 @@ namespace PumpDump.EditorTools
             {
                 t.textureType = TextureImporterType.NormalMap;
                 t.filterMode = FilterMode.Trilinear;
+            }
+            // Or trees go thin and bald in the distance.
+            if (System.Text.RegularExpressions.Regex.IsMatch(assetPath, "/(Sprig|Hedge|Tuft)[.]png$"))
+            {
+                t.mipMapsPreserveCoverage = true;
+                t.alphaTestReferenceValue = 0.4f;
+                t.wrapMode = TextureWrapMode.Clamp;
             }
             // How metal (red) and shiny (alpha) a model is: numbers, not a picture.
             if (assetPath.EndsWith("_m.png"))

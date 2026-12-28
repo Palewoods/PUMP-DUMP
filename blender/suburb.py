@@ -101,6 +101,20 @@ def bush(x, z, r, seed):
     return [blob((x + math.sin(q * 2.4 + seed) * r * 0.55, r * (0.62 + 0.3 * (q == 0)), z + math.cos(q * 2.4 + seed) * r * 0.3), (r * 0.72, r * 0.66, r * 0.62), "leaves", 9, seed + q, 0.16) for q in range(4)]
 
 
+def hedge(rows, seed):
+    """Leaves for bushes at (x, z, r): dark lumps inside, handfuls of leaves all over them."""
+    rng, sheets = random.Random(seed), []
+    for x, z, r in rows:
+        for _ in range(34):
+            a, up = rng.uniform(0, math.tau), rng.uniform(-0.25, 1)
+            out = V(math.cos(a) * math.sqrt(1 - up * up), up, math.sin(a) * math.sqrt(1 - up * up))
+            at = V(x + out.x * r * 1.12, r * 0.72 + out.y * r * 0.66, z + out.z * r * 0.72)
+            across = V(-out.z, 0, out.x).normalized() * (r * rng.uniform(0.36, 0.55))
+            tall = (V(0, 1, 0) * 0.8 - out * rng.uniform(0.1, 0.9)).normalized() * (r * rng.uniform(0.36, 0.55))
+            sheets.append(([[at + across * i + tall * j for i in (-1, 1)] for j in (-1, 1)], [[out + V(0, 0.4, 0)] * 2] * 2))
+    return [cards("Hedge", "Hedge", sheets)]
+
+
 def ranch(paint, shutters, tiles, name, seed):
     """One long floor with the garage on the end."""
     at = lambda u, y, o: V(u, y, 130 + o)
@@ -122,8 +136,9 @@ def ranch(paint, shutters, tiles, name, seed):
     # The garage.
     parts += [box((330, 52, -40), (172, 104, 246), "trim", edge=0)] + walls(242, 418, -164, 86, 0, 104, paint, [(262, 398, 0, 84)], 168) + roof(238, 434, -188, 110, 98, 172, tiles, seed + 5)
     parts += [box((330, 42, 86), (136, 84, 3), "trim", edge=0.4)] + [box((330 + (q - 1.5) * 33, 11 + k * 20.6, 88), (29, 17, 2), "trim", edge=0.7) for q in range(4) for k in range(4)] + [box((330, 9, 90.5), (16, 2.4, 2.4), "darksteel", edge=0.3)]
-    parts += sum((bush(x, 146, r, k) for k, (x, r) in enumerate(((-205, 21), (-160, 17), (-108, 20), (112, 18), (172, 22)))), [])
-    finish(parts, name, 2048, 1.6, 26, (0.5, 0.35, 1), [], 3.0)
+    bushes = ((-205, 21), (-160, 17), (-108, 20), (112, 18), (172, 22))
+    parts += sum((bush(x, 146, r * 0.9, k) for k, (x, r) in enumerate(bushes)), [])
+    finish(parts, name, 2048, 1.6, 26, (0.5, 0.35, 1), [], 3.0, hedge([(x, 146, r) for x, r in bushes], seed))
 
 
 def tall(paint, shutters, tiles, name, seed):
@@ -151,33 +166,45 @@ def tall(paint, shutters, tiles, name, seed):
         parts += [box(((x0 + x1) / 2, y, 192), (x1 - x0, 4, 5), "trim", edge=0.5) for y in (20, 46)] + [box((x0 + (x1 - x0) * q / 10, 33, 192), (3, 24, 3), "trim", edge=0.3) for q in range(1, 10)]
     parts += [hull([(x, y, z) for x in (-208, 208) for y, z in ((112, 206), (115, 206), (138, 108), (112, 108))], tiles)] + [box((0, 114.6 + k * 4.3, 204 - k * 18.4), (418, 2.6, 21), tiles, rot=rx(13.2), edge=0.4) for k in range(6)]
     parts += [box((-128, 26, 150), (24, 3, 24), "paint_green", edge=0.6), box((-128, 42, 138), (24, 30, 3), "paint_green", rot=rx(-9), edge=0.6), *(post((-128 + s * 10, 18, 150 + q * 10), (3, 15, 3), "paint_green") for s in (-1, 1) for q in (-1, 1))]
-    parts += sum((bush(x, 216, r, k) for k, (x, r) in enumerate(((-170, 19), (-120, 16), (110, 18), (165, 21)))), [])
-    finish(parts, name, 2048, 1.6, 26, (0.5, 0.35, 1), [], 3.0)
+    bushes = ((-170, 19), (-120, 16), (110, 18), (165, 21))
+    parts += sum((bush(x, 216, r * 0.9, k) for k, (x, r) in enumerate(bushes)), [])
+    finish(parts, name, 2048, 1.6, 26, (0.5, 0.35, 1), [], 3.0, hedge([(x, 216, r) for x, r in bushes], seed))
 
 
 def pine():
-    """520 tall: bare below, then skirts of drooping branches, each a ragged fan."""
-    rng, parts = random.Random(4), [rod((0, -6, 0), (4, 300, -3), 11, "bark", 9), rod((4, 300, -3), (2, 505, 2), 6, "bark", 7)]
-    parts += [panel(tube([(0, 12, 0), (math.cos(a) * 16, 3, math.sin(a) * 16), (math.cos(a) * 30, -5, math.sin(a) * 30)], [8, 5, 2], "bark", exact=6), 60) for a in (0.3, 1.7, 2.9, 4.2, 5.4)]
-    parts += [panel(tube([(0, y, 0), (math.cos(a) * r, y + 4, math.sin(a) * r)], [2.6, 0.6], "bark", exact=5), 60) for y, a, r in ((96, 1, 40), (120, 4, 34), (74, 2.7, 22), (134, 5.6, 46))]
-    for k in range(13):
-        t = k / 12
-        y, r = lerp(150, 488, t), lerp(122, 20, t ** 0.85)
-        n = round(lerp(13, 6, t))
+    """520 tall: a fluted trunk, dead snags low down, then sprays of needles that droop and lift again at the tip."""
+    rng, rings = random.Random(4), []
+    for y in (-8, 0, 5, 12, 24, 45, 90, 150, 230, 320, 410, 512):
+        r = 11.5 * (1 - y / 560) + 8 * math.exp(-max(y, 0) / 12)
+        lobes = 0.2 * math.exp(-max(y, 0) / 14) + 0.05
+        lean = V(5 * math.sin(y / 150), 0, 4 * math.sin(y / 110 + 1))
+        rings.append([V(math.cos(a) * r * (1 + lobes * math.cos(5 * a + 0.6)), y, math.sin(a) * r * (1 + lobes * math.cos(5 * a + 0.6))) + lean for a in (math.tau * i / 20 for i in range(20))])
+    heart = lambda y: V(5 * math.sin(y / 150), 0, 4 * math.sin(y / 110 + 1))
+    parts = [panel(loft(rings, "bark", 0), 80)]
+    for _ in range(16):
+        y, a, r = rng.uniform(55, 190), rng.uniform(0, math.tau), rng.uniform(16, 52)
+        way = V(math.cos(a), 0, math.sin(a))
+        parts.append(panel(tube([heart(y) + V(0, y, 0), heart(y) + way * r * 0.6 + V(0, y - r * 0.05, 0), heart(y) + way * r + V(rng.uniform(-5, 5), y - r * 0.3, rng.uniform(-5, 5))], [1.9, 1.0, 0.3], "bark", exact=5), 80))
+    sprays = []
+    for k in range(26):
+        t = k / 25
+        y, r = lerp(128, 500, t), lerp(150, 20, t ** 0.9)
+        n = round(lerp(9, 5, t))
         for i in range(n):
-            a = math.tau * (i + 0.5 * (k % 2)) / n + rng.uniform(-0.16, 0.16)
-            long, drop = r * rng.uniform(0.78, 1.12), r * rng.uniform(0.3, 0.5)
-            way, side = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a))
-            root = V(3 * t, y, 0)
-            wide = r * 0.36
-            tip = root + way * long - V(0, drop, 0)
-            elbow = root + way * long * 0.5 + V(0, -drop * 0.22, 0)
-            pts = [root + V(0, 8, 0), elbow + side * wide - V(0, 7, 0), elbow - side * wide - V(0, 7, 0), elbow + V(0, 5, 0), root - V(0, 5, 0), tip]
-            parts.append(hull(pts, "needles", 0, 20))
-            for q in (-1, 1):  # fingers either side of the tip
-                parts.append(hull([elbow + side * q * wide * 0.2 + V(0, 2, 0), elbow + side * q * wide * 1.05 - V(0, 9, 0), elbow + way * long * 0.36 + side * q * wide * 0.95 - V(0, drop * 0.7, 0), elbow + way * long * 0.12 + side * q * wide * 0.4 - V(0, 6, 0)], "needles", 0, 20))
-    parts.append(hull([(2, 520, 2), (9, 478, 2), (-3, 478, 8), (-3, 478, -5)], "needles", 0, 20))
-    finish(parts, "Pine", 1024, 1.6, 30, (0.7, 0.2, 1), [], 3.0)
+            a = 2.4 * k + math.tau * i / n + rng.uniform(-0.3, 0.3)
+            long, sag = r * rng.uniform(0.72, 1.12), rng.uniform(0.2, 0.42) * (1 - 0.6 * t)
+            way, side, wide = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a)), long * rng.uniform(0.4, 0.52)
+            tilt = rng.uniform(-0.25, 0.25)
+            rows, out = [], []
+            for f, drop in ((0, 0), (0.35, 0.55), (0.7, 0.95), (1, 1)):
+                mid = heart(y) + V(0, y + rng.uniform(-3, 3), 0) + way * (2 + long * f) - V(0, long * sag * drop, 0)
+                rows.append([mid + side * (q * wide) - V(0, wide * (0.42 * abs(q) + tilt * q), 0) for q in (-1, 0, 1)])
+                out.append([way * (0.35 + 0.5 * f) + side * (0.35 * q) + V(0, 0.75, 0) for q in (-1, 0, 1)])
+            sprays.append((rows, out))
+    for a in (0.2, 2.3, 4.4):  # the leader
+        side = V(math.cos(a), 0, math.sin(a))
+        sprays.append(([[heart(500) + V(0, y, 0) + side * (q * 11) for q in (-1, 1)] for y in (478, 530)], [[V(0, 1, 0) + side * q * 0.6 for q in (-1, 1)]] * 2))
+    finish(parts, "Pine", 1024, 1.6, 30, (0.7, 0.2, 1), [], 3.0, [cards("Needles", "Sprig", sprays)])
 
 
 def fence():
@@ -187,7 +214,7 @@ def fence():
         if k == 11:
             continue
         x, h = -75 + k * 10, 42 + rng.uniform(-0.8, 0.8)
-        parts.append(moved(hull([(x + s * w, y, z) for s in (-1, 1) for w, y in ((3.3, 2), (3.3, h - 5), (0.4, h)) for z in (0, 2)], "trim", 0.3), rot=rz(9 if k == 5 else rng.uniform(-0.8, 0.8)), about=(x, 33, 0)))
+        parts.append(moved(hull([(x + s * w, y, z) for s in (-1, 1) for w, y in ((3.3, 2), (3.3, h - 5), (0.4, h)) for z in (0, 2)], "trimup", 0.3), rot=rz(9 if k == 5 else rng.uniform(-0.8, 0.8)), about=(x, 33, 0)))
     finish(parts, "Fence", 512, 0.4, 5, (0.4, 0.3, 1), [], 0.9)
 
 

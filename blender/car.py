@@ -135,7 +135,7 @@ def bar_(a, b, r):
 
 def finished(colour, name):
     obj = join(car(colour), name)
-    bake([obj], os.path.join(MODELS, name), 1024, 0.7, 9, [drip((38, 42.5, 14), 17, 0.9), drip((38, 33.5, -20), 14, 0.9), drip((39, 24, 58), 9, 1.1)])
+    bake([obj], os.path.join(MODELS, name), 2048, 0.7, 9, [drip((38, 42.5, 14), 17, 0.9), drip((38, 33.5, -20), 14, 0.9), drip((39, 24, 58), 9, 1.1)], real="world")
     preview(name, [obj], ((0.85, 0.42, 1.15), (-1.05, 0.3, 0.75), (0.85, 0.5, -1.15)), 760, 0.95, ground=True)
     export([obj], name)
 

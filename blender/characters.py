@@ -1,4 +1,4 @@
-"""The zombie (seen in third person), the hunters, the practice dummy and the bits people come apart into.
+"""The hunters, the practice dummy and the bits people come apart into. (The zombie is in zombie.py.)
 
 The hunters are the freight firm's collectors: a butcher, a soldier, a docker and a fisherman, each built
 to be told apart by outline alone.
@@ -335,25 +335,14 @@ def reach(shoulder, wrist, upper, lower, pole):
     return s + n * a + side.normalized() * math.sqrt(max(0.1, upper ** 2 - a * a))
 
 
-def limb(shoulder, elbow, wrist, mat, thick, cuff=None, seed=0, bare=None, folds=0.6, ripped=False):
+def limb(shoulder, elbow, wrist, mat, thick, cuff=None, seed=0, bare=None, folds=0.6):
     """An arm: a shoulder that slopes out of the body, upper arm narrowing to a pointed elbow, full forearm, thin
-    wrist. `bare`: skin from the elbow on, sleeve rolled up, or `ripped` off with a starved arm hanging out of it."""
+    wrist. `bare`: skin from the elbow on, sleeve rolled up."""
     s, e, w = V(*shoulder), V(*elbow), V(*wrist)
     out = V(1 if s.x > 0 else -1, 0, 0)
     point = e - ((s - e).normalized() + (w - e).normalized()).normalized() * thick * 0.16
     pts = [s - out * 4.6 + V(0, 0.9, 0), s - out * 1.2 + V(0, 0.35, 0), s.lerp(e, 0.2) + out * 0.2, s.lerp(e, 0.55), s.lerp(e, 0.8), point, e.lerp(w, 0.2), e.lerp(w, 0.42), e.lerp(w, 0.78), w]
     radii = [thick * q for q in (0.72, 0.98, 1.04, 0.93, 0.8, 0.8, 0.86, 0.88, 0.7, 0.62)]
-    if ripped:
-        d = (w - e).normalized()
-        top = sleeve(pts[:6] + [e.lerp(w, 0.2), e.lerp(w, 0.36)], radii[:6] + [thick * 0.88, thick * 0.86], mat, 18, 0.8, seed)
-        for v in top.data.vertices:  # the end of it hangs in strips
-            p = V(-v.co.x, v.co.z, -v.co.y)
-            t = (p - e).dot(d) / (w - e).length
-            if t > 0.2:
-                a = math.atan2((p - e).dot(d.cross(V(0, 1, 0))), p.y - e.lerp(w, t).y)
-                v.co += B(d * (0.6 + 1.9 * math.sin(a * 3 + seed) * math.sin(a * 7)) * smooth(0.2, 0.36, t))
-        bones_ = [panel(tube([e.lerp(w, q) + d.cross(V(0, 1, 0)).normalized() * o * thick * k for q, k in ((0, 0.12), (0.3, 0.26), (0.7, 0.2), (1, 0.14))], [thick * q for q in (0.46, 0.5, 0.36, 0.3)], bare, exact=12), 80) for o in (-1, 1)]
-        return [top, *bones_]
     if bare:
         d = (w - e).normalized()
         parts = [sleeve(pts[:6] + [e.lerp(w, 0.12)], radii[:6] + [thick * 0.86], mat, 14, 0.6, seed), panel(tube([e.lerp(w, q) for q in (0.0, 0.14, 0.3, 0.55, 0.8, 1.0)], [thick * q for q in (0.66, 0.8, 0.86, 0.74, 0.54, 0.5)], bare, exact=14), 80)]
@@ -383,11 +372,9 @@ DOCKER = dict(top=1.0, cheek=1.04, jaw=1.16, chin=1.55, drop=0.5, out=0.6, bones
 FISHER = dict(top=0.92, cheek=0.92, jaw=0.84, chin=0.85, drop=0.5, out=0.3, bones=1.3, hollow=1.2, eyes=0.95, lids=(0.3, 0.75), brows=(-0.9, -0.3), bush=1.7, nose=1.15, long=1.45, hook=0.9, bridge=1.0, ears=1.4, mouth="gum", bags=1.0)
 
 
-def head(skin, look=None, dead=False, hair=None):
+def head(skin, look=None, hair=None):
     """A face you could pick out of a line-up. About 9 wide, chin at 59.5, eyes at 65."""
     k = {**LOOK, **(look or {})}
-    if dead:
-        k.update(top=0.98, cheek=0.92, jaw=0.86, chin=0.95)
     keys = ((58.9, 1.7 * k["chin"], 3.6, 1.2, 0.9), (59.7, 2.6 * k["chin"], 4.4, 2.2, 0.6), (61.3, 3.9 * k["jaw"], 4.6, 3.6, 0.3), (63.6, 4.4 * k["cheek"], 4.7, 4.6), (66.2, 4.6 * k["top"], 4.8, 5.2), (68.8, 4.5 * k["top"], 4.5, 5.4), (71.0, 3.5 * k["top"], 3.1, 4.3, -0.2), (72.0, 1.4, 1.3, 2.0, -0.4))
     skull = trunk(keys, skin, 32, 0.55, square=0.96)
     sink = lambda y: k["drop"] * max(0, 62 - y) / 3
@@ -396,54 +383,44 @@ def head(skin, look=None, dead=False, hair=None):
         if p.z > 0:
             q = V(abs(p.x), p.y, p.z)
             eye = 1.95
-            z = -bump(q, (eye, 65.0, 4.6), 1.2, 1.5 if dead else 1.05) + bump(q, (eye, 66.7, 4.5), 1.0, 0.8) + bump(q, (0, 66.4, 4.8), 1.2, 0.5) + bump(q, (3.1, 63.4, 3.6), 1.1, 0.2 if dead else k["bones"]) - bump(q, (2.9, 61.6, 3.8), 1.3, 1.1 if dead else k["hollow"])
-            z += bump(q, (0, 59.6, 5.0), 1.3, 0.7 + k["out"]) - bump(q, (0, 60.5, 5.2), 0.55, 0.25) + bump(q, (1.6, 62.0, 4.6), 0.6, 0.25 if not dead else 0) - bump(q, (1.35, 61.2, 4.9), 0.45, 0.2 if not dead else 0)
+            z = -bump(q, (eye, 65.0, 4.6), 1.2, 1.05) + bump(q, (eye, 66.7, 4.5), 1.0, 0.8) + bump(q, (0, 66.4, 4.8), 1.2, 0.5) + bump(q, (3.1, 63.4, 3.6), 1.1, k["bones"]) - bump(q, (2.9, 61.6, 3.8), 1.3, k["hollow"])
+            z += bump(q, (0, 59.6, 5.0), 1.3, 0.7 + k["out"]) - bump(q, (0, 60.5, 5.2), 0.55, 0.25) + bump(q, (1.6, 62.0, 4.6), 0.6, 0.25) - bump(q, (1.35, 61.2, 4.9), 0.45, 0.2)
             v.co.y -= z
         v.co.z -= sink(p.y)
     parts = [bind(panel(skull, 180), "Head")]
     face = []
-    if dead:  # the nose has gone, and so have the lips
-        face += [hull([(0, 64.3, 4.9), (-0.75, 62.7, 4.8), (0.75, 62.7, 4.8), (0, 63.4, 3.6)], "black")]
-        face += [chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((2.3, 62.0, 4.6), (2.0, 60.0, 5.0), (2.4, 62.0, 2.4), (2.2, 60.0, 2.4), (0.8, 62.2, 5.5), (0.8, 59.9, 5.6))], "gore"), 0.15, 1)]
-        for row, y in ((0, 61.65), (1, 60.5)):
-            # Narrow, long at the root, no two level, and some gone.
-            face += [chamfer(hull([(x * 0.58 + dx * w, y + dy * (0.5 + 0.09 * ((x * 5 + row) % 3)) + 0.06 * ((x * 3) % 2), 5.7 - abs(x) * 0.2 + dz) for dy, w in ((1 if row == 0 else -1, 0.17), (-1 if row == 0 else 1, 0.24)) for dx in (-1, 1) for dz in (-0.2, 0.2)], "enamel"), 0.05, 1) for x in (-3, -2, -1, 0, 1, 2, 3) if (x, row) not in ((-2, 0), (1, 1), (3, 1))]
+    n, far = k["nose"], k["long"]
+    # Bridge, a break in it if he's had one, the ball, and the wings of the nostrils.
+    nose = [(61.9 - 0.5 * k["hook"], 0.4 * n, 0.35, 5.1 + 0.5 * k["hook"]), (62.5 - 0.4 * k["hook"], 0.8 * n, 1.1 * far, 5.3), (63.2, 0.86 * n, 1.35 * far, 5.35), (64.4, 0.56 * k["bridge"], 0.95 * (1 + 0.45 * k["hook"]), 5.0), (65.3, 0.52 * k["bridge"], 0.7, 4.8), (66.4, 0.6 * k["bridge"], 0.45, 4.7)]
+    face += [panel(loft([[(math.cos(t) * w + k["bend"] * math.exp(-((y - 63.6) / 0.9) ** 2), y, z + math.sin(t) * d) for t in (math.tau * q / 12 for q in range(12))] for y, w, d, z in curve(nose, 0.35)], skin, 0), 80)]
+    face += [blob((x * 0.85 * n + 0.4 * k["bend"], 62.55, 5.3), (0.55 * n, 0.5, 0.7), skin, 8) for x in (-1, 1)]
+    low = 60.95 - 0.5 * k["drop"]
+    line = {"set": (-0.1, 0, -0.1), "hidden": (-0.2, 0, -0.2), "grit": (0.15, 0, -0.1), "smirk": (0.75, 0.05, -0.25), "gum": (-0.55, 0.1, -0.5)}[k["mouth"]]
+    wide = {"grit": 1.9, "smirk": 1.95, "gum": 1.5}.get(k["mouth"], 1.7)
+    at = lambda u, dy=0.0, dz=0.0: (u * wide, low + dy + (line[0] if u > 0 else line[2]) * u * u + line[1], 5.42 - 0.75 * u * u + dz + 0.3 * k["out"])
+    us = (-1, -0.5, 0, 0.5, 1)
+    if k["mouth"] == "grit":  # lips drawn back off his teeth
+        face += [panel(tube([at(u, 0, -0.18) for u in us], [(0.25, 0.42)] * 5, "black", exact=8), 80)] + [chamfer(box(at(u, 0, 0.02), (0.44, 0.52, 0.3), "enamel", rot=ry(u * 24), edge=0), 0.06, 1) for u in (-0.72, -0.44, -0.15, 0.15, 0.44, 0.72)]
+        face += [panel(tube([at(u, dy * (1 - 0.6 * u * u), 0.04) for u in us], [0.14, 0.2, 0.22, 0.2, 0.14], "lips", exact=7), 80) for dy in (0.42, -0.45)]
     else:
-        n, far = k["nose"], k["long"]
-        # Bridge, a break in it if he's had one, the ball, and the wings of the nostrils.
-        nose = [(61.9 - 0.5 * k["hook"], 0.4 * n, 0.35, 5.1 + 0.5 * k["hook"]), (62.5 - 0.4 * k["hook"], 0.8 * n, 1.1 * far, 5.3), (63.2, 0.86 * n, 1.35 * far, 5.35), (64.4, 0.56 * k["bridge"], 0.95 * (1 + 0.45 * k["hook"]), 5.0), (65.3, 0.52 * k["bridge"], 0.7, 4.8), (66.4, 0.6 * k["bridge"], 0.45, 4.7)]
-        face += [panel(loft([[(math.cos(t) * w + k["bend"] * math.exp(-((y - 63.6) / 0.9) ** 2), y, z + math.sin(t) * d) for t in (math.tau * q / 12 for q in range(12))] for y, w, d, z in curve(nose, 0.35)], skin, 0), 80)]
-        face += [blob((x * 0.85 * n + 0.4 * k["bend"], 62.55, 5.3), (0.55 * n, 0.5, 0.7), skin, 8) for x in (-1, 1)]
-        low = 60.95 - 0.5 * k["drop"]
-        line = {"set": (-0.1, 0, -0.1), "hidden": (-0.2, 0, -0.2), "grit": (0.15, 0, -0.1), "smirk": (0.75, 0.05, -0.25), "gum": (-0.55, 0.1, -0.5)}[k["mouth"]]
-        wide = {"grit": 1.9, "smirk": 1.95, "gum": 1.5}.get(k["mouth"], 1.7)
-        at = lambda u, dy=0.0, dz=0.0: (u * wide, low + dy + (line[0] if u > 0 else line[2]) * u * u + line[1], 5.42 - 0.75 * u * u + dz + 0.3 * k["out"])
-        us = (-1, -0.5, 0, 0.5, 1)
-        if k["mouth"] == "grit":  # lips drawn back off his teeth
-            face += [panel(tube([at(u, 0, -0.18) for u in us], [(0.25, 0.42)] * 5, "black", exact=8), 80)] + [chamfer(box(at(u, 0, 0.02), (0.44, 0.52, 0.3), "enamel", rot=ry(u * 24), edge=0), 0.06, 1) for u in (-0.72, -0.44, -0.15, 0.15, 0.44, 0.72)]
-            face += [panel(tube([at(u, dy * (1 - 0.6 * u * u), 0.04) for u in us], [0.14, 0.2, 0.22, 0.2, 0.14], "lips", exact=7), 80) for dy in (0.42, -0.45)]
-        else:
-            face += [panel(tube([at(u, 0.02, -0.02) for u in us], [(0.24, 0.09)] * 5, "black", exact=6), 80), panel(tube([at(u, 0.24 * (1 - u * u), -0.06) for u in us], [0.1, 0.2, 0.2, 0.2, 0.1], "lips", exact=7), 80), panel(tube([at(u, -0.26 * (1 - u * u), -0.02) for u in us], [0.1, 0.22, 0.28, 0.22, 0.1], "lips", exact=7), 80)]
+        face += [panel(tube([at(u, 0.02, -0.02) for u in us], [(0.24, 0.09)] * 5, "black", exact=6), 80), panel(tube([at(u, 0.24 * (1 - u * u), -0.06) for u in us], [0.1, 0.2, 0.2, 0.2, 0.1], "lips", exact=7), 80), panel(tube([at(u, -0.26 * (1 - u * u), -0.02) for u in us], [0.1, 0.22, 0.28, 0.22, 0.1], "lips", exact=7), 80)]
     for i, x in enumerate((1, -1)):
-        if dead:
-            face += [blob((x * 1.95, 65.0, 3.7), (1.15, 0.95, 0.6), "black", 10), blob((x * 1.9, 65.0, 4.25), (0.4, 0.36, 0.3), "glow_eye", 8)]
-        else:
-            e, shut, frown = k["eyes"], k["lids"][i], k["brows"][i]
-            c = V(x * 1.92, 65.0, 3.75)
-            face += [blob(c, (0.98 * e, 0.8 * e, 0.85), "eyewhite", 12), blob(c + V(k["gaze"], 0.02, 0.72), (0.36 * e, 0.4 * e, 0.2), "black", 8)]
-            # Lids: the lower edge of the top one, and the top edge of the lower one, set how open the eye is.
-            top, under = 0.55 * e - 0.62 * shut, -0.6 * e + 0.34 * shut
-            face += [panel(hull([c + V(x * dx * e, dy, dz) for dx, dy, dz in ((-1.05, top - 0.12 * frown, 0.5), (1.12, top + 0.02, 0.25), (0, top + 0.1, 1.0), (-1.0, 1.05, 0.7), (1.05, 1.05, 0.4), (0, 1.15, 0.85), (0, 1.0, 0.2))], skin), 70)]
-            face += [panel(hull([c + V(x * dx * e, dy, dz) for dx, dy, dz in ((-1.0, under + 0.08, 0.42), (1.05, under + 0.12, 0.2), (0, under, 0.92), (-0.8, -1.05, 0.5), (0.9, -1.0, 0.35), (0, -1.15, 0.7), (0, -1.0, 0.1))], skin), 70)]
-            if k["bags"]:
-                face += [panel(tube([c + V(x * -0.95, -0.95, 0.62), c + V(0, -1.35, 0.95), c + V(x * 1.1, -1.0, 0.45)], [0.16, 0.24 + 0.16 * k["bags"], 0.14], skin, exact=7), 80)]
-            if hair:  # brows in three tufts, each lying over the last
-                line = [V(x * 0.62, 66.25 - 0.5 * frown, 5.35), V(x * 1.55, 66.62 - 0.12 * frown, 5.42), V(x * 2.6, 66.7 + 0.22 * frown, 4.95), V(x * 3.7, 66.3 + 0.35 * frown, 3.95)]
-                b = k["bush"]
-                face += [lock([line[q] + V(0, -0.05 * q, 0), line[q].lerp(line[q + 1], 0.6) + V(0, 0.12, 0.12), line[q + 1] + V(x * 0.25, 0.05, 0.02)], 0.36 * b, hair) for q in range(3)]
+        e, shut, frown = k["eyes"], k["lids"][i], k["brows"][i]
+        c = V(x * 1.92, 65.0, 3.75)
+        face += [blob(c, (0.98 * e, 0.8 * e, 0.85), "eyewhite", 12), blob(c + V(k["gaze"], 0.02, 0.72), (0.36 * e, 0.4 * e, 0.2), "black", 8)]
+        # Lids: the lower edge of the top one, and the top edge of the lower one, set how open the eye is.
+        top, under = 0.55 * e - 0.62 * shut, -0.6 * e + 0.34 * shut
+        face += [panel(hull([c + V(x * dx * e, dy, dz) for dx, dy, dz in ((-1.05, top - 0.12 * frown, 0.5), (1.12, top + 0.02, 0.25), (0, top + 0.1, 1.0), (-1.0, 1.05, 0.7), (1.05, 1.05, 0.4), (0, 1.15, 0.85), (0, 1.0, 0.2))], skin), 70)]
+        face += [panel(hull([c + V(x * dx * e, dy, dz) for dx, dy, dz in ((-1.0, under + 0.08, 0.42), (1.05, under + 0.12, 0.2), (0, under, 0.92), (-0.8, -1.05, 0.5), (0.9, -1.0, 0.35), (0, -1.15, 0.7), (0, -1.0, 0.1))], skin), 70)]
+        if k["bags"]:
+            face += [panel(tube([c + V(x * -0.95, -0.95, 0.62), c + V(0, -1.35, 0.95), c + V(x * 1.1, -1.0, 0.45)], [0.16, 0.24 + 0.16 * k["bags"], 0.14], skin, exact=7), 80)]
+        if hair:  # brows in three tufts, each lying over the last
+            line = [V(x * 0.62, 66.25 - 0.5 * frown, 5.35), V(x * 1.55, 66.62 - 0.12 * frown, 5.42), V(x * 2.6, 66.7 + 0.22 * frown, 4.95), V(x * 3.7, 66.3 + 0.35 * frown, 3.95)]
+            b = k["bush"]
+            face += [lock([line[q] + V(0, -0.05 * q, 0), line[q].lerp(line[q + 1], 0.6) + V(0, 0.12, 0.12), line[q + 1] + V(x * 0.25, 0.05, 0.02)], 0.36 * b, hair) for q in range(3)]
         big = k["ears"]
         face += [panel(hull([(x * (4.25 * k["cheek"] + dx * big), 64.0 + dy * big, -0.2 + dz) for dx, dy, dz in ((0, 1.3, 0.5), (0, -1.2, 0.7), (0.9, 1.5, -0.6), (1.0, 0.4, -1.0), (0.5, -1.3, -0.2), (0, 1.0, -0.6), (0, -0.6, -0.6))], skin), 70)]
-    thick = {True: 0.85}.get(dead, 0.72 + 0.3 * k["jaw"])
+    thick = 0.72 + 0.3 * k["jaw"]
     neck = trunk(((54, 3.4 * thick, 3.0, 3.4, -0.8), (57.5, 2.9 * thick, 2.7, 3.0, -0.5), (61, 2.9 * thick, 2.9, 3.4, -0.2)), skin, 14, 1.0)
     return parts + bind(face, "Head") + [bind(neck, "Head")]
 
@@ -504,107 +481,6 @@ def soaked(seed, size=(150, 110), spots=()):
     m = np.clip((heat - 0.55 * (fbm(p, 0.09, seed) - 0.3) - 0.2) * 3.5, 0, 1)
     streaks = 0.62 + 0.55 * fbm(p, (0.22, 0.035, 1), seed + 5)  # dragged on, and it dried patchy
     return np.clip(m * streaks, 0, 0.95)
-
-
-# ---- the zombie ----
-
-def zombie():
-    """A gunslinger seven days dead: coat, hat, and an open chest where his heart was, because he's holding it."""
-    shape = Shape(legs=1.05, torso=1.02, lean=11, wide=0.94, head=0.86, nod=7, tilt=-5)
-    parts = legs("slacks", "boot", 0.8, hem="loose")
-    keys = ((38, 8.3, 5.4, 5.6), (41.5, 7.7, 5.0, 5.2, 0.1), (47, 9.4, 5.8, 6.6), (52.5, 11.4, 5.9, 7.6, -0.2), (56, 10.6, 5.2, 7.4, -0.5), (58.4, 7.2, 4.2, 6.0, -0.6), (59.6, 5.4, 3.8, 5.0, -0.6))
-    opened = lambda y: 0.1 + 0.62 * smooth(39, 50, y)
-    coat = shell(keys, opened, "duster", 0.6, 24, 1.7, lambda y, a: 0.25 * math.sin(y * 0.9 + 3 * math.sin(a * 2)) * (0.4 + 0.6 * smooth(50, 42, y)))
-    bind(coat, torso_weights)
-    rows = smoothed(keys, 1.7)
-    lapels = []
-    for s in (-1, 1):  # folded back from the opening, wide at the chest, notched at the collar
-        verts, count = [], 0
-        for r in rows:
-            if 42 < r[0] < 58.5:
-                g = opened(r[0])
-                w = 0.42 * smooth(42, 53, r[0]) * (1 if r[0] < 55.5 else 0.72) + 0.06
-                for k, lift in ((0, 0.25), (0.5, 1.0), (1, 0.75)):
-                    verts.append(around(r, s * (g - 0.05 + w * k), lift))
-                count += 1
-        lapels.append(thicken(make("lapel", verts, [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(count - 1) for k in (0, 1)], "duster_dark"), 0.4))
-    bind(lapels, torso_weights)
-    # His chest: skin over a belly gone hollow, ribs, and a hole.
-    chest = trunk(((38, 7.4, 4.4, 4.6), (42, 6.4, 3.6, 4.4), (46, 7.6, 4.0, 5.2), (51, 9.6, 4.7, 6), (55, 8.6, 4.2, 5.4), (58.5, 4, 2.8, 3.8)), "rotskin", 16, 1.8)
-    ribs = [blob((-2.0, 49.8, 3.7), (3.6, 4.4, 1.6), "black", 12), blob((-2.0, 49.8, 3.3), (4.1, 4.9, 1.75), "gore", 12)]
-    ribs.append(chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((1.0, 54.6, 4.6), (0.7, 46.6, 4.7), (1.0, 54.6, 5.5), (0.6, 46.6, 5.5))], "bone"), 0.2, 1))
-    for k in range(4):
-        y = 53.2 - k * 2.05
-        for s in (-1, 1):
-            broken = s < 0 and k in (1, 2)
-            pts = [(s * 0.6, y, 5.2), (s * 2.6, y + 0.5, 5.7), (s * 4.8, y + 0.2, 5.1), (s * 6.8, y - 0.9, 3.4)]
-            ribs.append(panel(tube(pts[2:] if broken else pts, ([0.3, 0.62] if broken else [0.5, 0.62, 0.62, 0.5]), "bone", up=(0, 1, 0), exact=6), 70))
-    tie = [thicken(make("tie", [V(x * w + 0.9 + 0.12 * (57 - y), y, z) for y, w, z in ((57, 0.7, 4.8), (54, 1.1, 6.5), (49, 1.5, 7.0), (45, 1.9, 6.8), (43.2, 0.3, 6.6)) for x in (-1, 0, 1)], [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(4) for k in (0, 1)], "wool"), 0.35), blob((0.7, 57.2, 4.6), (1.2, 1.1, 0.9), "wool", 8)]
-    bind([chest, *ribs, *tie], torso_weights)
-    arms = []
-    for s, wrist, pole in ((1, (6.9, 43.7, 10.0), (1, -0.3, -0.8)), (-1, (-5.0, 45.6, 19.8), (-1, -0.7, 0))):
-        shoulder = shape.torso((s * 10.6, 54.8, -0.6))
-        arms += fixed(limb(shoulder, reach(shoulder, wrist, 12, 11.5, pole), wrist, "duster", 3.0, seed=s, bare="rotskin", ripped=True))
-    # One cape over both shoulders, hanging in folds, its edge torn.
-    rows, n = curve(((58.8, 6.6, 4.4, 6.4, -0.6), (56.6, 12.6, 6.0, 7.9, -0.6), (53.0, 14.6, 6.8, 9.0, -0.6), (47.6, 14.9, 7.2, 10.2, -0.6)), 1.6), 33
-    verts = []
-    for i, (y, w, f, b, z) in enumerate(rows):
-        t = i / (len(rows) - 1)
-        for k in range(n):
-            a = lerp(1.2, math.tau - 1.2, k / (n - 1))
-            ragged = (1.3 * math.sin(a * 5 + 1) + (1.8 if k in (9, 22) else 0)) * smooth(0.7, 1, t)
-            verts.append(around((y + ragged, w, f, b, z), a, 0.75 * t * math.sin(a * 9)))
-    capes = [thicken(make("cape", verts, [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(len(rows) - 1) for k in range(n - 1)], "duster"), 0.5)]
-    bind([*arms, *capes], "Chest")
-    # The skirt: one sheet, deep folds, split up the back, its hem in rags.
-    rng = random.Random(3)
-    n, m = 41, 8
-    verts = []
-    tear = [rng.uniform(-1.4, 1.4) + (3.4 if k % 7 == 3 else 0) + (2.2 if k % 5 == 1 else 0) for k in range(n)]
-    for j in range(m):
-        t = j / (m - 1)
-        for k in range(n):
-            a = lerp(0.12 + 0.25 * t, math.tau - 0.12 - 0.25 * t, k / (n - 1))
-            if j > 2 and k in ((n - 1) // 2, (n + 1) // 2):  # the split opens from nothing to a hand's width
-                a = math.pi + (-1 if k == (n - 1) // 2 else 1) * (0.005 + 0.17 * (t - 3 / 7) / (4 / 7))
-            fold = (0.25 + 1.5 * t) * math.sin(a * 7 + 0.6)
-            y = lerp(39.6, 12.5, t) + (tear[k] if j == m - 1 else 0)
-            verts.append(around((y, 8.8 + 6.4 * t ** 1.2, 5.9 + 4.6 * t, 6.2 + 7.6 * t ** 1.2, -1.2 * t), a, fold))
-    split = (n - 1) // 2
-    faces = [(j * n + k, j * n + k + 1, (j + 1) * n + k + 1, (j + 1) * n + k) for j in range(m - 1) for k in range(n - 1) if not (j > 2 and k == split)]
-    skirt = thicken(make("skirt", verts, faces, "duster"), 0.55)
-
-    def skirt_weights(p):
-        w = smooth(37, 22, p.y)
-        l, f = smooth(3, -3, p.x), smooth(-3, 3, p.z)
-        return {"Hips": 1 - w, "TailFL": w * l * f, "TailFR": w * (1 - l) * f, "TailBL": w * l * (1 - f), "TailBR": w * (1 - l) * (1 - f)}
-    bind(skirt, skirt_weights)
-    belt = [trunk(((37.8, 8.7, 5.9, 6.2), (38, 8.9, 6.1, 6.4), (40.0, 8.75, 5.95, 6.25), (40.2, 8.5, 5.7, 6.0)), "duster_dark", 20, 1), flat([(6.3, 41.1, 0.4), (7.2, 41.1, 0.4), (7.2, 36.9, 0.4), (6.3, 36.9, 0.4)], -2.1, 2.1, "gilt", 0.3), box((0, 39, 7.25), (2.3, 2.3, 0.3), "duster_dark", edge=0)]
-    belt += [panel(tube([(2.6, 38.6, 6.8), (4.4, 36.6, 7.6), (5.0, 33.0, 8.2), (5.6, 29.6, 8.6)], [(1.1, 0.3), (1.0, 0.3), (1.0, 0.3), (0.7, 0.25)], "duster_dark", up=(0, 0, 1), exact=6), 50)]
-    bind(belt, "Hips")
-    neck_ = collar((57.0, 6.4, 4.6, 5.6, -0.6), [(up * 1.55, out * 1.25) for up, out in POPPED], "duster_dark", 0.72, 0.4, 3, 0.4, 0.5, 31)
-    bind(neckwear([neck_]), "Chest")
-    skull = head("rotskin", dead=True)
-    # Fedora: pinched crown, a red band, the brim snapped down in front.
-    crown = loft([[around((y, w * (1 - pinch * max(0, math.cos(a)) ** 1.5 * 0.55), f, b, z), a) for a in (math.tau * k / 24 for k in range(24))] for y, w, f, b, z, pinch in curve(((67.2, 5.3, 5.9, 5.9, -0.1, 0), (70.5, 5.1, 5.7, 5.7, -0.1, 0.25), (74, 4.6, 5.2, 5.3, -0.2, 0.9), (75.6, 3.9, 4.6, 4.7, -0.3, 1.0), (76.2, 2.6, 3.4, 3.6, -0.3, 0.8)), 0.9)], "felt", 0)
-    for v in crown.data.vertices:  # the crease along the top
-        if v.co.z > 74.8 and abs(v.co.x) < 2.2:
-            v.co.z -= 1.5 * (1 - abs(v.co.x) / 2.2)
-    hat = [panel(crown, 60), brim(((5.0, 67.4), (7.0, 67.2), (9.2, 67.2), (11.4, 67.7)), "felt", 1.5, 1.9), trunk(((67.4, 5.55, 6.15, 6.15, -0.1), (69.6, 5.45, 6.05, 6.05, -0.1)), "wool", 24, 1.1)]
-    for h in hat:
-        moved(moved(h, rot=rx(3) @ rz(-4), about=(0, 67, 0)), by=(0, 0.5, 0))
-    bind(hat, "Head")
-    # The double barrel, held at the hip.
-    grip, fore = V(5.4, 44.2, 12), V(-1.2, 47.2, 24)
-    along = (fore - grip).normalized()
-    side, over = frame(along)
-    put = in_gun(grip, along)
-    gun = [put(o) for x in (-0.76, 0.76) for o in (turned((x, 0.6, 1), (x, 0.6, 31), [(0, 0.85), (4, 0.8), (28.4, 0.66), (30, 0.64), (30, 0.5), (28, 0.5)], "blued", 12), cyl((x, 0.6, 28.6), (x, 0.6, 28.7), 0.62, "black", 8))]
-    gun += [put(flat([(1.4, 1.5, 0.4), (1.4, -1.7, 0.4), (-4, -1.8, 0.6), (-5, 0.3, 0.8), (-2, 1.6, 0.8)], -1.8, 1.8, "blued", 0.3)), put(rod([(0, -0.8, 5.5, 1.7, 1.0), (0, -1.0, 11, 1.9, 1.3), (0, -0.5, 17, 1.4, 0.8)], "wood", 10, step=0.5)), put(rod([(0, -0.4, -4, 1.1, 1.3), (0, -1.6, -8, 1.1, 1.5), (0, -3.6, -15, 1.3, 2.9)], "wood", 10, step=0.5))]
-    hands = Hand(grip - along * 3.5 - over * 0.6, -along, side, -over, (1.1, 1.3), (6.9, 43.7, 10.0), (14.8, 46, 0.6), scale=1.12).build("zombie right", 900, None)
-    hands += Hand(fore - over * 0.6, -along, -over, side, (1.5, 1.8), (-5.0, 45.6, 19.8), (-13.4, 46.4, 9), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.12).build("zombie left", 900, None)
-    bind(fixed([*gun, *hands]), "Chest")
-    assemble("Zombie", [coat, *lapels, chest, *ribs, *tie, *parts, *arms, *capes, skirt, *belt, neck_, *skull, *hat, *gun, *hands], shape, real=True)
 
 
 # ---- hunters: the freight firm's collectors ----
@@ -995,7 +871,6 @@ def gibs():
 
 
 ALL = {
-    "zombie": zombie,
     "hunter_a": lambda: hunter("HunterA", "butcher", "human_a", "hair_brown"),
     "hunter_b": lambda: hunter("HunterB", "soldier", "human_b", "hair_dark"),
     "hunter_c": lambda: hunter("HunterC", "docker", "human_c", "hair_dark"),

@@ -1,7 +1,8 @@
 """Draws the world's textures into unity/Assets/Textures: python tools/textures.py
 
-House style: one hue per surface, light and dark painted in, edges lit from the top left, very little
-grain. World textures are 128 pixels for 128 units and tile."""
+Surfaces are made believable at a size nobody will ever see them at, with bumps beside them (_n): the game's own big
+pixels do the simplifying. They tile."""
+import math
 import os
 
 import numpy as np
@@ -9,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "unity", "Assets", "Textures")
-N = 128
+BIG = 1024  # pixels to a picture of the world
 
 
 def noise(size, cells, seed):
@@ -55,61 +56,214 @@ def cell_shade(x, y, w, h, bright=1.22, dark=0.72, gap=0.34):
     return s
 
 
-def world():
-    y, x = np.mgrid[0:N, 0:N]
-    grime = cloud(N, 4, 1)
-    grain = np.random.default_rng(0).normal(0, 0.018, (N, N))
+def field(down, across, seed, octaves=4, size=BIG):
+    """Tiling noise, 0..1, with its own number of cells each way: stretch it for grain and streaks."""
+    total = 0
+    y = x = np.arange(size) / size
+    for k in range(octaves):
+        rows, cols = down * 2 ** k, across * 2 ** k
+        grid = np.random.default_rng(seed * 31 + k).random((rows, cols))
+        i, f = (y * rows).astype(int), y * rows % 1
+        j, g = (x * cols).astype(int), x * cols % 1
+        f, g = (f * f * (3 - 2 * f))[:, None], g * g * (3 - 2 * g)
+        row = lambda q: grid[q % rows][:, j % cols] * (1 - g) + grid[q % rows][:, (j + 1) % cols] * g
+        total = total + (row(i) * (1 - f) + row(i + 1) * f) / 2 ** k
+    return total / sum(0.5 ** k for k in range(octaves))
 
-    def tone(ids, spread, seed):
-        return 1 + (np.random.default_rng(seed).random(4096)[ids % 4096] - 0.5) * spread
-    # Bricks 32 x 16, every other row shifted.
-    row = y // 16
-    bx = (x + row % 2 * 16) % N
-    light = cell_shade(bx % 32, y % 16, 32, 16) * tone(row * 8 + bx // 32, 0.35, 2) * (0.72 + 0.5 * grime) + grain
-    paint(light * 0.62, (0.86, 0.47, 0.35), "Brick")
-    # Paving 64 x 64 with the odd crack.
-    light = cell_shade(x % 64, y % 64, 64, 64, 1.12, 0.82) * tone(y // 64 * 4 + x // 64, 0.16, 5) * (0.78 + 0.4 * grime) + grain
-    crack = np.abs(cloud(N, 5, 40) - 0.5) < 0.008
-    paint(np.where(crack, light * 0.6, light) * 0.6, (0.84, 0.75, 0.66), "Paving")
-    light = 0.75 + 0.35 * cloud(N, 6, 11) + grain * 2
-    light = np.where(np.random.default_rng(3).random((N, N)) > 0.985, light * 1.25, light)
-    light = np.where(np.abs(cloud(N, 4, 60) - 0.5) < 0.007, light * 0.6, light)
-    paint(light * 0.42, (0.8, 0.8, 0.86), "Asphalt")
-    # Poured concrete with shuttering lines and bolt holes.
-    light = cell_shade(x % 128, y % 64, 128, 64, 1.1, 0.86, 0.6) * (0.75 + 0.42 * cloud(N, 3, 21)) + grain
-    for cx in (16, 112):
-        for cy in (16, 48, 80, 112):
-            d = np.hypot(x - cx, y - cy)
-            light = np.where(d < 2.6, light * 0.45, np.where(d < 3.8, light * 1.15, light))
-    light *= 1 - 0.28 * np.clip(noise(N, 16, 30)[0][None, :] - 0.62, 0, 1) * 2.4 * np.clip(1 - y / 90, 0, 1)  # drips
-    paint(light * 0.66, (0.83, 0.8, 0.74), "Concrete")
-    light = (0.8 + 0.3 * cloud(N, 8, 33)) * np.where((x % 64 == 0), 0.6, 1) * np.where(x % 64 == 1, 1.15, 1) + grain * 2
-    paint(light * 0.42, (0.8, 0.77, 0.78), "Roof")
-    # Planks 16 wide along x, with grain and nails.
-    row = y // 16
-    streaks = np.array([noise(N, 4, 70 + r)[r * 5] * 0.5 + noise(N, 16, 80 + r)[r * 3] * 0.5 for r in range(8)])[row, x]
-    ends = (x + row * 37) % N
-    light = cell_shade(ends, y % 16, 128, 16, 1.18, 0.75) * tone(row, 0.3, 9) * (0.74 + 0.45 * streaks) + grain
-    light = np.where(((ends == 4) | (ends == 123)) & ((y % 16 == 4) | (y % 16 == 11)), light * 0.4, light)
-    paint(light * 0.66, (0.92, 0.66, 0.42), "Planks")
-    # Riveted plates 64 x 64.
-    light = cell_shade(x % 64, y % 64, 64, 64, 1.35, 0.62, 0.3) * (0.76 + 0.4 * cloud(N, 3, 50)) + grain
-    d = np.hypot(np.minimum(x % 64, 64 - x % 64) - 6, np.minimum(y % 64, 64 - y % 64) - 6)
-    light = np.where(d < 1.2, light * 1.5, np.where(d < 2.4, light * 0.7, light))
-    paint(light * 0.42, (0.86, 0.8, 0.78), "Plates")
-    # Lawn: short blades leaning every way, mown in stripes nobody would notice missing.
-    rng = np.random.default_rng(12)
-    light = 0.62 + 0.3 * cloud(N, 5, 90) + 0.07 * (x // 32 % 2)
-    for _ in range(2600):
-        bx_, by_, lean, tall = rng.integers(N), rng.integers(N), rng.integers(-1, 2), rng.integers(2, 6)
-        shade = rng.uniform(0.75, 1.3)
-        for k in range(tall):
-            light[(by_ - k) % N, (bx_ + lean * k // 2) % N] *= 1 + (shade - 1) * (0.5 + 0.5 * k / tall)
-    paint(light * 0.52, (0.62, 0.8, 0.4), "Grass")
-    # Open steel grating, for catwalks.
-    bars = (x % 16 < 3) | (y % 8 < 2)
-    light = np.where(bars, np.where((x % 16 == 0) | (y % 8 == 0), 1.35, 0.95), 0.18) * (0.8 + 0.35 * grime)
-    paint(light * 0.5, (0.86, 0.8, 0.72), "Grating")
+
+def step(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def lay(rgb, colour, amount):
+    a = np.clip(amount, 0, 1)[..., None]
+    return rgb * (1 - a) + np.asarray(colour) * a
+
+
+def believable(name, rgb, high):
+    """The picture, and a normal map beside it from `high`, in texture pixels."""
+    save(rgb, name)
+    across, down = np.roll(high, -1, 1) - np.roll(high, 1, 1), np.roll(high, -1, 0) - np.roll(high, 1, 0)
+    n = np.stack([-across / 2, down / 2, np.ones_like(high)], -1)
+    save(n / np.linalg.norm(n, axis=-1, keepdims=True) * 0.5 + 0.5, name + "_n")
+
+
+def cells(u, v, wide, tall, shift, seed):
+    """Blocks laid in rows: (how far in from the edge, a random number for each block, another)."""
+    row = np.floor(v / tall).astype(int)
+    along = (u + row * shift) % 256
+    col = np.floor(along / wide).astype(int)
+    a, b = along % wide, v % tall
+    rng = np.random.default_rng(seed)
+    one, two = rng.random((2, 4096))
+    which = (row * 61 + col) % 4096
+    return np.minimum(np.minimum(a, wide - a), np.minimum(b, tall - b)), one[which], two[which]
+
+
+def strokes(rgb, high, count, long, lean, colours, seed, rise=1.0):
+    """Thousands of blades or hairs over a picture, each dark at the root and light at the tip."""
+    rng = np.random.default_rng(seed)
+    x, y, a = rng.random(count) * BIG, rng.random(count) * BIG, rng.normal(0, lean, count)
+    size, tint = rng.uniform(0.5, 1, count) * long, np.asarray(colours)[rng.integers(len(colours), size=count)] * rng.uniform(0.6, 1.25, (count, 1))
+    for k in range(long):
+        on = k < size
+        j, i = (x[on] + np.sin(a[on]) * k).astype(int) % BIG, (y[on] - np.cos(a[on]) * k).astype(int) % BIG
+        t = k / size[on]
+        rgb[i, j] = tint[on] * (0.35 + 0.75 * t)[:, None]
+        high[i, j] = rise * t
+
+
+def world():
+    """What the levels are built of: 256 units to a picture, sRGB, worn as if it had all stood outside for years."""
+    y, x = np.mgrid[0:BIG, 0:BIG]
+    u, v = x * 256 / BIG, y * 256 / BIG
+    speck = np.random.default_rng(0).random((BIG, BIG))
+    grit = field(256, 256, 1, 2)
+    big, mid = field(3, 3, 2, 5), field(14, 14, 3, 4)
+    runs = field(2, 40, 4, 4)
+    flat = lambda colour, light: np.asarray(colour) * light[..., None]
+    lines = lambda cells_, seed, thin: np.clip(1 - np.abs(field(cells_, cells_, seed, 5) - 0.5) * thin, 0, 1)
+
+    edge, one, two = cells(u, v, 256 / 24, 4, 256 / 48, 11)
+    edge = edge + 0.35 * (mid - 0.5)
+    joint = 1 - step(0.22, 0.5, edge)
+    rgb = flat((0.43, 0.24, 0.18), 0.62 + 0.45 * one + 0.3 * (grit - 0.5) + 0.35 * (mid - 0.5))
+    rgb = lay(rgb, (0.2, 0.15, 0.14), 0.75 * (two > 0.86))  # burnt ones
+    rgb = lay(rgb, np.array((0.4, 0.37, 0.33)), joint * 0.9) * (1 - 0.35 * joint * (1 - mid))[..., None]
+    rgb = lay(rgb, (0.55, 0.52, 0.47), 0.4 * step(0.58, 0.72, runs) * step(0.5, 0.65, big))  # salts
+    rgb = lay(rgb, (0.1, 0.09, 0.08), 0.5 * step(0.5, 0.75, big))
+    believable("Brick", rgb, 5 * (1 - joint) + 1.6 * grit + 1.5 * one)
+
+    edge, one, two = cells(u, v, 64, 64, 0, 12)
+    joint = 1 - step(0.3, 1.1, edge + 0.9 * (mid - 0.5))
+    crack = lines(3, 13, 75) * step(0.5, 0.56, big)
+    rgb = flat((0.47, 0.44, 0.4), 0.7 + 0.16 * one + 0.35 * (mid - 0.5) + 0.35 * (grit - 0.5) + 0.3 * (big - 0.5))
+    rgb = lay(rgb, (0.2, 0.18, 0.15), 0.45 * step(0.52, 0.7, field(6, 6, 14)))
+    rgb = lay(rgb, (0.3, 0.29, 0.27), (speck > 0.996) * 0.8)
+    rgb = lay(rgb, (0.12, 0.13, 0.08), np.maximum(joint, 0.85 * crack))
+    believable("Paving", rgb, 5 * (1 - joint) - 3 * crack + 1.3 * grit + 1.5 * mid)
+
+    stones = field(330, 330, 15, 1)
+    rgb = flat((0.25, 0.245, 0.24), 0.62 + 0.75 * (stones - 0.35) + 0.45 * (big - 0.5) + 0.25 * (mid - 0.5))
+    rgb = lay(rgb, (0.42, 0.41, 0.38), 0.55 * step(0.76, 0.86, stones))
+    rgb = lay(rgb, (0.12, 0.115, 0.115), 0.6 * step(0.6, 0.66, field(4, 4, 16)))  # patched
+    crack = lines(3, 17, 60) * step(0.44, 0.55, field(3, 3, 18))
+    rgb = lay(rgb, (0.05, 0.048, 0.048), 0.95 * crack)
+    believable("Asphalt", rgb, 3.2 * stones - 4 * crack + 2 * big)
+
+    edge, one, _ = cells(u, v, 128, 64, 0, 19)
+    joint = 1 - step(0.1, 0.45, edge)
+    pits = step(0.72, 0.78, field(70, 70, 20, 2))
+    rgb = flat((0.46, 0.44, 0.41), 0.74 + 0.1 * one + 0.45 * (big - 0.5) + 0.25 * (mid - 0.5) + 0.2 * (grit - 0.5))
+    rgb = lay(rgb, (0.2, 0.18, 0.16), 0.3 * step(0.5, 0.72, runs) * step(0.42, 0.62, big))
+    bolts = np.hypot((u % 128) - 64 + 48 * np.sign((u % 128) - 64) * -1, (v % 32) - 16)
+    rgb = lay(rgb, (0.13, 0.11, 0.1), np.maximum(0.6 * joint, 0.8 * np.maximum(pits * 0.7, 1 - step(1.1, 1.5, bolts))))
+    crack = lines(2, 21, 90) * step(0.55, 0.62, field(3, 3, 22))
+    rgb = lay(rgb, (0.12, 0.11, 0.1), 0.8 * crack)
+    believable("Concrete", rgb, 1.2 * grit - 2.5 * pits - 2 * joint - 2.5 * crack - 4 * (1 - step(1.0, 1.6, bolts)) + 2 * mid)
+
+    laps = 1 - step(0.1, 0.9, np.minimum(u % 64, 64 - u % 64) + 0.5 * (mid - 0.5))
+    rgb = flat((0.2, 0.195, 0.195), 0.6 + 0.9 * (speck - 0.4) * 0.5 + 0.5 * (big - 0.5) + 0.3 * mid)
+    rgb = lay(rgb, (0.34, 0.33, 0.29), 0.35 * step(0.55, 0.7, field(5, 5, 23)))
+    rgb = lay(rgb, (0.07, 0.068, 0.068), 0.7 * laps)
+    believable("Roof", rgb, 1.5 * speck + 3 * laps + 2 * big)
+
+    row = np.floor(v / (256 / 24)).astype(int)
+    edge, one, two = cells(u, v, 128, 256 / 24, 53, 24)
+    grain = field(420, 5, 25, 3) * 0.6 + field(110, 3, 26, 3) * 0.4
+    rgb = flat((0.44, 0.35, 0.27), 0.4 + 0.85 * grain + 0.32 * (one - 0.5))
+    rgb = lay(rgb, flat((0.42, 0.4, 0.37), 0.5 + 0.8 * grain), 0.2 + 0.5 * two + 0.5 * (big - 0.5))  # gone grey
+    split = step(0.71, 0.77, field(190, 4, 27, 2))
+    gap = 1 - step(0.15, 0.45, edge)
+    rgb = lay(rgb, (0.08, 0.06, 0.05), np.maximum(0.85 * split, gap))
+    along = (u + row * 53) % 128
+    nail = np.hypot(np.minimum(along, 128 - along) - 3, np.abs(v % (256 / 24) - 128 / 24) - 2.6)
+    rgb = lay(rgb, (0.17, 0.1, 0.07), 0.9 * (1 - step(0.3, 0.55, nail)) + 0.4 * (1 - step(0.4, 1.6, nail)))
+    believable("Planks", rgb, 4 * (1 - gap) + 2.2 * grain - 3 * split + one)
+
+    edge, one, _ = cells(u, v, 64, 64, 0, 28)
+    gap = 1 - step(0.15, 0.6, edge)
+    a, b = np.minimum(u % 64, 64 - u % 64), np.minimum(v % 64, 64 - v % 64)
+    along = np.where(a < b, v, u) % 8 - 4
+    rivet = 1 - step(0.7, 1.1, np.hypot(np.minimum(a, b) - 3.2, along))
+    rot = step(0.58, 0.72, 0.55 * big + 0.45 * mid + 0.12 * np.exp(-edge / 3) + 0.1 * (runs - 0.5))
+    rgb = flat((0.33, 0.32, 0.31), 0.7 + 0.15 * one + 0.3 * (mid - 0.5) + 0.12 * (field(4, 300, 29, 2) - 0.5))
+    rgb = lay(rgb, flat((0.33, 0.18, 0.11), 0.45 + 0.8 * grit), rot)
+    rgb = lay(rgb * (1 + 0.25 * rivet[..., None]), (0.05, 0.045, 0.04), gap)
+    believable("Plates", rgb, 3 * (1 - gap) + 3.5 * rivet + 1.8 * rot * grit)
+
+    rgb = flat((0.17, 0.14, 0.1), 0.5 + 0.8 * mid)
+    high = np.zeros((BIG, BIG))
+    thin = [(0.27, 0.38, 0.15), (0.21, 0.34, 0.13), (0.31, 0.41, 0.18), (0.18, 0.3, 0.12), (0.24, 0.36, 0.14), (0.42, 0.4, 0.23)]
+    strokes(rgb, high, 60000, 14, 1.1, [(0.36, 0.3, 0.19), (0.27, 0.24, 0.14), (0.2, 0.2, 0.1)], 30, 2)  # dead thatch first
+    strokes(rgb, high, 95000, 20, 0.7, thin, 31, 4)
+    rgb = rgb * (0.95 + 0.6 * big)[..., None]
+    rgb = lay(rgb, flat((0.3, 0.25, 0.17), 0.5 + 0.8 * grit), 0.4 * step(0.66, 0.76, field(5, 5, 32)))  # worn through
+    believable("Grass", rgb, high)
+
+    bars = np.maximum(1 - step(1.1, 1.4, np.abs(u % 16 - 8)), 1 - step(0.6, 0.9, np.abs(v % 8 - 4)))
+    rgb = lay(flat((0.3, 0.29, 0.28), 0.65 + 0.6 * (mid - 0.3)), (0.3, 0.17, 0.1), 0.8 * step(0.5, 0.65, big * 0.5 + mid * 0.5))
+    believable("Grating", rgb * (0.08 + 0.92 * bars)[..., None], 5 * bars)
+
+
+def cut_outs():
+    """Pictures with holes in, for things made of leaves. Roots at the bottom."""
+    big = 4  # drawn this many times over, then shrunk
+    def finish(img, name):
+        # The clear parts keep the colour of what's beside them, or every leaf gets a dark rim.
+        img = np.asarray(img.resize((img.width // big, img.height // big), Image.LANCZOS)).astype(float) / 255
+        a = img[..., 3]
+        body = img[..., :3][a > 0.6].mean(0)
+        save(np.where(a[..., None] > 0.35, img[..., :3], body), name, step(0.3, 0.55, a))
+    rng = np.random.default_rng(40)
+    tint = lambda c, low=0.65, high=1.3: tuple(int(q) for q in np.clip(np.array(c) * rng.uniform(low, high), 0, 255)) + (255,)
+
+    # A spray of fir: a stalk, side shoots getting shorter to the tip, and needles down both sides of all of them.
+    size = 256 * big
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    def shoot(x, y, angle, long, wide, needle):
+        steps = int(long / (1.5 * big))
+        for k in range(steps):
+            t = k / steps
+            bend = angle
+            px, py = x + math.sin(bend) * long * t, y - math.cos(bend) * long * t
+            for s in (-1, 1):
+                a = bend + s * rng.uniform(0.7, 1.15)
+                far = needle * (1 - 0.45 * t) * rng.uniform(0.7, 1.15)
+                draw.line((px, py, px + math.sin(a) * far, py - math.cos(a) * far), fill=tint((66, 84, 56) if rng.random() > 0.07 else (108, 84, 52)), width=int(1.5 * big))
+        draw.line((x, y, x + math.sin(angle) * long, y - math.cos(angle) * long), fill=(70, 54, 40, 255), width=wide)
+    for k in range(11):
+        t = k / 11
+        for s in (-1, 1):
+            shoot(size / 2, size * (0.99 - 0.8 * t) + rng.uniform(-8, 8), s * rng.uniform(0.75, 1.0), size * 0.6 * (1 - t) ** 0.75 * rng.uniform(0.78, 1), 2 * big, 11 * big)
+    shoot(size / 2, size, 0, size * 0.96, 3 * big, 12 * big)
+    finish(img, "Sprig")
+
+    # A handful of hedge.
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    for _ in range(420):
+        a, r = rng.uniform(0, math.tau), size * 0.44 * rng.random() ** 0.6
+        cx, cy, turn, long = size / 2 + math.cos(a) * r, size / 2 + math.sin(a) * r, rng.uniform(0, math.tau), size * rng.uniform(0.035, 0.06)
+        leaf = [(cx + math.cos(turn) * p * long - math.sin(turn) * q * long, cy + math.sin(turn) * p * long + math.cos(turn) * q * long) for p, q in ((-1, 0), (-0.3, 0.42), (0.5, 0.3), (1, 0), (0.5, -0.3), (-0.3, -0.42))]
+        shade = tint((62, 80, 42), 0.45, 1.4)
+        draw.polygon(leaf, fill=shade)
+        draw.line((leaf[0], leaf[3]), fill=tuple(int(q * 0.7) for q in shade[:3]) + (255,), width=big)
+    finish(img, "Hedge")
+
+    # A tuft of long grass.
+    img = Image.new("RGBA", (size, size // 2), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    for _ in range(150):
+        x, lean, tall = size * rng.normal(0.5, 0.16), rng.normal(0, 0.55), size * 0.49 * rng.uniform(0.35, 1)
+        shade = tint([(70, 96, 41), (54, 82, 33), (103, 100, 57)][rng.integers(3)])
+        pts = [(x + lean * tall * t * t, size / 2 - tall * t * (1 - 0.15 * abs(lean) * t)) for t in (0, 0.35, 0.7, 1)]
+        for k in range(3):
+            draw.line((pts[k], pts[k + 1]), fill=shade, width=int((4 - k) * big * 0.7))
+    finish(img, "Tuft")
 
 
 def fittings():
@@ -166,5 +320,6 @@ def fittings():
 
 
 world()
+cut_outs()
 fittings()
 print(len(os.listdir(OUT)), "files in", OUT)

@@ -3,7 +3,17 @@ guid: 2961e1195a1f50241bfd62a8edf6ac98
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Sprig
+    second: {fileID: 2100000, guid: 5a7c3ff9128f8fe46811a4159cabbe75, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: cut_Sprig
+    second: {fileID: 2100000, guid: ad01d325ae24343448b37c8ce6cd0e9f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -28,7 +28,7 @@ namespace PumpDump
         public readonly Transform root;
         public readonly List<Vector3> lamps = new();
         readonly Patch[] patches = new Patch[(int)Surface.Count];
-        readonly Patch shade = new();
+        readonly Patch shade = new(), tufts = new();
         readonly Transform solid;
 
         public LevelBuilder(Transform root)
@@ -365,12 +365,32 @@ namespace PumpDump
                 }
         }
 
+        /// Long grass between two corners, in clumps: only to look at.
+        public void Tufts(Vector3 a, Vector3 b, int count, int seed)
+        {
+            var random = new System.Random(seed);
+            float Some(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
+            for (var i = 0; i < count; i++)
+            {
+                var at = new Vector3(Some(a.x, b.x), a.y, Some(a.z, b.z));
+                for (var k = 0; k < 4; k++)
+                {
+                    var foot = at + new Vector3(Some(-26, 26), -1, Some(-26, 26));
+                    var turn = Some(0, Mathf.PI);
+                    var side = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * Some(9, 17);
+                    var up = Vector3.up * Some(9, 19);
+                    Quad(tufts, foot - side, foot - side + up, foot + side + up, foot + side, Vector3.up, Vector2.zero, Vector2.one, Color.white, Color.white);
+                }
+            }
+        }
+
         // ---- finishing ----
 
         public void Finish()
         {
             for (var i = 0; i < patches.Length; i++) Show(((Surface)i).ToString(), patches[i], Kit.I.Picture(((Surface)i).ToString()), ShadowCastingMode.TwoSided);
             Show("Shade", shade, Kit.I.shade, ShadowCastingMode.Off);
+            Show("Tufts", tufts, Kit.I.tuft, ShadowCastingMode.Off);
             Physics.SyncTransforms();
         }
 

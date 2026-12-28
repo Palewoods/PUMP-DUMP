@@ -10,11 +10,11 @@ BACK, LEFT = (0, 0, -1), (-1, 0, 0)
 CREAM, INK, WHITE = (0.83, 0.77, 0.62), (0.07, 0.06, 0.06), (0.86, 0.85, 0.8)
 
 
-def finish(parts, name, size=128, wear=0.6, ao=14, view=(0.9, 0.5, 1), decals=(), scale=1.0):
+def finish(parts, name, size=128, wear=0.6, ao=14, view=(0.9, 0.5, 1), decals=(), scale=1.0, leaves=()):
     obj = join(parts, name)
-    bake([obj], os.path.join(MODELS, name), size, wear, ao, list(decals), scale)
-    preview(name, [obj], (view, (-view[0], 0.35, -view[2]), (view[0], 0.35, -view[2])), 640, 1.0, ground=min(v.co.z for v in obj.data.vertices) > -6)
-    export([obj], name)
+    bake([obj], os.path.join(MODELS, name), min(max(size * 2, 512), 2048), wear, ao, list(decals), scale, real="world")
+    preview(name, [obj, *leaves], (view, (-view[0], 0.35, -view[2]), (view[0], 0.35, -view[2])), 640, 1.0, ground=min(v.co.z for v in obj.data.vertices) > -6)
+    export([obj, *leaves], name)
 
 
 def bar(a, b, r, mat, sides=4):

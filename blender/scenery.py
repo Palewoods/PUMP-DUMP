@@ -8,6 +8,7 @@ from weather import drip
 
 
 def post(at, size, mat, **more):
+    mat = "trimup" if mat == "trim" and size[1] > size[0] else mat  # which way the grain runs
     return box(at, size, mat, edge=min(size) * 0.14, **more)
 
 

@@ -155,7 +155,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
 REAL = {
     "blued": ("steel", (0.055, 0.058, 0.065)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
     "steel": ("steel", (0.3, 0.29, 0.28)), "darksteel": ("steel", (0.12, 0.12, 0.12)), "iron": ("steel", (0.1, 0.09, 0.085)), "gilt": ("brass", (0.3, 0.19, 0.075)), "usedsteel": ("used", (0.15, 0.147, 0.14)), "usededge": ("used", (0.27, 0.265, 0.25)), "usediron": ("used", (0.035, 0.034, 0.034)), "brass": ("brass", (0.3, 0.19, 0.075)),
-    "wood": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)),
+    "wood": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
     "rotskin": ("flesh", (0.19, 0.178, 0.1)), "nail": ("horn", (0.075, 0.058, 0.032)), "bone": ("horn", (0.33, 0.27, 0.17)), "enamel": ("horn", (0.33, 0.27, 0.15)),
     "gore": ("wet", (0.05, 0.007, 0.006)), "wet": ("wet", (0.09, 0.008, 0.007)), "red": ("paper", (0.1, 0.014, 0.011)),
     "duster": ("cloth", (0.05, 0.034, 0.022)), "duster_dark": ("cloth", (0.032, 0.022, 0.015)), "felt": ("cloth", (0.026, 0.022, 0.02)), "wool": ("cloth", (0.09, 0.016, 0.014)), "slacks": ("cloth", (0.034, 0.03, 0.027)),
@@ -184,17 +184,36 @@ def spilt(p, seed):
     return much, step(0.56, 0.7, blots) * much * np.where(z > 0.4, 1, 0.3)
 
 
-def real(maps, names, seed=1):
+def bled(p, spills, seed):
+    """Blood on cloth and skin, 0..1. `spills`: (where from, how far it spread, how much further it ran down)."""
+    much = np.zeros(len(p))
+    p = p @ np.array(((0.8, 0, 0.6), (0, 1, 0), (-0.6, 0, 0.8)))  # off the noise's own grid, or it dries in squares
+    for i, (at, r, run) in enumerate(spills):
+        d = p - np.array(at) @ np.array(((0.8, 0, 0.6), (0, 1, 0), (-0.6, 0, 0.8)))
+        near = np.abs(d).max(1) < r * 1.3 * run
+        if not near.any():
+            continue
+        d = d[near]
+        q = d * 4 / r + 1.6 * (fbm(d * 4 / r, 0.8, seed + 99 + i, 3)[:, None] - 0.5)
+        patchy = 0.4 * fbm(q, (1.3, 0.3, 1.3), seed + 100 + i, 4) + 0.25 * fbm(q, 0.8, seed + 101, 4) + 0.35 * fbm(p[near], (4.5, 1.6, 4.5), seed + 102, 4)
+        d[:, 1] /= np.where(d[:, 1] < 0, run, 0.8)
+        much[near] = np.maximum(much[near], step(0.06, 0.24, 1.1 - np.linalg.norm(d, axis=1) / r - 2.4 * (patchy - 0.36)))
+    return much
+
+
+def real(maps, names, seed=1, spills=()):
     """Colour (sRGB), metal, smoothness and height (in units, for the bumps) of believable materials, by where
     things are on the model. Wear follows the shape: rubbed where it sticks out, dirty where it doesn't."""
     ids = maps["ids"]
     shape = ids.shape
+    done = np.zeros(shape, bool)
     rgb, metal, smooth, high = np.zeros((*shape, 3)), np.zeros(shape), np.full(shape, 0.3), np.zeros(shape)
     mix = lambda a, b, t: a * (1 - np.clip(t, 0, 1)[..., None]) + np.asarray(b) * np.clip(t, 0, 1)[..., None]
     for i, n in enumerate(names):
         here = ids == i
         if not here.any():
             continue
+        done |= here
         if n.startswith("glow_"):  # a material of its own
             continue
         kind, base = REAL.get(n, ("none", None))
@@ -209,12 +228,16 @@ def real(maps, names, seed=1):
         if kind in ("steel", "brass"):
             hair = value(p, (14, 14, 0.5), seed + 9)  # rubbed lengthways by years of rag and holster
             c *= (0.8 + 0.4 * mid)[..., None]
-            c = mix(c, np.array((0.42, 0.41, 0.39)) if kind == "steel" else np.array((0.5, 0.35, 0.15)), outer * step(0.3, 0.6, mid) * 0.8 + 0.12 * step(0.72, 0.85, hair))
+            c = mix(c, np.array((0.42, 0.41, 0.39)) if kind == "steel" else np.array((0.5, 0.35, 0.15)), outer * step(0.22, 0.5, mid) + 0.12 * step(0.72, 0.85, hair))
+            scratch = ridge(p, (1.1, 1.1, 0.5), seed + 14, 70) * step(0.5, 0.62, fbm(p, 0.7, seed + 15, 2))
+            c = mix(c, np.array(base) * 2.4 + 0.05, 0.6 * scratch)
+            old = step(0.46, 0.66, fbm(p, (0.5, 0.5, 0.25), seed + 16, 4))  # the blue gone brown where hands and rain have been
+            c = mix(c, (0.075, 0.048, 0.033) if kind == "steel" else (0.12, 0.085, 0.035), 0.5 * old * (1 - outer))
             spots = step(0.6, 0.72, fbm(p, 1.7, seed + 12, 3)) * (0.25 + 0.75 * deep)
             grime = np.clip(deep * 0.75 + spots * 0.55, 0, 1)
             c = mix(c, (0.045, 0.022, 0.012) if kind == "steel" else (0.035, 0.032, 0.018), grime)
-            m, g = 0.92 * (1 - 0.8 * grime), (0.62 - 0.26 * mid - 0.08 * hair + 0.1 * outer) * (1 - 0.6 * grime)
-            h = -0.004 * step(0.8, 0.9, hair) - 0.01 * spots
+            m, g = 0.92 * (1 - 0.8 * grime) * (1 - 0.35 * old), (0.62 - 0.26 * mid - 0.08 * hair + 0.1 * outer - 0.16 * old) * (1 - 0.6 * grime)
+            h = -0.004 * step(0.8, 0.9, hair) - 0.01 * spots - 0.008 * scratch
         elif kind == "used":  # forged by hand, sharpened on a stone, never cleaned
             hair = value(p, (26, 26, 0.35), seed + 9)
             cross = value(np.stack([p[..., 0] * 3, p[..., 1] * 22 + p[..., 2] * 15, p[..., 2] * 0.8 - p[..., 1]], -1), 1.0, seed + 10)  # from the stone
@@ -295,6 +318,26 @@ def real(maps, names, seed=1):
             c = mix(c, np.array(base) * 0.25, 0.5 * step(0.45, 0.8, fbm(p, (0.35, 0.16, 0.35), seed + 63, 4)))  # soaked with something, and dried
             c = mix(c, np.array(base) * 0.3, 0.7 * deep)
             g, h = 0.14 + 0.1 * step(0.58, 0.7, fbm(p, 0.35, seed + 63, 3)), 0.004 * weave + 0.06 * mid
+        if spills:
+            if kind in ("cloth", "hide", "wet"):  # the road, up as far as it splashes
+                c = mix(c, (0.062, 0.05, 0.036), (0.6 if kind == "cloth" else 0.15) * step(0.4, 0.95, 1.1 * np.clip(1 - p[..., 1] / 24, 0, 1) + 0.9 * (mid - 0.5)))
+            if kind == "cloth":  # years of rain, dust and sleeping in it
+                c *= (0.58 + 0.5 * fbm(p, (2.6, 1.1, 2.6), seed + 106, 4) + 0.34 * fine)[..., None]
+                c = mix(c, np.array(base) * 0.3, 0.6 * step(0.52, 0.66, fbm(p, (0.5, 0.17, 0.5), seed + 108, 5)))
+                h = h + 0.035 * fbm(p, 2.6, seed + 110, 3)
+                # Under a low sun the least shine on something this dark outshines its colour, and he turns to bronze.
+                c = mix(c, c.mean(-1, keepdims=True), 0.42) * 3
+                g = 0.02
+            if kind == "hide":  # nobody has polished it
+                c, g = c * 0.45, g * 0.55
+            if n in ("shirt", "wool"):  # worn since the day he died
+                c = mix(c, np.array(base) * (0.3, 0.25, 0.18), 0.35 + 0.6 * step(0.42, 0.62, fbm(p, (0.7, 0.3, 0.7), seed + 104, 4)))
+            much = bled(p, spills, seed) * (0.3 if n == "enamel" else 1)
+            c = mix(c, np.array((0.03, 0.0032, 0.0026)) * (0.6 + 0.8 * fine)[..., None], 0.93 * much)
+            g = g * (1 - 0.6 * much) + 0.6 * much * (0.1 + 0.22 * step(0.5, 0.7, mid))
+        elif n.startswith("duster"):  # his sleeves, held up: the same coat
+            c = c * 1.8
+            g = 0.05
         if "usedsteel" in names and kind != "cloth":
             much, wet = spilt(p, seed)
             thick = step(0.25, 0.9, much)
@@ -303,8 +346,19 @@ def real(maps, names, seed=1):
             m, g = m * (1 - np.clip(much * 1.4, 0, 1)), g * (1 - much) + much * (0.2 + 0.58 * wet)
             h = h + 0.02 * thick
         rgb[here], metal[here], smooth[here], high[here] = c, m, g, h
+    spread(done, rgb, metal, smooth)
     assert all(np.isfinite(a).all() for a in (rgb, metal, smooth, high)), "a mark painted NaN, which bakes as black"
     return srgb(np.clip(rgb, 0, 1)), np.clip(metal, 0, 1), np.clip(smooth, 0.03, 0.95), high
+
+
+def spread(done, *maps):
+    """Carry everything outwards into the gaps, or from a distance they show through the seams as black specks."""
+    for _ in range(12):
+        for by, axis in ((1, 0), (-1, 0), (1, 1), (-1, 1)):
+            new = np.roll(done, by, axis) & ~done
+            for a in maps:
+                a[new] = np.roll(a, by, axis)[new]
+            done |= new
 
 
 def bumps(high, pos, density):
@@ -315,3 +369,158 @@ def bumps(high, pos, density):
         out.append((np.roll(high, -1, axis) - np.roll(high, 1, axis)) / 2 * density * near)
     n = np.stack([-out[0], -out[1], np.ones_like(high)], -1)
     return n / np.linalg.norm(n, axis=-1, keepdims=True) * 0.5 + 0.5
+
+
+# ---- a believable world ----
+
+# What the things in the levels are made of. Anything not here goes by its first word, then counts as "plain".
+WORLD = {
+    "steel": "metal", "darksteel": "metal", "iron": "metal", "brass": "metal", "chrome": "chrome", "rust": "rust", "wood": "wood", "stave": "wood", "crate": "wood",
+    "red": "paint", "yellow": "paint", "olive": "paint", "lid": "paint", "primer": "paint", "trim": "board", "trimup": "board", "sidingmint": "board", "sidingpink": "board", "sidingbutter": "board", "sidingblue": "board",
+    "shuttergreen": "board", "shutterwhite": "board", "frontdoor": "board", "shingle": "shingle", "shinglered": "shingle", "brickwork": "stone", "concrete": "stone", "flowerpot": "stone",
+    "bark": "bark", "leaves": "leaf", "needles": "leaf", "glass": "glass", "rubber": "rubber", "leather": "rubber", "bag": "film", "bag_grey": "film", "bag_pink": "film",
+    "canvas": "cloth", "denim": "cloth", "curtain": "cloth", "gore": "wet", "flamingo": "plastic", "enamel": "plastic", "clockface": "plastic",
+}
+
+
+def world(maps, names, colours, decals=(), scale=1.0, seed=1):
+    """`real` for things you walk past: same results, but the marks are as big as a house or a bin needs. Sun, rain
+    and dirt did it: colour bleaches where the sky sees it, runs down from every ledge and gathers at the foot."""
+    ids = maps["ids"]
+    shape = ids.shape
+    done = np.zeros(shape, bool)
+    rgb, metal, smooth, high = np.zeros((*shape, 3)), np.zeros(shape), np.full(shape, 0.2), np.zeros(shape)
+    mix = lambda a, b, t: a * (1 - np.clip(t, 0, 1)[..., None]) + np.asarray(b) * np.clip(t, 0, 1)[..., None]
+    foot = maps["pos"][ids >= 0][:, 1].min() if (ids >= 0).any() else 0
+    # Marks grow with the thing, but only so far: a shingle is no bigger on a tower.
+    k = 1 / min(max(scale, 0.5), 2.5) ** 0.5
+    for i, n in enumerate(names):
+        here = ids == i
+        if not here.any():
+            continue
+        done |= here
+        if n.startswith("glow_"):
+            continue
+        kind = WORLD.get(n) or ("paint" if n.startswith("paint") else "plain")
+        base = np.asarray(colours[n][0], float)
+        # A sample card's colour, after ten years outside. House paint keeps more of it: somebody owes the association for it.
+        base = base * 0.86 + base.mean() * 0.06 if kind == "board" else (base * 0.6 + base.mean() * 0.34) * 0.85
+        p, nrm, edge, ao = maps["pos"][here], maps["nrm"][here], maps["edge"][here], maps["ao"][here]
+        outer = edge * step(0.5, 0.75, ao)
+        deep = 1 - step(0.1, 0.75, ao)
+        up, wall = np.clip(nrm[:, 1], 0, 1), 1 - np.abs(nrm[:, 1])
+        big, mid, fine = fbm(p, 0.022 * k, seed, 4), fbm(p, 0.12 * k, seed + 3, 4), fbm(p, 0.9 * k, seed + 6, 2)
+        runs = fbm(p, np.array((0.3, 0.012, 0.3)) * k, seed + 9, 3)  # rain, always straight down
+        c = np.broadcast_to(base, (len(p), 3)).copy()
+        m, g, h = 0.0, 0.15, 0.0
+        dirt, soil = 1.0, np.array((0.055, 0.045, 0.033))
+        if kind == "metal":
+            c *= (0.65 + 0.5 * mid + 0.15 * fine)[..., None]
+            eaten = np.clip(step(0.52, 0.66, mid * 0.6 + big * 0.4) * 0.8 + 0.7 * deep + 0.35 * step(0.55, 0.7, runs) * wall, 0, 1) * (0.25 if n == "brass" else 1)
+            c = mix(c, np.array((0.13, 0.055, 0.025)) * (0.5 + fine)[..., None], eaten)
+            c = mix(c, base * 1.7 + 0.03, outer * step(0.4, 0.6, mid) * 0.7)
+            m, g, h = 0.75 * (1 - eaten), 0.42 - 0.3 * eaten + 0.08 * outer, 0.1 * fine * eaten
+        elif kind == "chrome":
+            pits = step(0.6, 0.7, fbm(p, 0.5 * k, seed + 12, 3)) * (0.3 + 0.7 * deep)
+            c = mix(c * 0.8, (0.1, 0.05, 0.028), 0.8 * pits)
+            m, g = 0.95 * (1 - pits), 0.74 - 0.5 * pits - 0.14 * mid
+        elif kind == "rust":
+            c = np.array((0.15, 0.06, 0.026)) * (0.4 + 0.7 * mid + 0.5 * fine)[..., None]
+            c = mix(c, (0.045, 0.026, 0.02), step(0.5, 0.65, big))
+            g, h = 0.05, 0.25 * fine + 0.2 * mid
+        elif kind == "paint":  # on steel: chalky where the sun gets it, chipped to rust, and the rust runs
+            car = n.startswith("paint_car")
+            c *= (0.72 + 0.35 * mid + 0.12 * fine)[..., None]
+            c = mix(c, c.mean(-1, keepdims=True) * 1.5 + 0.03, (0.3 if not car else 0.12) * up + 0.22 * step(0.5, 0.7, big))
+            nick = fbm(p, 0.35 * k, seed + 20, 4)
+            chip = np.clip(outer * step(0.42, 0.55, nick) * 1.3 + step(0.64, 0.67, nick) * step(0.52, 0.62, big + 0.12 * deep) * (0.25 if car else 0.9), 0, 1)
+            weep = step(0.56, 0.72, runs) * wall * step(0.45, 0.65, big) * (0.25 if car else 0.7)
+            c = mix(c, (0.12, 0.05, 0.024), weep)
+            c = mix(c, np.array((0.1, 0.042, 0.02)) * (0.5 + fine)[..., None], chip)
+            g, h = (0.62 if car else 0.32) * (1 - 0.35 * mid) * (1 - 0.8 * np.maximum(chip, weep)) * (1 - 0.5 * up * mid), -0.12 * chip
+        elif kind == "board":  # painted timber: grain under the paint, and grey wood where it has let go
+            tall = n == "trimup"  # a post or a picket: its grain stands up
+            grain = fbm(p, np.array((1.4, 0.03, 1.4)) * k, seed + 30, 3) if tall else sum(fbm(p, np.array(f) * k, seed + 30, 3) * w for f, w in (((0.03, 1.4, 1.4), np.abs(nrm[:, 2])), ((1.4, 1.4, 0.03), np.abs(nrm[:, 0])), ((0.03, 1.4, 1.4), np.abs(nrm[:, 1])))) / np.maximum(np.abs(nrm).sum(-1), 1e-3)
+            c *= (0.78 + 0.2 * mid + 0.14 * grain)[..., None]
+            flake = fbm(p, np.array((0.5, 0.06, 0.5) if tall else (0.09, 0.4, 0.09)) * k, seed + 33, 4)
+            bare = np.clip(step(0.64, 0.68, flake + 0.1 * outer + 0.05 * deep) * step(0.5, 0.64, big) + outer * step(0.54, 0.64, flake) * 0.7, 0, 1)
+            c = mix(c, np.array((0.15, 0.125, 0.1)) * (0.45 + 0.9 * grain)[..., None], bare)
+            c = mix(c, (0.1, 0.09, 0.07), 0.28 * step(0.5, 0.72, runs) * wall)
+            c = mix(c, (0.055, 0.07, 0.035), 0.5 * step(0.5, 0.75, mid + 0.35 * np.clip(1 - (p[:, 1] - foot) / 45, 0, 1) - 0.15))  # green where it never dries
+            g, h = 0.2 - 0.14 * bare, 0.1 * grain - 0.12 * bare
+        elif kind == "wood":
+            long = (1.5, 0.05, 1.5) if n == "stave" else (0.05, 1.5, 1.5)
+            grain = fbm(p, np.array(long) * k, seed + 36, 4)
+            c *= (0.4 + 1.0 * grain + 0.2 * mid)[..., None]
+            c = mix(c, np.array((0.17, 0.15, 0.125)) * (0.4 + grain)[..., None], 0.35 + 0.4 * step(0.4, 0.65, big) + 0.2 * up)  # silvered by weather
+            split = step(0.7, 0.76, fbm(p, np.array(long) * 1.6 * k, seed + 39, 2))
+            c = mix(c, (0.02, 0.015, 0.011), 0.8 * split)
+            g, h = 0.1, 0.14 * grain - 0.3 * split
+        elif kind == "shingle":  # tar and grit
+            grit = value(p, 1.7, seed + 42)
+            tile = value(np.floor(p / np.array((13, 5, 13))), 7.3, seed + 43)
+            c *= (0.45 + 0.4 * tile + 0.5 * grit + 0.3 * big)[..., None]
+            c = mix(c, (0.13, 0.13, 0.105), 0.4 * step(0.58, 0.7, mid) * step(0.45, 0.6, big))  # lichen
+            c = mix(c, (0.03, 0.028, 0.025), 0.55 * step(0.52, 0.72, fbm(p, np.array((0.16, 0.02, 0.02)) * k, seed + 44, 3)))
+            g, h = 0.05, 0.16 * grit
+        elif kind == "stone":
+            grit = value(p, 1.3, seed + 45)
+            c *= (0.6 + 0.35 * mid + 0.3 * grit + 0.2 * big)[..., None]
+            crack = ridge(p, 0.035 * k, seed + 46, 26) * step(0.45, 0.6, big)
+            c = mix(c, base * 0.25, 0.8 * crack)
+            c = mix(c, (0.06, 0.055, 0.045), 0.5 * step(0.52, 0.7, runs) * wall + 0.35 * step(0.5, 0.7, big))
+            g, h = 0.09, 0.14 * grit - 0.3 * crack
+        elif kind == "bark":  # plates of it, split lengthways
+            plate = fbm(p, (0.36, 0.05, 0.36), seed + 50, 3)
+            cut = np.clip(1 - np.abs(plate - 0.5) * 13, 0, 1)
+            c *= (0.6 + 0.9 * fbm(p, (0.9, 0.22, 0.9), seed + 53, 3))[..., None]
+            c = mix(c, (0.013, 0.01, 0.008), 0.9 * cut)
+            c = mix(c, (0.05, 0.06, 0.03), 0.55 * step(0.45, 0.65, big + 0.25 * np.clip(1 - (p[:, 1] - foot) / 60, 0, 1)))  # moss, thickest low down
+            g, h = 0.04, 0.9 * (1 - cut) * (0.6 + 0.4 * fine)
+        elif kind == "leaf":
+            c *= (0.35 + 1.1 * fbm(p, 0.45, seed + 56, 3) + 0.25 * mid)[..., None]
+            c = mix(c, base * (0.9, 0.6, 0.4), 0.4 * step(0.55, 0.75, big))
+            g, h, dirt = 0.12, 0.35 * fine, 0.3
+        elif kind == "glass":
+            c = mix(c, (0.1, 0.095, 0.08), 0.3 * step(0.5, 0.75, runs) + 0.5 * deep)
+            g, dirt = 0.92 - 0.35 * step(0.5, 0.75, runs) - 0.4 * deep, 0.3
+        elif kind in ("rubber", "cloth"):
+            c *= (0.7 + 0.45 * mid + 0.2 * fine)[..., None]
+            c = mix(c, base * 1.8 + 0.02, 0.6 * outer)
+            g, h = (0.2 if kind == "rubber" else 0.04) * (1 - 0.5 * mid), 0.05 * fine
+        elif kind == "film":  # a bin bag is all creases and highlights
+            c *= (0.7 + 0.5 * mid)[..., None]
+            g, h, dirt = 0.6 - 0.2 * mid, 0.3 * ridge(p, 0.12, seed + 60, 5), 0.6
+        elif kind == "wet":
+            c = np.array((0.055, 0.007, 0.006)) * (0.5 + mid)[..., None]
+            g, h, dirt = 0.8 - 0.3 * fine, 0.1 * mid, 0
+        elif kind == "plastic":  # goes chalky, and keeps its muck in the corners
+            c *= (0.8 + 0.25 * mid)[..., None]
+            c = mix(c, c.mean(-1, keepdims=True) * 1.2 + 0.05, 0.35 * up + 0.2 * step(0.5, 0.7, big))
+            g = 0.38 - 0.2 * up
+        else:
+            c *= (0.75 + 0.35 * mid + 0.1 * fine)[..., None]
+        # Dirt in every corner, and thrown up from the ground.
+        splash = np.clip(1 - (p[:, 1] - foot) / (26 / k), 0, 1) * wall
+        muck = np.clip(0.85 * deep + 0.75 * step(0.35, 0.85, splash + 0.6 * (mid - 0.5)) + 0.2 * step(0.5, 0.7, big), 0, 0.9) * dirt
+        c = mix(c, soil * (0.6 + 0.7 * fine)[..., None], muck)
+        rgb[here], metal[here], smooth[here], high[here] = c, m * (1 - muck), g * (1 - 0.75 * muck), h
+    rgb = srgb(np.clip(rgb, 0, 1))
+    for d in decals:  # print, and drips
+        if "drip" in d:
+            rel = maps["pos"] - d["drip"]
+            fall = -rel[..., 1] / d["length"]
+            on = (fall > 0) & (fall < 1) & (np.hypot(rel[..., 0], rel[..., 2]) < d["width"] * (1 - 0.6 * np.clip(fall, 0, 1)) + 0.02 * np.abs(rel[..., 1]))
+            rgb = mix(rgb, np.array((0.33, 0.15, 0.07)), on * np.clip(1 - fall, 0, 1) ** 0.7 * 0.7)
+            continue
+        facing = -np.cross(d["right"], d["up"])
+        rel = maps["pos"] - d["centre"]
+        tall, wide = d["mask"].shape
+        u, v = rel @ d["right"] / d["width"] + 0.5, 0.5 - rel @ d["up"] / (d["width"] * tall / wide)
+        on = (u > 0) & (u < 1) & (v > 0) & (v < 1) & (maps["nrm"] @ facing > 0.5) & (np.abs(rel @ facing) < d["depth"])
+        ink = np.zeros(shape)
+        ink[on] = d["mask"][np.clip((v[on] * tall).astype(int), 0, tall - 1), np.clip((u[on] * wide).astype(int), 0, wide - 1)] * step(0.36, 0.46, fbm(maps["pos"][on], 0.4 * k, seed + 80, 4))
+        rgb = mix(rgb, np.asarray(d["colour"]) * 0.88, ink * 0.88)
+    spread(done, rgb, metal, smooth)
+    assert all(np.isfinite(a).all() for a in (rgb, metal, smooth, high)), "a mark painted NaN, which bakes as black"
+    return np.clip(rgb, 0, 1), np.clip(metal, 0, 1), np.clip(smooth, 0.02, 0.95), high

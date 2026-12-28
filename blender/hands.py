@@ -163,10 +163,19 @@ def icons():
     """HUD art: the zombie's mug, and a small beating heart."""
     objs = open_model("Zombie")
     rig = objs["Rig"]
-    cam = Camera(44, 44, 8, ortho=22, key=4.2)
-    d = V(0.12, 0.02, 1).normalized()
-    cam.aim(V(0, 65.6, 0) + d * 400, -d)
+    cam = Camera(44, 44, 8, ortho=12.6, key=4.3, fill=0.8)
+    cam.lights[0] = cam.lights[0][0], Vector((-0.95, 0.15, 0.6))  # in under the brim of his hat
+    cam.lights[0][0].data.color = (0.93, 1, 0.8)
+    d = V(0.12, 0.0, 1).normalized()
+    cam.aim(V(0, 67.2, 0) + d * 400, -d)
     eyes = [i for i, m in enumerate(objs["Body"].data.materials) if m and m.name.startswith("glow_eye")]
+    body = objs["Body"].data
+    lit = {i for q in body.polygons if q.material_index in eyes for i in q.vertices}
+    for s in (-1, 1):  # his eyes are a pixel across at this size: open them wide enough to see
+        eye = [i for i in lit if body.vertices[i].co.x * s > 0]
+        middle = sum((body.vertices[i].co for i in eye), Vector()) / len(eye)
+        for i in eye:
+            body.vertices[i].co = middle + (body.vertices[i].co - middle) * 2.0 + B((0, 0, 0.25))
     looks = ((-14, 0, 0), (-14, -30, 0), (-14, 30, 0), (-24, 12, 14), (-8, 8, -8), (8, 0, 16))  # ahead, left, right, hurt, weak, dead
     sheet = np.zeros((44, 44 * len(looks), 4), dtype=np.float32)
     for k, look in enumerate(looks):

@@ -206,7 +206,8 @@ namespace PumpDump.EditorTools
                 foreach (var full in names)
                 {
                     var glow = full.IndexOf("glow_", StringComparison.Ordinal);
-                    var ours = glow < 0 ? Paint(name, name) : full[glow..] switch
+                    var cut = full.IndexOf("cut_", StringComparison.Ordinal);
+                    var ours = cut >= 0 ? Leaves(full[(cut + 4)..].Split('.')[0]) : glow < 0 ? Paint(name, name) : full[glow..] switch
                     {
                         "glow_lamp" => Glowing($"{name}_glow_lamp", name, new Color(4.2f, 3, 1.6f)),
                         "glow_window" => Glowing($"{name}_glow_window", name, new Color(1.9f, 1.35f, 0.75f)),
@@ -227,8 +228,20 @@ namespace PumpDump.EditorTools
         {
             var m = Look(name, "PumpDump/World");
             m.SetTexture("_BaseMap", Texture($"Assets/Textures/{name}.png"));
+            // The ones with bumps cover 256 units, twice what the rest do.
+            var bumps = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/{name}_n.png");
+            m.SetTexture("_BumpMap", bumps);
+            m.SetTextureScale("_BaseMap", Vector2.one * (bumps ? 0.5f : 1));
             m.SetFloat("_Smoothness", smooth);
             m.SetFloat("_Metallic", metal);
+            return m;
+        }
+
+        /// Cut-out pictures of leaves, the same from both sides.
+        static Material Leaves(string name)
+        {
+            var m = Mark(name, 0.05f);
+            m.enableInstancing = true;
             return m;
         }
 
@@ -293,6 +306,7 @@ namespace PumpDump.EditorTools
                 Flat("SignBar", "SignBar", colour: Color.white * 1.5f, solid: true), Flat("SignMeat", "SignMeat", colour: Color.white * 1.5f, solid: true), Flat("SignPawn", "SignPawn", colour: Color.white * 1.5f, solid: true),
             };
             kit.shade = Flat("Shade", null);
+            kit.tuft = Leaves("Tuft");
             kit.puff = Flat("Puff", "Puff");
             kit.burst = Flat("Burst", "Burst");
             kit.drop = Flat("Drop", "Drop");
