@@ -577,7 +577,15 @@ def crosshair():
     save("Crosshair", np.concatenate(cells, 1))
 
 
-ALL = {"Tag": tags, "Toe": toe, "Card": card, "Clipboard": clipboard, "Strip": strip, "Slab": slab, "Logo": logo, "Syringe": syringe, "Vial": vial, "Digits": digits, "Fonts": fonts, "Hurt": hurt, "Flatline": flatline, "Crosshair": crosshair}
+def faces():
+    """The zombie's faces, cut round to fit behind the monitor's glass."""
+    px = np.array(Image.open(os.path.join(OUT, "..", "Sprites", "Face.png")).convert("RGBA")) / 255
+    y, x = np.mgrid[0:44, 0:px.shape[1]]
+    px[..., 3] *= np.hypot(x % 44 - 21.5, y - 21.5) < 20.5
+    save("Faces", px)
+
+
+ALL = {"Faces": faces, "Tag": tags, "Toe": toe, "Card": card, "Clipboard": clipboard, "Strip": strip, "Slab": slab, "Logo": logo, "Syringe": syringe, "Vial": vial, "Digits": digits, "Fonts": fonts, "Hurt": hurt, "Flatline": flatline, "Crosshair": crosshair}
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALL:
         ALL[name]()

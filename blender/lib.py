@@ -1053,7 +1053,7 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=
 # ---- output ----
 
 def export(objs, name, armature=None):
-    """An FBX for Unity: only the level props. Everything else becomes sprites (see sprites.py)."""
+    """An FBX for Unity, with its pictures."""
     folder = os.path.join(ROOT, "unity", "Assets", "Models")
     os.makedirs(folder, exist_ok=True)
     activate(objs[0], objs[1:])
@@ -1063,7 +1063,8 @@ def export(objs, name, armature=None):
         filepath=os.path.join(folder, name + ".fbx"), use_selection=True, object_types={"MESH", "ARMATURE", "EMPTY"},
         apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y", bake_space_transform=armature is None,
         use_mesh_modifiers=armature is not None, add_leaf_bones=False, bake_anim=False, mesh_smooth_type="FACE", path_mode="STRIP")
-    shutil.copy(os.path.join(SOURCES, name + ".png"), os.path.join(folder, name + ".png"))
+    for map_ in ("", "_m"):  # colour, and how metal and shiny it is
+        shutil.copy(os.path.join(SOURCES, name + map_ + ".png"), os.path.join(folder, name + map_ + ".png"))
     tris = sum(len(p.vertices) - 2 for o in objs if o.type == "MESH" for p in o.data.polygons)
     print(f"EXPORTED {name}: {tris} triangles, {len(objs)} pieces")
 

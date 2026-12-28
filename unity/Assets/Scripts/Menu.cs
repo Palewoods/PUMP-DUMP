@@ -1,0 +1,445 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace PumpDump
+{
+    /// Every screen that isn't play: tags to pick from, cards laid out on the mortuary slab, and a
+    /// clipboard when you stop, die or get out. Mouse, keys or gamepad.
+    public class Menu
+    {
+        public enum Screen { None, Title, Levels, HeartRate, Perk, Controls, Settings, Paused, Died, Upgrade, Cleared }
+
+        static readonly Color Ink = new Color32(30, 22, 20, 255), Faded = new Color32(84, 66, 56, 255), Red = new Color32(120, 14, 14, 255);
+        static readonly Color Plain = new Color32(44, 30, 24, 255), Bone = new Color32(214, 200, 178, 255), Dark = new Color32(20, 14, 14, 255);
+
+        static readonly (string key, string what)[] Keys =
+        {
+            ("W A S D", "RUN"), ("SPACE", "JUMP, IN THE AIR OR OFF A WALL TOO"), ("SHIFT", "DASH: NOTHING CAN TOUCH YOU"), ("CTRL OR C", "SLIDE, OR SLAM DOWN FROM THE AIR"),
+            ("E", "GRAPPLING HOOK"), ("RIGHT MOUSE", "HANG ON A WALL"), ("LEFT MOUSE", "SHOOT, OR SQUEEZE YOUR HEART"), ("Q", "HEART OUT, HEART AWAY"),
+            ("F", "MACHETE"), ("1 TO 5, WHEEL", "WEAPONS"), ("R", "RELOAD"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
+        };
+
+        public Screen Current { get; private set; } = Screen.Title;
+        public int Selected { get; set; }
+        /// Where settings and controls go back to.
+        Screen from = Screen.Title;
+        string got;
+        Vector2 mouse;
+        int dragging = -1;
+
+        public void Show(Screen screen)
+        {
+            Current = screen;
+            Selected = screen == Screen.HeartRate ? Game.I.TierIndex : 0;
+            dragging = -1;
+        }
+
+        public void Pause()
+        {
+            Game.I.Hold();
+            Show(Screen.Paused);
+        }
+
+        bool Cards => Current is Screen.Levels or Screen.HeartRate or Screen.Perk or Screen.Upgrade;
+
+        List<string> Tags()
+        {
+            var next = Levels.Next(Game.I.LevelIndex);
+            return Current switch
+            {
+                Screen.Title => new() { "PLAY", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
+                Screen.Paused => new() { "RESUME", "RESTART LEVEL", "CONTROLS", "SETTINGS", "MAIN MENU" },
+                Screen.Died => new() { "RETRY", "NEW HEART RATE", "MAIN MENU" },
+                Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
+                Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
+                Screen.Controls => new() { "BACK" },
+                Screen.Settings => new() { Settings.CentredWeapon ? "GUN: CENTRE" : "GUN: RIGHT", UnityEngine.Screen.fullScreen ? "FULL SCREEN" : "WINDOW", "", "", "BACK" },
+                _ => new(),
+            };
+        }
+
+        int Count => Current switch
+        {
+            Screen.Levels => Levels.All.Length - 1, Screen.HeartRate => Kit.I.heart.tiers.Length, Screen.Perk => 3,
+            Screen.Upgrade => Game.I.Upgrades.Offers(Game.I.Perk).Count, _ => Tags().Count,
+        };
+
+        // ---- where things are, 640 x 360 ----
+
+        /// How far apart cards lie: spread out, or overlapping when there are many.
+        float Step => Mathf.Min((640 - 18 - 122) / Mathf.Max(Count - 1f, 1), Current == Screen.HeartRate ? 125 : 150);
+
+        Rect Place(int i)
+        {
+            if (Cards) return new Rect(Mathf.Round(320 - (Step * (Count - 1) + 122) / 2 + i * Step), 60 - (i == Selected ? 9 : 0), 122, 190);
+            return Current switch
+            {
+                Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * 29, 184, 33),
+                Screen.Settings => i is 2 or 3 ? new Rect(330, 96 + (i - 2) * 62, 150, 30) : new Rect(i == Selected ? 78 : 70, 92 + (i == 4 ? 156 : i * 34), 184, 33),
+                Screen.Controls => new Rect(228, 316, 184, 33),
+                Screen.Paused => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
+                _ => new Rect(228 + (i == Selected ? 8 : 0), 204 + i * 28, 184, 33),
+            };
+        }
+
+        static readonly Rect Take = new(228, 278, 184, 33);
+
+        // ---- input ----
+
+        public void Update()
+        {
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            bool On(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
+            var back = On(k?.escapeKey) || On(g?.startButton) || (Current != Screen.None && On(g?.buttonEast));
+            if (Current == Screen.None)
+            {
+                if (back) Pause();
+                return;
+            }
+            if (back)
+            {
+                Back();
+                return;
+            }
+            var count = Count;
+            int along = (On(k?.rightArrowKey) || On(k?.dKey) || On(g?.dpad.right) ? 1 : 0) - (On(k?.leftArrowKey) || On(k?.aKey) || On(g?.dpad.left) ? 1 : 0);
+            int down = (On(k?.downArrowKey) || On(k?.sKey) || On(g?.dpad.down) ? 1 : 0) - (On(k?.upArrowKey) || On(k?.wKey) || On(g?.dpad.up) ? 1 : 0);
+            if (Current == Screen.Settings && along != 0 && Selected is 2 or 3) Slide(Selected, Level(Selected) + along * 0.1f);
+            else if (along + down != 0) Select((Selected + (along + down > 0 ? 1 : count - 1)) % count);
+
+            if (Mouse.current is { } m && !Dev.Running) Point(m);
+            for (var i = 0; i < Mathf.Min(count, 9); i++)
+                if (On(k?[Key.Digit1 + i]))
+                {
+                    Pick(i);
+                    return;
+                }
+            if (On(k?.enterKey) || On(k?.numpadEnterKey) || On(k?.spaceKey) || On(g?.buttonSouth)) Pick(Selected);
+        }
+
+        void Select(int i)
+        {
+            if (i == Selected) return;
+            Selected = i;
+            Sfx.Play("Click", 0.4f);
+        }
+
+        void Point(Mouse m)
+        {
+            var at = Paint.Mouse(m.position.ReadValue());
+            var clicked = m.leftButton.wasPressedThisFrame;
+            if (!m.leftButton.isPressed) dragging = -1;
+            if (dragging >= 0) Slide(dragging, (at.x - Place(dragging).x - 29) / 91);
+            // Only follow the mouse when it moves, so it doesn't fight the keys.
+            else if (clicked || (at - mouse).sqrMagnitude > 0.5f)
+            {
+                var over = -1;
+                // The one on top first: the chosen card, then from the right.
+                if (Place(Selected).Contains(at)) over = Selected;
+                else for (var i = Count - 1; i >= 0 && over < 0; i--) if (Place(i).Contains(at)) over = i;
+                if (over >= 0) Select(over);
+                if (clicked && Cards && Take.Contains(at)) over = Selected;
+                if (clicked && over >= 0)
+                {
+                    if (Current == Screen.Settings && over is 2 or 3) dragging = over;
+                    else Pick(over);
+                }
+            }
+            mouse = at;
+        }
+
+        // ---- the sliders ----
+
+        const float Slowest = 0.2f, Fastest = 3;
+
+        static float Level(int row) => row == 2 ? Mathf.InverseLerp(Slowest, Fastest, Settings.Sensitivity) : Settings.Volume;
+
+        static void Slide(int row, float to)
+        {
+            to = Mathf.Clamp01(to);
+            if (row == 2) Settings.Sensitivity = Mathf.Lerp(Slowest, Fastest, to);
+            else Settings.Volume = to;
+        }
+
+        // ---- choices ----
+
+        void Back()
+        {
+            switch (Current)
+            {
+                case Screen.Levels or Screen.HeartRate: Show(Screen.Title); break;
+                case Screen.Perk: Show(Screen.HeartRate); break;
+                case Screen.Controls or Screen.Settings: Show(from); break;
+                case Screen.Paused: Resume(); break;
+            }
+        }
+
+        void Resume()
+        {
+            Show(Screen.None);
+            Game.I.Carry();
+        }
+
+        void Open(Screen screen)
+        {
+            from = Current;
+            Show(screen);
+        }
+
+        /// The beginning of a run: no upgrades, then how fast the heart beats.
+        void Fresh(int level)
+        {
+            Game.I.Upgrades = new Upgrades();
+            Game.I.LevelIndex = level;
+            Show(Screen.HeartRate);
+        }
+
+        public void Pick(int i)
+        {
+            var game = Game.I;
+            Sfx.Play("Click");
+            switch (Current)
+            {
+                case Screen.Title when i == 0: Fresh(1); break;
+                case Screen.Title when i == 1: Show(Screen.Levels); break;
+                case Screen.Title when i == 2: Fresh(Levels.Training); break;
+                case Screen.Title when i == 3: Open(Screen.Controls); break;
+                case Screen.Title when i == 4: Open(Screen.Settings); break;
+                case Screen.Title: Application.Quit(); break;
+                case Screen.Levels: Fresh(i + 1); break;
+                case Screen.HeartRate:
+                    game.TierIndex = i;
+                    game.Perk = Perk.None;
+                    // The fastest also gets a perk.
+                    if (i == Kit.I.heart.tiers.Length - 1) Show(Screen.Perk);
+                    else game.Play();
+                    break;
+                case Screen.Perk:
+                    game.Perk = (Perk)(i + 1);
+                    game.Play();
+                    break;
+                case Screen.Controls: Back(); break;
+                case Screen.Settings when i == 0: Settings.CentredWeapon = !Settings.CentredWeapon; break;
+                case Screen.Settings when i == 1:
+                    var full = !UnityEngine.Screen.fullScreen;
+                    var size = UnityEngine.Screen.currentResolution;
+                    if (full) UnityEngine.Screen.SetResolution(size.width, size.height, FullScreenMode.FullScreenWindow);
+                    else UnityEngine.Screen.SetResolution(1280, 720, FullScreenMode.Windowed);
+                    break;
+                case Screen.Settings when i == 4: Back(); break;
+                case Screen.Paused when i == 0: Resume(); break;
+                case Screen.Paused when i == 1: game.Play(); break;
+                case Screen.Paused when i == 2: Open(Screen.Controls); break;
+                case Screen.Paused when i == 3: Open(Screen.Settings); break;
+                case Screen.Died when i == 0: game.Play(); break;
+                case Screen.Died when i == 1: Show(Screen.HeartRate); break;
+                case Screen.Upgrade:
+                    var offer = game.Upgrades.Offers(game.Perk)[i];
+                    game.Upgrades.Take(offer);
+                    got = offer.name;
+                    Show(Screen.Cleared);
+                    break;
+                case Screen.Cleared when Levels.Next(game.LevelIndex) is var next && next != 0 && i == 0:
+                    game.LevelIndex = next;
+                    got = null;
+                    game.Play();
+                    break;
+                case Screen.Cleared when i == 1:
+                    got = null;
+                    game.Play();
+                    break;
+                case Screen.Paused or Screen.Died or Screen.Cleared:
+                    got = null;
+                    Show(Screen.Title);
+                    break;
+            }
+        }
+
+        // ---- drawing ----
+
+        public void Draw()
+        {
+            var game = Game.I;
+            switch (Current)
+            {
+                case Screen.Title:
+                    Paint.Cover("Slab");
+                    Paint.Art("Logo", 36, 12);
+                    Labels();
+                    var heart = Kit.I.Sheet("Heart");
+                    Paint.Frame(heart, "beat_full", Mathf.Repeat(Time.unscaledTime * 0.8f, 1), 330, 131);
+                    break;
+                case Screen.Levels:
+                    Table("WHERE ARE THEY?");
+                    for (var i = 0; i < Count; i++) if (i != Selected) LevelCard(i);
+                    LevelCard(Selected);
+                    TakeIt("THIS ONE");
+                    break;
+                case Screen.HeartRate:
+                    Table("HOW FAST DOES IT BEAT?");
+                    for (var i = 0; i < Count; i++) if (i != Selected) HeartCard(i);
+                    HeartCard(Selected);
+                    var tier = Kit.I.heart.tiers[Selected];
+                    Paint.Text(tier.assist > 0 ? $"RELOADS {(1 - tier.reload) * 100:0}% FASTER.  SHOTS {(1 - tier.spread) * 100:0}% TIGHTER.  AIM HELP {tier.assist:0.0}" : "NO HELP AT ALL, AND PLENTY OF TIME BETWEEN BEATS", 320, 258, "Small", Bone, 0.5f, Dark);
+                    TakeIt(Selected == Count - 1 ? "PICK A PERK" : "TAKE IT");
+                    break;
+                case Screen.Perk:
+                    Table("A HEART THIS FAST DOES MORE");
+                    for (var i = 0; i < 3; i++) if (i != Selected) PerkCard(i);
+                    PerkCard(Selected);
+                    TakeIt("TAKE IT");
+                    break;
+                case Screen.Upgrade:
+                    Table("PICK SOMETHING OFF THE DEAD");
+                    var offers = game.Upgrades.Offers(game.Perk);
+                    for (var i = 0; i < offers.Count; i++) if (i != Selected) OfferCard(i, offers[i]);
+                    OfferCard(Selected, offers[Selected]);
+                    TakeIt("TAKE IT");
+                    break;
+                case Screen.Controls:
+                    Table("");
+                    Paint.Art("Clipboard", 148, 36);
+                    Paint.Text("CONTROLS", 320, 70, "Head", Red, 0.5f);
+                    for (var i = 0; i < Keys.Length; i++)
+                    {
+                        Paint.Text(Keys[i].key, 184, 90 + i * 11, "Small", Red);
+                        Paint.Text(Keys[i].what, 262, 90 + i * 11, "Small", Ink);
+                    }
+                    Labels();
+                    break;
+                case Screen.Settings:
+                    Table("SETTINGS");
+                    Labels();
+                    Slider(2, "MOUSE SPEED");
+                    Slider(3, "VOLUME");
+                    break;
+                case Screen.Paused:
+                    Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));
+                    Paint.Art("Clipboard", 148, 62);
+                    Paint.Text("PAUSED", 320, 98, "Ink", Red, 0.5f);
+                    Labels();
+                    break;
+                case Screen.Died:
+                    Paint.Cover("Flatline");
+                    Report("DEAD AGAIN", ("CAUSE", game.Starved ? "HEART STOPPED" : "GUNSHOT"), ("TIME", Hud.Clock(game.Clock)), ("HUNTERS KILLED", game.LevelIndex == Levels.Training ? game.Kills.ToString() : $"{game.Hunters - game.Left} OF {game.Hunters}"));
+                    break;
+                case Screen.Cleared:
+                    Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.45f));
+                    var next = Levels.Next(game.LevelIndex);
+                    Report("YOU GOT OUT", ("TIME", Hud.Clock(game.Clock)), ("HUNTERS KILLED", game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
+                    break;
+            }
+        }
+
+        static void Table(string heading)
+        {
+            Paint.Cover("Slab");
+            Paint.Text(heading, 320, 16, "Head", Bone, 0.5f, Dark);
+        }
+
+        static void Report(string heading, params (string what, string which)[] lines)
+        {
+            Paint.Art("Clipboard", 148, 62);
+            Paint.Text(heading, 320, 100, "Ink", Red, 0.5f);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                Paint.Text(lines[i].what, 190, 150 + i * 16, "Body", Faded);
+                Paint.Text(lines[i].which, 456, 150 + i * 16, "Body", Ink, 1);
+            }
+            Game.I.Menu.Labels();
+        }
+
+        void Labels()
+        {
+            var tags = Tags();
+            for (var i = 0; i < tags.Count; i++) if (tags[i] != "") Label(tags[i], Place(i), i == Selected);
+        }
+
+        static void Label(string text, Rect at, bool chosen)
+        {
+            Paint.Cut("Tag", at.x, at.y, new RectInt(0, chosen ? 33 : 0, 184, 33));
+            Paint.Text(text, at.x + 62, at.y + 8, "Body", chosen ? Red : Plain);
+        }
+
+        static void TakeIt(string text) => Label(text, Take, true);
+
+        /// A blank card and its heading. Returns where it is.
+        Rect Card(int i, string heading)
+        {
+            var at = Place(i);
+            var chosen = i == Selected;
+            Paint.Cut("Card", at.x, at.y, new RectInt(chosen ? 122 : 0, 0, 122, 190));
+            var big = Paint.Measure(heading, "Head") < 96;
+            Paint.Text(heading, at.x + 61, at.y + (big ? 38 : 40), big ? "Head" : "Body", chosen ? Red : Ink, 0.5f);
+            return at;
+        }
+
+        static void Note(string text, float x, float y)
+        {
+            foreach (var line in Paint.Wrap(text, "Small", 86))
+            {
+                Paint.Text(line, x, y, "Small", Ink);
+                y += 11;
+            }
+        }
+
+        void LevelCard(int i)
+        {
+            var level = Levels.All[i + 1];
+            var at = Card(i, level.name);
+            Note(level.blurb, at.x + 16, at.y + 62);
+            Paint.Text("HUNTERS", at.x + 16, at.y + 162, "Small", Faded);
+            Paint.Text(level.hunters.Length.ToString(), at.x + 104, at.y + 157, "Head", Red, 1);
+        }
+
+        void HeartCard(int i)
+        {
+            var tier = Kit.I.heart.tiers[i];
+            var at = Card(i, tier.name);
+            Paint.Art("Strip", at.x + 7, at.y + 56);
+            Paint.Trace(at.x + 10, at.y + 60, 100, 30, tier.bpm / 36f, 0, new Color32(60, 20, 24, 255));
+            Paint.Text(tier.bpm.ToString(), at.x + 16, at.y + 102, "Head", Ink);
+            Paint.Text("BPM", at.x + 20 + Paint.Measure(tier.bpm.ToString(), "Head"), at.y + 109, "Small", Faded);
+            var rows = new[] { ("LASTS", $"{tier.lasts:0} S"), ("DAMAGE", $"X{tier.damage:0.##}"), ("SPEED", $"X{tier.speed:0.##}"), ("HEALTH", $"{tier.health:0}") };
+            for (var r = 0; r < rows.Length; r++)
+            {
+                Paint.Text(rows[r].Item1, at.x + 16, at.y + 126 + r * 12, "Small", Faded);
+                Paint.Text(rows[r].Item2, at.x + 104, at.y + 126 + r * 12, "Small", Ink, 1);
+            }
+        }
+
+        void PerkCard(int i)
+        {
+            var at = Card(i, HeartRules.Name((Perk)(i + 1)));
+            Note(HeartRules.Describe((Perk)(i + 1), Kit.I.heart), at.x + 16, at.y + 62);
+        }
+
+        void OfferCard(int i, Upgrades.Offer offer)
+        {
+            var at = Card(i, offer.thing);
+            var y = at.y + 60;
+            foreach (var line in Paint.Wrap(offer.name, "Body", 90))
+            {
+                Paint.Text(line, at.x + 16, y, "Body", Red);
+                y += 13;
+            }
+            Note(offer.what, at.x + 16, y + 5);
+            Paint.Text($"{offer.level} OF {Upgrades.MaxLevel}", at.x + 16, at.y + 163, "Small", Faded);
+        }
+
+        /// A syringe: push the plunger in for less.
+        void Slider(int row, string name)
+        {
+            var at = Place(row);
+            var level = Level(row);
+            Paint.Text(name, at.x + 28, at.y - 14, "Body", row == Selected ? new Color(0.95f, 0.35f, 0.28f) : Bone, 0, Dark);
+            var long_ = Mathf.RoundToInt(91 * level);
+            if (long_ > 0) Paint.Cut("SyringeBlood", at.x + 29, at.y + 5, new RectInt(0, 0, long_, 11));
+            Paint.Art("Plunger", at.x + 29 + long_, at.y);
+            Paint.Art("Syringe", at.x, at.y);
+            Paint.Text($"{(row == 2 ? Settings.Sensitivity * 100 : level * 100):0}%", at.x - 12, at.y + 6, "Body", Bone, 1, Dark);
+        }
+    }
+}

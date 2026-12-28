@@ -1,0 +1,69 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06a451dfb6d366b44be2160cb68c618d, type: 3}
+  m_Name: Heart
+  m_EditorClassIdentifier: PumpDump::PumpDump.HeartTuning
+  squeeze: 0.25
+  flatlineDamage: 10
+  warnBelow: 0.3
+  fullPowerAbove: 0.5
+  tiers:
+  - name: DORMANT
+    bpm: 30
+    lasts: 40
+    damage: 1
+    spread: 1
+    health: 100
+    speed: 1
+    reload: 1
+    assist: 0
+  - name: STEADY
+    bpm: 60
+    lasts: 25
+    damage: 1.15
+    spread: 0.9
+    health: 125
+    speed: 1.05
+    reload: 0.9
+    assist: 1.5
+  - name: QUICK
+    bpm: 90
+    lasts: 15
+    damage: 1.3
+    spread: 0.8
+    health: 150
+    speed: 1.1
+    reload: 0.8
+    assist: 2.5
+  - name: POUNDING
+    bpm: 130
+    lasts: 10
+    damage: 1.5
+    spread: 0.7
+    health: 175
+    speed: 1.15
+    reload: 0.7
+    assist: 3.5
+  - name: RACING
+    bpm: 180
+    lasts: 6
+    damage: 1.75
+    spread: 0.6
+    health: 200
+    speed: 1.2
+    reload: 0.6
+    assist: 4.5
+  bloodlustHeal: 20
+  pulseDamage: 20
+  pulseRadius: 220
+  pulseCooldown: 2
+  secondHeartHealth: 0.5

@@ -10,6 +10,9 @@ namespace PumpDump
     public static class GameInput
     {
         static readonly bool[] pressed = new bool[(int)Act.Count];
+        /// Held down by a script (see Dev), as if by the player.
+        public static readonly bool[] Script = new bool[(int)Act.Count];
+        public static Vector2 ScriptMove;
 
         /// Went down since the last tick.
         public static bool Pressed(Act act) => pressed[(int)act];
@@ -23,7 +26,9 @@ namespace PumpDump
         /// After every tick, and when play starts.
         public static void Clear() => System.Array.Clear(pressed, 0, pressed.Length);
 
-        public static bool Held(Act act) => Read(act, false);
+        public static bool Held(Act act) => Read(act, false) || Script[(int)act];
+
+        public static void Press(Act act) => pressed[(int)act] = true;
 
         static bool Read(Act act, bool down)
         {
@@ -57,9 +62,9 @@ namespace PumpDump
 
         public static Vector2 Move()
         {
-            var v = Vector2.zero;
+            var v = ScriptMove;
             if (Keyboard.current is { } k)
-                v = new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
+                v += new Vector2((k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0), (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0));
             if (Gamepad.current is { } g) v += g.leftStick.ReadValue();
             return Vector2.ClampMagnitude(v, 1);
         }

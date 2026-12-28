@@ -226,7 +226,7 @@ namespace PumpDump
             var glow = windup >= 0 ? windup / Windup : 0;
             body.brace = Mathf.Lerp(body.brace, windup >= 0 ? 1 : 0, 1 - Mathf.Exp(-12 * dt));
             body.Flash(flash * 0.8f);
-            muzzleGlow.SetColor("_BaseColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), new Color(9, 4, 1.2f), glow * glow));
+            muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;
             warning.intensity = Fx.Bright(0.5f * glow);
         }
@@ -239,21 +239,25 @@ namespace PumpDump
 
         Vector3 velocity;
         float life = 4;
+        Material look;
 
         public static void Fire(Vector3 from, Vector3 direction)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "Slug";
             Destroy(go.GetComponent<Collider>());
-            go.GetComponent<Renderer>().sharedMaterial = Kit.I.slug;
-            go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var slug = go.AddComponent<Slug>();
+            slug.velocity = direction * Speed;
+            var r = go.GetComponent<Renderer>();
+            r.material = Kit.I.slug;
+            slug.look = r.material; // its own copy, where `a = b = c` would hand over the shared one
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.transform.position = from;
             go.transform.localScale = Vector3.one * Radius * 3;
             var light = go.AddComponent<Light>();
             light.color = new Color(1, 0.5f, 0.15f);
             light.range = 240;
             light.intensity = Fx.Bright(0.25f);
-            go.AddComponent<Slug>().velocity = direction * Speed;
         }
 
         void FixedUpdate()
@@ -284,6 +288,12 @@ namespace PumpDump
             Destroy(gameObject);
         }
 
-        void LateUpdate() => transform.rotation = Game.I.Player.Eye.rotation;
+        void LateUpdate()
+        {
+            transform.rotation = Game.I.Player.Eye.rotation;
+            look.mainTextureOffset = new Vector2((int)(life * 20) % 4 * 0.25f, 0); // four flickering pictures in a strip
+        }
+
+        void OnDestroy() => Destroy(look);
     }
 }

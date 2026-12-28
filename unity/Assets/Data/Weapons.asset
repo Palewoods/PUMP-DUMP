@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 99ab6c4516d7165489f8ed4b81433f05, type: 3}
+  m_Name: Weapons
+  m_EditorClassIdentifier: PumpDump::PumpDump.WeaponsTuning
+  machete:
+    damage: 70
+    reach: 130
+    arc: 80
+    interval: 0.42
+  revolver:
+    magazine: 6
+    automatic: 0
+    interval: 0.3
+    reloadTime: 1.4
+    pellets: 1
+    spread: 0
+    damage: 65
+    range: 9000
+  shotgun:
+    magazine: 2
+    automatic: 0
+    interval: 0.22
+    reloadTime: 1.15
+    pellets: 12
+    spread: 5.5
+    damage: 12
+    range: 6000
+  lewisGun:
+    magazine: 50
+    automatic: 1
+    interval: 0.075
+    reloadTime: 2
+    pellets: 1
+    spread: 2.2
+    damage: 12
+    range: 7000
+  launcher:
+    magazine: 4
+    interval: 0.85
+    reloadTime: 2.2
+    rocketSpeed: 2200
+    directDamage: 100
+    splashDamage: 90
+    splashRadius: 260
+    knockback: 1500

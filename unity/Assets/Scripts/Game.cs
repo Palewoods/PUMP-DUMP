@@ -1,0 +1,408 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace PumpDump
+{
+    /// The run: loads levels, ticks everyone in order, and decides when you've died or got out.
+    /// Lives in the Main scene with the camera; each level is built from scratch in a scene of its own.
+    public class Game : MonoBehaviour
+    {
+        /// How close to the exit's middle counts, and between which heights.
+        const float ExitRadius = 110, ExitBelow = -20, ExitAbove = 250;
+        const float LampRange = 1400;
+        /// The world is drawn this many pixels tall, then blown up.
+        public const int Lines = 360;
+
+        public static Game I { get; private set; }
+        /// How far we are from the last tick to the next, 0..1.
+        public static float Blend => Mathf.Clamp01((Time.time - Time.fixedTime) / Time.fixedDeltaTime);
+
+        public Player Player { get; private set; }
+        public Weapons Weapons { get; private set; } = new();
+        public HeartRules Heart { get; private set; } = new();
+        public Health Health { get; } = new();
+        public Upgrades Upgrades { get; set; } = new();
+        public Boosts Boosts { get; private set; } = Boosts.None;
+        public Menu Menu { get; private set; }
+        public bool Playing => Menu.Current == Menu.Screen.None;
+
+        /// The run's choices, kept for retries and the next level.
+        public int LevelIndex { get; set; } = 1;
+        public int TierIndex { get; set; }
+        public Perk Perk { get; set; }
+
+        public Level Level => Levels.All[LevelIndex];
+        public Tier Tier => Kit.I.heart.tiers[TierIndex];
+        public int Hunters { get; private set; }
+        public int Left { get; private set; }
+        public int Kills { get; private set; }
+        public float Clock { get; private set; }
+        public bool ExitOpen => Level.exit != null && Left == 0;
+        public bool Starved { get; private set; }
+        public float Power => Heart.Power(Kit.I.heart.fullPowerAbove);
+
+        readonly List<Hunter> hunters = new();
+        Scene scene;
+        int revives, levels;
+        float untilBeat;
+
+        void Awake()
+        {
+            I = this;
+            Application.runInBackground = true;
+            AudioListener.volume = Settings.Volume;
+            Physics.gravity = Vector3.down * 900;
+            var volume = new GameObject("Look").AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = Kit.I.look;
+            var wind = gameObject.AddComponent<AudioSource>();
+            wind.clip = System.Array.Find(Kit.I.sounds, s => s.name == "Wind");
+            wind.loop = true;
+            wind.volume = 0.35f;
+            wind.Play();
+            Player = Player.Create();
+            Menu = new Menu();
+            gameObject.AddComponent<Hud>();
+        }
+
+        // Not in Awake: until this scene has finished loading, a level built now would land in it and never leave.
+        void Start()
+        {
+            // Something to stand on behind the menus.
+            Load();
+            Hold();
+            Dev.Begin(this);
+        }
+
+        // ---- flow ----
+
+        /// Start (or start again) with the level, heart rate and perk picked.
+        public void Play()
+        {
+            Weapons = new Weapons();
+            Heart = new HeartRules { bpm = Tier.bpm };
+            Boosts = Boosts.Of(Tier, 1);
+            Health.Reset(Tier.health, Tier.health);
+            Health.flash = 0;
+            revives = 0;
+            untilBeat = 0;
+            Load();
+            Menu.Show(Menu.Screen.None);
+            Carry();
+        }
+
+        /// Stop the world and free the mouse for a menu; and let go again.
+        public void Hold()
+        {
+            Time.timeScale = 0;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        public void Carry()
+        {
+            Time.timeScale = 1;
+            GameInput.Clear();
+            if (Dev.Running) return;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        void Load()
+        {
+            var old = scene;
+            scene = SceneManager.CreateScene("Level " + levels++);
+            SceneManager.SetActiveScene(scene);
+            if (old.IsValid())
+            {
+                foreach (var thing in old.GetRootGameObjects()) thing.SetActive(false);
+                SceneManager.UnloadSceneAsync(old).completed += _ => Resources.UnloadUnusedAssets();
+            }
+            hunters.Clear();
+            var built = Levels.Build(LevelIndex, new GameObject("Level").transform);
+            Fx.Create();
+            Light(Level.mood, built.lamps);
+            for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], Mathf.PI, i, LevelIndex == Levels.Training));
+            foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
+            if (Level.exit is { } exit) Exit.Put(exit);
+            Hunters = Left = hunters.Count;
+            Kills = 0;
+            Clock = 0;
+            Player.Place(Level.spawn);
+        }
+
+        static void Light(Mood mood, List<Vector3> lamps)
+        {
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogColor = mood.fog;
+            RenderSettings.fogStartDistance = 500;
+            RenderSettings.fogEndDistance = 4800;
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = mood.sky;
+            RenderSettings.ambientEquatorColor = Color.Lerp(mood.sky, mood.ground, 0.5f) * 0.95f;
+            RenderSettings.ambientGroundColor = mood.ground;
+            var sky = new Material(Kit.I.sky);
+            sky.SetColor("_Horizon", mood.fog);
+            sky.SetColor("_Top", mood.top);
+            sky.SetColor("_Cloud", mood.cloud);
+            sky.SetFloat("_Stars", mood.stars);
+            RenderSettings.skybox = sky;
+            RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
+            RenderSettings.customReflectionTexture = Reflection(mood);
+            foreach (var name in new[] { "Asphalt", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
+
+            var sun = new GameObject("Sun").AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.color = mood.sun;
+            sun.intensity = mood.sunPower;
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.85f;
+            sun.transform.rotation = Quaternion.LookRotation(mood.sunWay);
+            RenderSettings.sun = sun;
+            foreach (var at in lamps)
+            {
+                var lamp = new GameObject("Light").AddComponent<Light>();
+                lamp.type = LightType.Point;
+                lamp.transform.position = at;
+                lamp.color = mood.lamp;
+                lamp.range = LampRange;
+                lamp.intensity = Fx.Bright(9);
+                Halo.Put(at, mood.lamp, 130);
+            }
+        }
+
+        /// What metal and puddles mirror: the sky, a bright band at the horizon, and the dark ground.
+        static Cubemap Reflection(Mood mood)
+        {
+            const int N = 32;
+            var cube = new Cubemap(N, TextureFormat.RGBAHalf, true) { filterMode = FilterMode.Trilinear };
+            for (var face = CubemapFace.PositiveX; face <= CubemapFace.NegativeZ; face++)
+            {
+                var colours = new Color[N * N];
+                for (var i = 0; i < colours.Length; i++)
+                {
+                    float u = (i % N + 0.5f) / N * 2 - 1, v = 1 - (i / N + 0.5f) / N * 2;
+                    var way = (face switch
+                    {
+                        CubemapFace.PositiveX => new Vector3(1, v, -u), CubemapFace.NegativeX => new Vector3(-1, v, u),
+                        CubemapFace.PositiveY => new Vector3(u, 1, -v), CubemapFace.NegativeY => new Vector3(u, -1, v),
+                        CubemapFace.PositiveZ => new Vector3(u, v, 1), _ => new Vector3(-u, v, -1),
+                    }).normalized;
+                    var c = way.y < 0 ? Color.Lerp(mood.fog.linear, mood.ground.linear * 0.6f, Mathf.Clamp01(-way.y * 6)) : Color.Lerp(mood.fog.linear * 1.6f, mood.sky.linear * 0.8f, Mathf.Clamp01(way.y * 2.2f));
+                    c += mood.sun.linear * (Mathf.Pow(Mathf.Clamp01(Vector3.Dot(way, -mood.sunWay.normalized)), 14) * mood.sunPower * 1.2f);
+                    colours[i] = c;
+                }
+                cube.SetPixels(colours, face);
+            }
+            cube.Apply(true, true);
+            return cube;
+        }
+
+        // ---- every frame ----
+
+        void Update()
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
+            {
+                var scale = Mathf.Clamp((float)Lines / Screen.height, 0.1f, 1);
+                if (Mathf.Abs(pipeline.renderScale - scale) > 1e-3f) pipeline.renderScale = scale;
+            }
+            Menu.Update();
+            if (!Playing) return;
+            GameInput.Gather();
+            Health.flash = Mathf.MoveTowards(Health.flash, 0, Time.deltaTime * 1.6f);
+            Heart.sinceBeat += Time.deltaTime;
+            if (Heart.Flatlined) return;
+            untilBeat -= Time.deltaTime;
+            if (untilBeat > 0) return;
+            untilBeat = Mathf.Max(untilBeat + 60f / Heart.bpm, 0);
+            Heart.sinceBeat = 0;
+            Sfx.Play("Heartbeat", Heart.held ? 1 : 0.6f, 0.02f);
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused && Menu != null && Playing && !Dev.Running) Menu.Pause();
+        }
+
+        void FixedUpdate()
+        {
+            if (!Playing) return;
+            var dt = Time.fixedDeltaTime;
+            Player.Tick(dt);
+            TickHeart(dt);
+            Weapons.Tick(dt);
+            foreach (var hunter in hunters) hunter.Tick(dt);
+            Health.Tick(dt);
+            GameInput.Clear();
+            Clock += dt;
+            Left = 0;
+            foreach (var hunter in hunters) if (hunter.Alive) Left++;
+            if (Health.current <= 0) Die();
+            else if (ExitOpen && Level.exit is { } exit)
+            {
+                var to = Player.State.position - exit;
+                if (Movement.Flat(to).magnitude < ExitRadius && to.y > ExitBelow && to.y < ExitAbove) Clear();
+            }
+        }
+
+        void TickHeart(float dt)
+        {
+            var tuning = Kit.I.heart;
+            // Q pulls the heart out or puts it back. So does picking a weapon.
+            var toggle = GameInput.Pressed(Act.Heart);
+            var switching = GameInput.Pressed(Act.Next) || GameInput.Pressed(Act.Previous);
+            for (var act = Act.Weapon1; act <= Act.Weapon5; act++) switching |= GameInput.Pressed(act);
+            if (toggle || (switching && Heart.held))
+            {
+                Heart.held = toggle && !Heart.held;
+                Weapons.drawnFor = 0;
+                Sfx.Play("Load");
+            }
+            Heart.Drain(dt, Tier.lasts);
+            Heart.sinceSqueeze += dt;
+            Heart.sincePulse += dt;
+            if (Heart.held && Weapons.drawnFor > 0.15f && GameInput.Pressed(Act.Fire))
+            {
+                var needed = Heart.Squeeze(tuning.squeeze);
+                Sfx.Play("Squelch");
+                Player.Kick(0.35f);
+                // Pulse: only for a beat the heart needed, so there's no spamming a full one.
+                if (Perk == Perk.Pulse && needed && Heart.sincePulse >= Upgrades.PulseCooldown(tuning)) Pulse();
+            }
+            // A heart running low saps your boosts.
+            Boosts = Boosts.Of(Tier, Power);
+            if (Heart.Flatlined)
+            {
+                Health.Bleed(tuning.flatlineDamage * dt);
+                Starved = true;
+            }
+        }
+
+        void Pulse()
+        {
+            Heart.sincePulse = 0;
+            var radius = Upgrades.PulseRadius(Kit.I.heart);
+            var middle = Player.State.position + Vector3.up * 36;
+            for (var i = Target.All.Count - 1; i >= 0; i--)
+            {
+                var target = Target.All[i];
+                if (target.Alive && Vector3.Distance(middle, target.Nearest(middle)) <= radius)
+                    target.Damage(Upgrades.PulseDamage(Kit.I.heart), (target.Middle - middle).normalized, false);
+            }
+            Fx.I.Pulse(Player.State.position, radius);
+            Player.Shake(0.5f);
+            Sfx.Play("Thud");
+        }
+
+        public void HunterDied()
+        {
+            Kills++;
+            Player.Refill();
+            if (Perk != Perk.Bloodlust) return;
+            Health.Heal(Upgrades.BloodlustHeal(Kit.I.heart));
+            if (Upgrades.Level(Perk) >= 2) Heart.blood = Mathf.Min(Heart.blood + Upgrades.FrenzyBlood, 1);
+        }
+
+        public void HurtPlayer(float damage)
+        {
+            if (!Playing || Dev.Safe) return;
+            Health.Hit(damage);
+            Starved = false;
+            Player.Shake(0.45f);
+            Sfx.Play("Hurt");
+        }
+
+        void Die()
+        {
+            if (Perk == Perk.SecondHeart && revives < Upgrades.Revives)
+            {
+                revives++;
+                Health.Reset(Health.max * Upgrades.ReviveHealth(Kit.I.heart), Health.max);
+                Heart.blood = Mathf.Max(Heart.blood, 0.5f);
+                Health.flash = 1;
+                Sfx.Play("Heartbeat");
+                return;
+            }
+            Heart.held = false;
+            Hold();
+            Menu.Show(Menu.Screen.Died);
+        }
+
+        void Clear()
+        {
+            Heart.held = false;
+            Hold();
+            Sfx.Play("Exit");
+            // An upgrade, if there's a next level to use it in.
+            Menu.Show(Levels.Next(LevelIndex) != 0 && Upgrades.Offers(Perk).Count > 0 ? Menu.Screen.Upgrade : Menu.Screen.Cleared);
+        }
+    }
+
+    /// A soft glow that always faces you.
+    public class Halo : MonoBehaviour
+    {
+        public static Halo Put(Vector3 at, Color colour, float size)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "Halo";
+            DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.position = at;
+            go.transform.localScale = Vector3.one * size;
+            var r = go.GetComponent<Renderer>();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.material = Kit.I.glow;
+            r.material.SetColor("_BaseColor", colour * 1.3f);
+            return go.AddComponent<Halo>();
+        }
+
+        void LateUpdate() => transform.rotation = Game.I.Player.Eye.rotation;
+    }
+
+    /// The exit's light: a dull red glimmer until every hunter's dead, then a throbbing column.
+    public class Exit : MonoBehaviour
+    {
+        const float Height = 2400;
+
+        Material look;
+        Light glow;
+        bool open;
+
+        public static void Put(Vector3 at)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            go.name = "Beacon";
+            DestroyImmediate(go.GetComponent<Collider>());
+            go.transform.position = at + Vector3.up * (Height / 2 + 4);
+            var exit = go.AddComponent<Exit>();
+            var r = go.GetComponent<Renderer>();
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.material = Kit.I.beacon;
+            exit.look = r.material; // its own copy, where `a = b = c` would hand over the shared one
+            exit.glow = new GameObject("Glow").AddComponent<Light>();
+            exit.glow.transform.position = at + Vector3.up * 60;
+            exit.glow.range = 900;
+        }
+
+        void LateUpdate()
+        {
+            if (Game.I.ExitOpen && !open)
+            {
+                open = true;
+                Sfx.Play("Exit", 0.8f);
+            }
+            var throb = 0.75f + 0.45f * Mathf.Max(0, Mathf.Sin(Time.time * 2 * Mathf.PI));
+            var to = Movement.Flat(transform.position - Game.I.Player.Eye.position);
+            if (to.sqrMagnitude > 1) transform.rotation = Quaternion.LookRotation(to);
+            transform.localScale = new Vector3(open ? 330 * throb : 130, Height, 1);
+            var colour = open ? new Color(1.9f, 1.05f, 0.4f) * throb : new Color(0.3f, 0.03f, 0.03f);
+            look.SetColor("_BaseColor", colour);
+            glow.color = open ? new Color(1, 0.65f, 0.3f) : new Color(1, 0.1f, 0.08f);
+            glow.intensity = Fx.Bright(open ? 3.5f * throb : 0.5f);
+        }
+    }
+}

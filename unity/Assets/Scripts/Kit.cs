@@ -22,12 +22,24 @@ namespace PumpDump
         public AudioClip[] sounds;
         public GameObject[] hunters;
         public GameObject zombie, dummy, gibs, rocket, bits;
-        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, tracer, pulse, beacon, screen;
-        public Texture2D face, heartIcon, streaks;
-        public Font font;
+        /// What stands about in the levels.
+        public GameObject[] props;
+        /// Surfaces and things on walls, named as their textures are.
+        public Material[] pictures;
+        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, tracer, pulse, beacon, shade, rope, sky;
+        /// The HUD's and menus' pieces.
+        public Texture2D[] art;
+        public TextAsset fonts;
+        public UnityEngine.Rendering.VolumeProfile look;
 
         static Kit loaded;
         public static Kit I => loaded ? loaded : loaded = Resources.Load<Kit>("Kit");
+
+        public GameObject Prop(string name) => Find(props, name);
+        public Material Picture(string name) => Find(pictures, name);
+
+        static T Find<T>(T[] all, string name) where T : UnityEngine.Object =>
+            Array.Find(all, x => x.name == name) is { } found && found ? found : throw new ArgumentException($"The kit has no {name}: run PUMP&DUMP > Build kit");
 
         static readonly Dictionary<string, Sheet> opened = new();
 

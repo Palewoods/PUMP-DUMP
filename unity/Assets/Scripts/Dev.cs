@@ -1,0 +1,75 @@
+using System;
+using System.Collections;
+using UnityEngine;
+
+namespace PumpDump
+{
+    /// Plays the game by script, for testing: set PUMPDUMP_SCRIPT to commands separated by semicolons,
+    /// such as "start 1 3; wait 1; hold Fire 0.5; shot C:/shots/yard.png; quit".
+    public static class Dev
+    {
+        public static bool Running { get; private set; }
+        public static bool Safe { get; private set; }
+
+        public static void Begin(Game game)
+        {
+            var script = Environment.GetEnvironmentVariable("PUMPDUMP_SCRIPT");
+            if (string.IsNullOrEmpty(script)) return;
+            Running = Safe = true;
+            game.StartCoroutine(Run(game, script));
+        }
+
+        static IEnumerator Run(Game game, string script)
+        {
+            yield return null;
+            foreach (var line in script.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var words = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 0) continue;
+                float N(int i, float otherwise = 0) => i < words.Length ? float.Parse(words[i], System.Globalization.CultureInfo.InvariantCulture) : otherwise;
+                Act Which() => (Act)Enum.Parse(typeof(Act), words[1]);
+                switch (words[0])
+                {
+                    case "start": // level, heart rate, perk
+                        (game.LevelIndex, game.TierIndex, game.Perk) = ((int)N(1), (int)N(2), (Perk)(int)N(3));
+                        game.Play();
+                        break;
+                    case "at": game.Player.Place(new Vector3(N(1), N(2), N(3)), N(4) * Mathf.Deg2Rad, N(5) * Mathf.Deg2Rad); break;
+                    case "press": GameInput.Press(Which()); break;
+                    case "hold":
+                        GameInput.Press(Which());
+                        GameInput.Script[(int)Which()] = true;
+                        yield return new WaitForSeconds(N(2));
+                        GameInput.Script[(int)Which()] = false;
+                        break;
+                    case "down": GameInput.Press(Which()); GameInput.Script[(int)Which()] = true; break;
+                    case "up": GameInput.Script[(int)Which()] = false; break;
+                    case "move": GameInput.ScriptMove = new Vector2(N(1), N(2)); break;
+                    case "wait": yield return new WaitForSecondsRealtime(N(1)); break;
+                    case "menu": game.Hold(); game.Menu.Show((Menu.Screen)Enum.Parse(typeof(Menu.Screen), words[1])); break;
+                    case "pick": game.Menu.Pick((int)N(1)); break;
+                    case "select": game.Menu.Selected = (int)N(1); break;
+                    case "mortal": Safe = false; break;
+                    case "hurt": Safe = false; game.HurtPlayer(N(1)); Safe = true; break;
+                    case "blood": game.Heart.blood = N(1); break;
+                    case "centre": Settings.CentredWeapon = N(1) > 0; break;
+                    case "upgrade": game.Upgrades.Take(new Upgrades.Offer { weapon = (WeaponKind)(int)N(1) }); break;
+                    case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;
+                    case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (Target.All[i] is Hunter) Target.All[i].Damage(999, Vector3.forward, N(1) > 0); break;
+                    case "say":
+                        var s = game.Player.State;
+                        Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} screen {game.Menu.Current}");
+                        break;
+                    case "shot":
+                        yield return new WaitForEndOfFrame();
+                        ScreenCapture.CaptureScreenshot(words[1]);
+                        yield return null;
+                        yield return null;
+                        break;
+                    case "quit": Application.Quit(); yield break;
+                    default: Debug.LogError("DEV: what is " + words[0] + "?"); break;
+                }
+            }
+        }
+    }
+}

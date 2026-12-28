@@ -1,0 +1,258 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace PumpDump
+{
+    /// The player's weapons. Guns are instant rays, except the launcher; F slashes whatever is out.
+    /// They're drawn as flat pictures over the world, by the HUD.
+    public class Weapons
+    {
+        /// Seconds to bring a weapon up, and for a slash to play out.
+        public const float SwitchTime = 0.25f, SwingTime = 0.28f;
+        /// How far a bent bullet turns onto its target, and a pellet: the spread tightens, it doesn't vanish.
+        const float BulletPull = 1, PelletPull = 0.5f;
+        /// The heart's aim assist steers rockets too: this many times its angle, at this rate per degree.
+        const float RocketCone = 4, RocketTurn = 0.12f;
+        /// Where bullets seem to come from, relative to the eye.
+        static readonly Vector3 Muzzle = new(6, -5, 28);
+
+        public WeaponKind current = WeaponKind.Shotgun;
+        public readonly Gun[] guns = { new(), new(), new(), new(), new() };
+        /// Seconds since: the weapon came out, a slash began, a shot, a hit, a kill.
+        public float drawnFor, sinceSwing = 9, sinceShot = 9, sinceHit = 9, sinceKill = 9;
+        float meleeCooldown;
+        int shots;
+
+        public Gun Gun => guns[(int)current];
+        bool Swinging => sinceSwing < SwingTime;
+
+        public static string Name(WeaponKind kind) => kind switch
+        {
+            WeaponKind.Machete => "MACHETE", WeaponKind.Revolver => "REVOLVER", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.LewisGun => "LEWIS GUN", _ => "ROCKETS",
+        };
+
+        /// Which picture sheet it's drawn from.
+        public static string Sheet(WeaponKind kind, Upgrades upgrades)
+        {
+            var big = upgrades.Has(kind, 1);
+            return kind switch
+            {
+                WeaponKind.Machete => big ? "Cleaver" : "Machete",
+                WeaponKind.Revolver => "Revolver",
+                WeaponKind.Shotgun => big ? "ShotgunQuad" : "Shotgun",
+                WeaponKind.LewisGun => big ? "LewisBig" : "Lewis",
+                _ => big ? "LauncherQuad" : "Launcher",
+            };
+        }
+
+        /// Rounds per reload, shot interval and reload time, with upgrades and the heart's help. Zeros for the machete.
+        public (int magazine, float interval, float reload) Rules(WeaponKind kind)
+        {
+            var game = Game.I;
+            var tuning = Kit.I.weapons;
+            var gun = game.Upgrades.Gun(tuning, kind);
+            if (gun != null) return (gun.magazine, gun.interval, gun.reloadTime * game.Boosts.reload);
+            return kind == WeaponKind.Launcher ? (tuning.launcher.magazine, tuning.launcher.interval, tuning.launcher.reloadTime * game.Boosts.reload) : default;
+        }
+
+        public void Tick(float dt)
+        {
+            var game = Game.I;
+            var wanted = current;
+            for (var i = 0; i < 5; i++) if (GameInput.Pressed(Act.Weapon1 + i)) wanted = (WeaponKind)i;
+            if (GameInput.Pressed(Act.Next)) wanted = (WeaponKind)(((int)current + 1) % 5);
+            if (GameInput.Pressed(Act.Previous)) wanted = (WeaponKind)(((int)current + 4) % 5);
+            if (wanted != current)
+            {
+                Gun.reloading = -1;
+                current = wanted;
+                drawnFor = 0;
+                Sfx.Play("Open");
+            }
+            drawnFor += dt;
+            sinceSwing += dt;
+            sinceShot += dt;
+            sinceHit += dt;
+            sinceKill += dt;
+            meleeCooldown = Mathf.Max(meleeCooldown - dt, 0);
+            // Hands full of heart.
+            if (game.Heart.held) return;
+
+            var ready = drawnFor >= SwitchTime;
+            var pressed = GameInput.Pressed(Act.Fire);
+            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Machete && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
+            if (current == WeaponKind.Machete) return;
+
+            var (magazine, interval, reload) = Rules(current);
+            var gun = game.Upgrades.Gun(Kit.I.weapons, current);
+            var trigger = ready && !Swinging && (gun is { automatic: true } ? GameInput.Held(Act.Fire) || pressed : pressed);
+            var events = Gun.Tick(trigger, GameInput.Pressed(Act.Reload), magazine, interval, reload, dt);
+            if (events.reloadStarted) Sfx.Play("Open");
+            if (events.reloadHalf)
+            {
+                Sfx.Play("Load");
+                if (current != WeaponKind.Launcher) Empty(current == WeaponKind.LewisGun ? 0 : magazine);
+            }
+            if (events.reloadDone) Sfx.Play("Close");
+            if (!events.fired) return;
+
+            shots++;
+            sinceShot = 0;
+            var eye = game.Player.Eye;
+            game.Player.Kick(current switch { WeaponKind.Revolver => 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.LewisGun => 0.25f, _ => 1.2f });
+            Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.LewisGun ? 1.3f : 2.2f);
+            if (current == WeaponKind.Launcher) Launch(eye);
+            else Shoot(eye, gun);
+        }
+
+        /// Spent cases, tipped out.
+        void Empty(int count)
+        {
+            var eye = Game.I.Player.Eye;
+            for (var i = 0; i < count; i++)
+                Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint(8 + i, -12, 18), eye.right * Random.Range(20, 70) + Vector3.up * Random.Range(10, 60) + Game.I.Player.State.velocity);
+        }
+
+        void Slash()
+        {
+            var game = Game.I;
+            var eye = game.Player.Eye;
+            var machete = game.Upgrades.Machete(Kit.I.weapons);
+            meleeCooldown = machete.interval;
+            sinceSwing = 0;
+            Sfx.Play("Swish");
+            var hit = false;
+            for (var i = Target.All.Count - 1; i >= 0; i--)
+            {
+                var target = Target.All[i];
+                if (!target.Alive) continue;
+                // The nearest point of it, so big things are easier to hit.
+                var to = target.Nearest(eye.position) - eye.position;
+                if (to.magnitude > machete.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > machete.arc / 2)) continue;
+                Damage(target, machete.damage * game.Boosts.damage, eye.forward, true);
+                hit = true;
+            }
+            if (hit)
+            {
+                Sfx.Play("Chop");
+                game.Player.Kick(0.5f);
+                // Bloodletter: every hit feeds you.
+                if (!game.Upgrades.Has(WeaponKind.Machete, 2)) return;
+                game.Health.Heal(Upgrades.BloodletterHeal);
+                game.Heart.blood = Mathf.Min(game.Heart.blood + Upgrades.BloodletterBlood, 1);
+            }
+            else if (World.CastRay(eye.position, eye.forward * machete.reach, out var wall)) Fx.I.Dust(wall.point, wall.normal, true);
+        }
+
+        void Damage(Target target, float amount, Vector3 direction, bool violent)
+        {
+            target.Damage(amount, direction, violent);
+            sinceHit = 0;
+            if (!target.Alive) sinceKill = 0;
+        }
+
+        void Launch(Transform eye)
+        {
+            var game = Game.I;
+            var tuning = Kit.I.weapons.launcher.Copy();
+            tuning.directDamage *= game.Boosts.damage;
+            tuning.splashDamage *= game.Boosts.damage;
+            var assist = game.Boosts.assist;
+            var homing = game.Upgrades.Has(WeaponKind.Launcher, 2);
+            float cone = homing ? Upgrades.HomingCone : assist * RocketCone, turn = homing ? Upgrades.HomingTurn : assist * RocketTurn;
+            var from = eye.TransformPoint(6, -5, 17);
+            Sfx.Play("Launch");
+            if (!game.Upgrades.Has(WeaponKind.Launcher, 1))
+            {
+                Rocket.Launch(from, eye.forward, tuning, cone, turn);
+                return;
+            }
+            // Four at once in a tight square, sharing the damage and the shove.
+            tuning.directDamage *= Upgrades.QuadDamage;
+            tuning.splashDamage *= Upgrades.QuadDamage;
+            tuning.knockback /= 4;
+            foreach (var (x, y) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) })
+            {
+                var off = eye.right * x + eye.up * y;
+                Rocket.Launch(from + off * 2.5f, (eye.forward + off * 0.03f).normalized, tuning, cone, turn);
+            }
+        }
+
+        void Shoot(Transform eye, GunTuning gun)
+        {
+            var game = Game.I;
+            Sfx.Play(current switch { WeaponKind.Revolver => "Revolver", WeaponKind.LewisGun => "Lewis", _ => "Shotgun" });
+            if (current == WeaponKind.LewisGun) Fx.I.Casing("Casing", eye.TransformPoint(9, -7, 20), eye.right * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
+            var damage = gun.damage * game.Boosts.damage;
+            var pierce = current == WeaponKind.LewisGun && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;
+            var ricochet = current == WeaponKind.Revolver && game.Upgrades.Has(current, 2);
+            // A blast lands on each target all at once.
+            var landed = new Dictionary<Target, (float damage, Vector3 way)>();
+            void Land(Target target, Vector3 way) => landed[target] = (landed.TryGetValue(target, out var was) ? was.damage + damage : damage, way);
+
+            foreach (var aimed in Aim.Pellets(eye.rotation, gun.pellets, gun.spread * game.Boosts.spread, shots * 2.1f))
+            {
+                var way = Assist(eye.position, aimed, gun);
+                var struck = Trace(eye.position, way, gun.range, pierce, out var end, out var wall);
+                foreach (var target in struck) Land(target, way);
+                if (wall is { } hit) Fx.I.Dust(hit.point, hit.normal, Metal(hit.point - way * 4, way));
+                if (gun.pellets == 1) Fx.I.Tracer(eye.TransformPoint(Muzzle), aimed, end);
+                if (!ricochet || struck.Count == 0) continue;
+                Target next = null;
+                foreach (var target in Target.All)
+                    if (target != struck[0] && target.Alive && Vector3.Distance(end, target.Middle) < Upgrades.RicochetRange && World.Clear(end, target.Middle)
+                        && (!next || Vector3.Distance(end, target.Middle) < Vector3.Distance(end, next.Middle))) next = target;
+                if (!next) continue;
+                var on = (next.Middle - end).normalized;
+                Land(next, on);
+                Fx.I.Tracer(end, on, next.Middle);
+            }
+            foreach (var hit in landed) Damage(hit.Key, hit.Value.damage, hit.Value.way, false);
+            if (landed.Count > 0) Sfx.Play("Hit");
+            // Boomstick: every shot throws you backwards.
+            if (current == WeaponKind.Shotgun && game.Upgrades.Has(current, 2)) game.Player.Shove(-eye.forward * Upgrades.BoomstickShove);
+        }
+
+        /// The nearest target (by angle) a shot would only just miss, and the way there.
+        static Vector3 Assist(Vector3 origin, Vector3 way, GunTuning gun)
+        {
+            var best = float.PositiveInfinity;
+            var bent = way;
+            foreach (var target in Target.All)
+            {
+                if (!target.Alive) continue;
+                var off = Aim.Bend(origin, way, target.Middle, Game.I.Boosts.assist, gun.pellets == 1 ? BulletPull : PelletPull, gun.range, out var towards);
+                if (off >= best || !World.Clear(origin, target.Middle)) continue;
+                best = off;
+                bent = towards;
+            }
+            return bent;
+        }
+
+        /// Follows a bullet through up to `pierce` targets, nearest first, until a wall stops it.
+        static List<Target> Trace(Vector3 origin, Vector3 way, float range, int pierce, out Vector3 end, out Hit? wall)
+        {
+            wall = World.CastRay(origin, way * range, out var hit) ? hit : null;
+            var stop = wall != null ? hit.fraction * range : range;
+            var along = new List<(float at, Target target)>();
+            foreach (var target in Target.All)
+            {
+                if (!target.Alive) continue;
+                var at = Aim.RayBox(origin, way, target.Middle, target.half);
+                if (at >= 0 && at < stop) along.Add((at, target));
+            }
+            along.Sort((a, b) => a.at.CompareTo(b.at));
+            if (along.Count >= pierce)
+            {
+                along.RemoveRange(pierce, along.Count - pierce);
+                stop = along[^1].at;
+                wall = null;
+            }
+            end = origin + way * stop;
+            return along.ConvertAll(a => a.target);
+        }
+
+        /// Models are mostly sheet metal; the plain boxes mostly aren't.
+        static bool Metal(Vector3 from, Vector3 way) => Physics.Raycast(from, way, out var hit, 20, World.Mask) && hit.collider.name == "Metal";
+    }
+}

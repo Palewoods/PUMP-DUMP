@@ -1,0 +1,123 @@
+// The level's surfaces: URP's own lighting, with shade painted into the vertices and puddles on level ground.
+Shader "PumpDump/World"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap("Texture", 2D) = "white" {}
+        [MainColor] _BaseColor("Tint", Color) = (1, 1, 1, 1)
+        _Smoothness("Smoothness", Range(0, 1)) = 0.25
+        _Metallic("Metallic", Range(0, 1)) = 0
+        _Wet("Puddles", Range(0, 1)) = 0
+        [HideInInspector] _Cull("Cull", Float) = 2
+        [HideInInspector] _Cutoff("Cutoff", Float) = 0.5
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            TEXTURE2D(_BaseMap);
+            SAMPLER(sampler_BaseMap);
+            CBUFFER_START(UnityPerMaterial)
+                float4 _BaseMap_ST;
+                half4 _BaseColor;
+                half _Smoothness, _Metallic, _Wet, _Cull, _Cutoff;
+            CBUFFER_END
+
+            struct Attributes
+            {
+                float4 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                half4 colour : COLOR;
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float2 uv : TEXCOORD0;
+                float3 positionWS : TEXCOORD1;
+                half3 normalWS : TEXCOORD2;
+                half4 colour : TEXCOORD3;
+                float fog : TEXCOORD4;
+            };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                o.positionCS = TransformWorldToHClip(o.positionWS);
+                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.colour = v.colour;
+                o.fog = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            float Hash(float2 p) { return frac(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
+
+            float Noise(float2 p)
+            {
+                float2 i = floor(p), f = frac(p);
+                f = f * f * (3 - 2 * f);
+                return lerp(lerp(Hash(i), Hash(i + float2(1, 0)), f.x), lerp(Hash(i + float2(0, 1)), Hash(i + 1), f.x), f.y);
+            }
+
+            half4 Frag(Varyings i) : SV_Target
+            {
+                half3 normal = normalize(i.normalWS);
+                half4 texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
+                // Broad stains, so a big wall isn't one flat repeat.
+                float2 on = normal.y > 0.7 ? i.positionWS.xz : float2(i.positionWS.x + i.positionWS.z, i.positionWS.y * 0.6);
+                half stain = 0.8 + 0.4 * (Noise(on / 330) * 0.65 + Noise(on / 90 + 7) * 0.35);
+                // Water settles in the low patches; what's lower in the picture floods first.
+                half luma = dot(texel.rgb, half3(0.4, 0.4, 0.2));
+                float pool = Noise(i.positionWS.xz / 260) * 0.7 + Noise(i.positionWS.xz / 70 + 3) * 0.3;
+                half wet = _Wet * smoothstep(0.52, 0.6, pool - luma * 0.12) * step(0.9, normal.y);
+
+                SurfaceData surface = (SurfaceData)0;
+                surface.albedo = texel.rgb * _BaseColor.rgb * i.colour.rgb * stain * lerp(1, 0.42, wet);
+                surface.metallic = _Metallic;
+                surface.smoothness = lerp(_Smoothness * (0.6 + luma), 0.93, wet);
+                surface.occlusion = lerp(0.5, 1, i.colour.g);
+                surface.alpha = 1;
+
+                InputData input = (InputData)0;
+                input.positionWS = i.positionWS;
+                input.positionCS = i.positionCS;
+                input.normalWS = normal;
+                input.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
+                input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
+                input.fogCoord = i.fog;
+                input.bakedGI = SampleSH(normal);
+                input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
+                input.shadowMask = half4(1, 1, 1, 1);
+
+                half4 colour = UniversalFragmentPBR(input, surface);
+                colour.rgb = MixFog(colour.rgb, i.fog);
+                return half4(colour.rgb, 1);
+            }
+            ENDHLSL
+        }
+
+        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+    }
+}

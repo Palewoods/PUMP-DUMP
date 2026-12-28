@@ -1,0 +1,339 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace PumpDump
+{
+    /// What a plain surface is made of. Each has a texture of the same name.
+    public enum Surface { Asphalt, Brick, Concrete, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
+
+    /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
+    /// their place. All the plain surfaces of a kind end up in one mesh.
+    ///
+    /// Positions are given as the levels were first drawn, with -Z ahead; `V` turns them round.
+    public class LevelBuilder
+    {
+        const float Tile = 128;
+        /// How high the grime at the foot of a wall reaches, and how far shade spreads over the ground.
+        const float Grime = 80, Shade = 46;
+
+        class Patch
+        {
+            public readonly List<Vector3> at = new(), normals = new();
+            public readonly List<Vector2> uvs = new();
+            public readonly List<Color> colours = new();
+            public readonly List<int> corners = new();
+        }
+
+        public readonly Transform root;
+        public readonly List<Vector3> lamps = new();
+        readonly Patch[] patches = new Patch[(int)Surface.Count];
+        readonly Patch shade = new();
+        readonly Transform solid;
+
+        public LevelBuilder(Transform root)
+        {
+            this.root = root;
+            solid = new GameObject("Solid").transform;
+            solid.SetParent(root, false);
+            for (var i = 0; i < patches.Length; i++) patches[i] = new Patch();
+        }
+
+        public static Vector3 V(float x, float y, float z) => new(x, y, -z);
+
+        // ---- boxes ----
+
+        /// Something to bump into, between two opposite corners.
+        public void Solid(Vector3 a, Vector3 b, bool metal = false) => Collide((a + b) / 2, Abs(b - a), Quaternion.identity, metal);
+
+        /// Bullets ring on metal and chip the rest: they go by the name.
+        void Collide(Vector3 middle, Vector3 size, Quaternion turn, bool metal = false)
+        {
+            var go = new GameObject(metal ? "Metal" : "Box") { layer = World.Layer };
+            go.transform.SetParent(solid, false);
+            go.transform.SetPositionAndRotation(middle, turn);
+            go.AddComponent<BoxCollider>().size = size;
+        }
+
+        static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
+
+        /// A painted box you can stand on and run along.
+        public void Box(Vector3 a, Vector3 b, Surface side, Surface top, bool grounded = true)
+        {
+            Solid(a, b, side is Surface.Plates or Surface.Hazard);
+            Trim(a, b, side, top, grounded);
+        }
+
+        public void Box(Vector3 a, Vector3 b, Surface all) => Box(a, b, all, all);
+
+        /// Only the look of a box: ledges, skirtings, piers. `grounded`: dirty at the foot, and shades the ground.
+        public void Trim(Vector3 a, Vector3 b, Surface side, Surface top, bool grounded = false)
+        {
+            var middle = (a + b) / 2;
+            var half = Abs(b - a) / 2;
+            Faces(middle, half, Quaternion.identity, side, top, grounded);
+            if (grounded) Under(middle, half);
+        }
+
+        /// Shade on the ground round something: a strip along each side and a corner between.
+        void Under(Vector3 middle, Vector3 half)
+        {
+            var y = middle.y - half.y + 0.6f;
+            float x0 = middle.x - half.x, x1 = middle.x + half.x, z0 = middle.z - half.z, z1 = middle.z + half.z;
+            var reach = Mathf.Min(Shade, half.y * 2);
+            var dark = new Color(0, 0, 0, 0.55f);
+            var clear = new Color(0, 0, 0, 0);
+            void Strip(Vector2 p, Vector2 q, Vector2 outP, Vector2 outQ) => Quad(shade, new(p.x, y, p.y), new(outP.x, y, outP.y), new(outQ.x, y, outQ.y), new(q.x, y, q.y), Vector3.up, Vector2.zero, Vector2.zero, dark, clear);
+            Strip(new(x0, z1), new(x1, z1), new(x0, z1 + reach), new(x1, z1 + reach));
+            Strip(new(x1, z0), new(x0, z0), new(x1, z0 - reach), new(x0, z0 - reach));
+            Strip(new(x1, z1), new(x1, z0), new(x1 + reach, z1), new(x1 + reach, z0));
+            Strip(new(x0, z0), new(x0, z1), new(x0 - reach, z0), new(x0 - reach, z1));
+            foreach (var (x, z, sx, sz) in new[] { (x1, z1, 1, 1), (x1, z0, 1, -1), (x0, z0, -1, -1), (x0, z1, -1, 1) })
+            {
+                var i = shade.at.Count;
+                shade.at.AddRange(new Vector3[] { new(x, y, z), new(x + sx * reach, y, z), new(x + sx * reach * 0.7f, y, z + sz * reach * 0.7f), new(x, y, z + sz * reach) });
+                for (var k = 0; k < 4; k++)
+                {
+                    shade.normals.Add(Vector3.up);
+                    shade.uvs.Add(Vector2.zero);
+                    shade.colours.Add(k == 0 ? dark : clear);
+                }
+                shade.corners.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            }
+        }
+
+        void Faces(Vector3 middle, Vector3 half, Quaternion turn, Surface side, Surface top, bool grounded)
+        {
+            foreach (var n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
+            {
+                var flat = n.y != 0;
+                var up = flat ? Vector3.forward * n.y : Vector3.up;
+                var right = Vector3.Cross(n, up);
+                var patch = patches[(int)(n.y > 0 ? top : side)];
+                float w = Mathf.Abs(Vector3.Dot(right, half)), h = Mathf.Abs(Vector3.Dot(up, half)), d = Mathf.Abs(Vector3.Dot(n, half));
+                var face = middle + turn * (n * d);
+                Vector3 r = turn * right, u = turn * up;
+                Vector2 At(float x, float y) => new((Vector3.Dot(middle, r) + x) / Tile, (Vector3.Dot(middle, u) + y) / Tile);
+                void Part(float low, float high, Color foot, Color head) =>
+                    Quad(patch, face - r * w + u * low, face - r * w + u * high, face + r * w + u * high, face + r * w + u * low, turn * n, At(-w, low), At(w, high), foot, head);
+                var under = n.y < 0 ? Color.white * 0.55f : Color.white;
+                if (flat || !grounded) Part(-h, h, under, under);
+                else
+                {
+                    var split = Mathf.Min(-h + Grime, h);
+                    Part(-h, split, new Color(0.36f, 0.34f, 0.36f), Color.white);
+                    if (split < h) Part(split, h, Color.white, Color.white);
+                }
+            }
+        }
+
+        /// Corners clockwise from the bottom left, as seen from the front.
+        static void Quad(Patch p, Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 normal, Vector2 uvLow, Vector2 uvHigh, Color foot, Color head)
+        {
+            var i = p.at.Count;
+            p.at.AddRange(new[] { a, b, c, d });
+            for (var k = 0; k < 4; k++) p.normals.Add(normal);
+            p.uvs.AddRange(new[] { uvLow, new Vector2(uvLow.x, uvHigh.y), uvHigh, new Vector2(uvHigh.x, uvLow.y) });
+            p.colours.AddRange(new[] { foot, head, head, foot });
+            p.corners.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+        }
+
+        /// A sloping slab whose top runs straight from `low` to `high`. The low end carries on a little way
+        /// down, so there's no lip where it meets the ground.
+        public void Slope(Vector3 low, Vector3 high, float width, Surface surface)
+        {
+            const float Thickness = 16, Sunk = 32;
+            var along = (high - low).normalized;
+            low -= along * Sunk;
+            var turn = Quaternion.LookRotation(along, Vector3.up);
+            var middle = (low + high) / 2 - turn * Vector3.up * (Thickness / 2);
+            var size = new Vector3(width, Thickness, Vector3.Distance(low, high));
+            Collide(middle, size, turn);
+            Faces(middle, size / 2, turn, surface, surface, false);
+        }
+
+        /// A ramp rising ahead from the floor at `z`, with a platform at the top.
+        public void Ramp(float x, float z, float run, float degrees, float width)
+        {
+            var rise = run * Mathf.Tan(degrees * Mathf.Deg2Rad);
+            Slope(V(x, 0, z), V(x, rise, z - run), width, Surface.Planks);
+            Box(V(x - width / 2, 0, z - run - 240), V(x + width / 2, rise, z - run), Surface.Concrete, Surface.Planks);
+        }
+
+        /// `count` steps climbing ahead from `z`, 32 deep, with a landing at the top.
+        public void Stairs(float x, float z, float rise, int count, float width)
+        {
+            var back = z - 32 * count - 160;
+            for (var k = 0; k < count; k++)
+                Box(V(x - width / 2, 0, back), V(x + width / 2, rise * (k + 1), z - 32 * k), Surface.Concrete, Surface.Concrete, k == count - 1);
+        }
+
+        /// Steps up to a ledge whose edge is at `z`; `side` is +1 for steps on the near side of it.
+        public void StepsUp(float x0, float x1, float z, float height, float side)
+        {
+            for (var k = 1; height - 16 * k > 0; k++)
+                Box(V(x0, 0, z + side * 32 * (k - 1)), V(x1, height - 16 * k, z + side * 32 * k), Surface.Concrete);
+        }
+
+        /// Walls all the way round, 32 thick, just outside the area, with a coping, a skirting and piers.
+        public void Perimeter(float x0, float z0, float x1, float z1, float height)
+        {
+            const float T = 32;
+            Box(V(x0 - T, 0, z0 + T), V(x0, height, z1 - T), Surface.Brick, Surface.Concrete);
+            Box(V(x1, 0, z0 + T), V(x1 + T, height, z1 - T), Surface.Brick, Surface.Concrete);
+            Box(V(x0, 0, z0 + T), V(x1, height, z0), Surface.Brick, Surface.Concrete);
+            Box(V(x0, 0, z1), V(x1, height, z1 - T), Surface.Brick, Surface.Concrete);
+            void Band(float y, float h, float out_, Surface s)
+            {
+                Trim(V(x0, y, z0), V(x0 + out_, y + h, z1), s, s);
+                Trim(V(x1 - out_, y, z0), V(x1, y + h, z1), s, s);
+                Trim(V(x0, y, z0 - out_), V(x1, y + h, z0), s, s);
+                Trim(V(x0, y, z1), V(x1, y + h, z1 + out_), s, s);
+            }
+            Band(0, 30, 5, Surface.Concrete);
+            Band(height - 18, 22, 10, Surface.Concrete);
+            for (var y = 380f; y < height - 100; y += 380) Band(y, 14, 5, Surface.Concrete);
+            for (var z = z0 - 300; z > z1 + 100; z -= 600)
+            {
+                Trim(V(x0, 0, z + 22), V(x0 + 9, height, z - 22), Surface.Brick, Surface.Concrete);
+                Trim(V(x1 - 9, 0, z + 22), V(x1, height, z - 22), Surface.Brick, Surface.Concrete);
+            }
+        }
+
+        // ---- models ----
+
+        public GameObject Model(string name, Vector3 at, float yaw = 0, float scale = 1) => Model(name, at, yaw, Vector3.one * scale);
+
+        public GameObject Model(string name, Vector3 at, float yaw, Vector3 scale)
+        {
+            var go = Object.Instantiate(Kit.I.Prop(name), root);
+            go.name = name;
+            go.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
+            go.transform.localScale = Vector3.Scale(go.transform.localScale, scale);
+            return go;
+        }
+
+        /// A model with a box to bump into, `size` across and high.
+        public void Thing(string name, Vector3 at, Vector3 size, float yaw = 0, float scale = 1)
+        {
+            Model(name, at, yaw, scale);
+            Collide(at + Vector3.up * (size.y / 2), size, Quaternion.Euler(0, yaw, 0), name is not ("Pallet" or "Tyres" or "WaterTower"));
+            Under(at + Vector3.up * (size.y / 2), size * 0.42f);
+        }
+
+        public void Crate(float x, float y, float z, float size)
+        {
+            // The same crate at quarter turns, so they don't all show the same side.
+            var turn = Mathf.Abs(Mathf.RoundToInt(x + z)) / 10 % 4 * 90;
+            Model("Crate", V(x, y, z), turn, size / 64);
+            Solid(V(x - size / 2, y, z + size / 2), V(x + size / 2, y + size, z - size / 2));
+            Under(V(x, y + size / 2, z), Vector3.one * (size / 2));
+        }
+
+        static readonly string[] Paints = { "Red", "Blue", "Green", "Ochre" };
+
+        /// Shipping containers, 96 x 102 x 480, stacked.
+        public void Containers(float x, float z, int count, int paint)
+        {
+            for (var k = 0; k < count; k++)
+            {
+                Model("Container" + Paints[(paint + k) % 4], V(x, 102 * k, z), k % 2 * 180);
+                Solid(V(x - 48, 102 * k, z + 240), V(x + 48, 102 * k + 102, z - 240), true);
+            }
+            Under(V(x, 51, z), new Vector3(48, 51, 240));
+        }
+
+        public void Car(float x, float z, int paint)
+        {
+            Model("Car" + Paints[paint], V(x, 0, z), paint % 2 * 180);
+            Solid(V(x - 45, 0, z + 95), V(x + 45, 52, z - 95), true);
+            Solid(V(x - 40, 52, z + 40), V(x + 40, 80, z - 50), true);
+            Under(V(x, 26, z), new Vector3(38, 26, 88));
+        }
+
+        /// An I-beam `height` tall.
+        public void Pillar(float x, float y, float z, float height)
+        {
+            Model("Girder", V(x, y, z), 0, new Vector3(1, height / 100, 1));
+            Solid(V(x - 20, y, z + 20), V(x + 20, y + height, z - 20), true);
+            Under(V(x, y + height / 2, z), new Vector3(20, height / 2, 20));
+        }
+
+        /// A post with a shaded lamp on an arm over the way through.
+        public void Lamp(float x, float z, float height)
+        {
+            var side = x > 0 ? -1 : 1;
+            Box(V(x - 4, 0, z + 4), V(x + 4, height, z - 4), Surface.Plates);
+            Trim(V(x - 9, 0, z + 9), V(x + 9, 14, z - 9), Surface.Concrete, Surface.Concrete, true);
+            Trim(V(x, height - 4, z + 3), V(x + side * 46, height + 3, z - 3), Surface.Plates, Surface.Plates);
+            Hang(V(x + side * 42, height - 15, z));
+        }
+
+        /// A lamp hanging from something at `at`.
+        public void Hang(Vector3 at)
+        {
+            Model("Lamp", at);
+            lamps.Add(at - Vector3.up * 22);
+        }
+
+        // ---- pictures on walls ----
+
+        /// A picture `width` across on a wall facing `normal`, its middle at `at`.
+        public void Picture(string name, Vector3 at, Vector3 normal, float width)
+        {
+            var look = Kit.I.Picture(name);
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.transform.SetPositionAndRotation(at + normal * 1.2f, Quaternion.LookRotation(-normal));
+            go.transform.localScale = new Vector3(width, width * look.mainTexture.height / look.mainTexture.width, 1);
+            go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = look;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// Rows of windows on a wall from `a` to `b` (flat), between two heights. A few are lit.
+        public void Windows(Vector3 a, Vector3 b, Vector3 normal, float low, float high, int seed)
+        {
+            var random = new System.Random(seed);
+            var length = Vector3.Distance(a, b);
+            var columns = Mathf.FloorToInt(length / 150);
+            for (var y = low; y < high; y += 140)
+                for (var i = 0; i < columns; i++)
+                {
+                    var at = Vector3.Lerp(a, b, (i + 0.5f) / columns);
+                    at.y = y;
+                    if (random.NextDouble() < 0.12) continue;
+                    Picture(random.NextDouble() < 0.28 ? "WindowLit" : "WindowDark", at, normal, 52);
+                    var across = Vector3.Cross(Vector3.up, normal) * 32;
+                    Trim(at - across + Vector3.down * 42, at + across + Vector3.down * 37 + normal * 6, Surface.Concrete, Surface.Concrete);
+                }
+        }
+
+        // ---- finishing ----
+
+        public void Finish()
+        {
+            for (var i = 0; i < patches.Length; i++) Show(((Surface)i).ToString(), patches[i], Kit.I.Picture(((Surface)i).ToString()), ShadowCastingMode.TwoSided);
+            Show("Shade", shade, Kit.I.shade, ShadowCastingMode.Off);
+            Physics.SyncTransforms();
+        }
+
+        void Show(string name, Patch p, Material look, ShadowCastingMode shadows)
+        {
+            if (p.at.Count == 0) return;
+            var mesh = new Mesh { name = name, indexFormat = IndexFormat.UInt32 };
+            mesh.SetVertices(p.at);
+            mesh.SetNormals(p.normals);
+            mesh.SetUVs(0, p.uvs);
+            mesh.SetColors(p.colours);
+            mesh.SetTriangles(p.corners, 0);
+            var go = new GameObject(name);
+            go.transform.SetParent(root, false);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = look;
+            r.shadowCastingMode = shadows;
+        }
+    }
+}

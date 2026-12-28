@@ -47,13 +47,13 @@ namespace PumpDump
             hips = transform.InverseTransformPoint(bones[0].transform.position);
         }
 
-        /// A material on this body by the start of its name, for glows.
-        public Material Look(string name) => System.Array.Find(looks, m => m.name.StartsWith(name));
+        /// A material on this body by part of its name, for glows.
+        public Material Look(string name) => System.Array.Find(looks, m => m.name.Contains(name));
 
         /// Turn white for a moment.
         public void Flash(float amount)
         {
-            foreach (var m in looks) if (!m.name.StartsWith("glow")) m.SetColor("_EmissionColor", Color.white * amount);
+            foreach (var m in looks) if (!m.name.Contains("glow_")) m.SetColor("_EmissionColor", Color.white * amount);
         }
 
         void Set(J j, float pitch, float yaw = 0, float roll = 0, float spin = 0) => turns[(int)j] = new Vector4(pitch, yaw, roll, spin);

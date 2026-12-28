@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4fffd31b18f939747aa63dad4d40bd6d, type: 3}
+  m_Name: Movement
+  m_EditorClassIdentifier: PumpDump::PumpDump.MovementTuning
+  capsuleRadius: 16
+  capsuleHeight: 72
+  eyeHeight: 60
+  walkSpeed: 600
+  sprintSpeed: 600
+  groundAccel: 9000
+  groundFriction: 9000
+  overspeedDecel: 400
+  slideStartSpeed: 0
+  slideMinSpeed: 0
+  slideSpeed: 750
+  slideBoost: 150
+  slideBoostCooldown: 0.5
+  slideFriction: 0
+  slideSteer: 900
+  dashCharges: 3
+  dashRecharge: 1.6
+  dashSpeed: 2400
+  dashTime: 0.15
+  dashExitSpeed: 950
+  dashJumpSpeed: 1600
+  slamSpeed: 2800
+  slamBounceTime: 0.2
+  slamBounceRatio: 0.8
+  slamBounceMaxHeight: 700
+  grappleRange: 5000
+  grappleHookSpeed: 9000
+  grapplePullSpeed: 1700
+  grapplePullAccel: 7000
+  grappleReleaseDistance: 150
+  airAccel: 2200
+  maxSpeed: 2600
+  gravity: 1300
+  jumpHeight: 110
+  coyoteTime: 0.12
+  jumpBufferTime: 0.12
+  airJumps: 1
+  airJumpHeight: 90
+  airJumpRedirect: 0.8
+  wallRunSpeed: 800
+  wallRunAccel: 2000
+  wallRunMinSpeed: 300
+  wallRunGravity: 300
+  wallRunFallSpeed: 30
+  wallRunRiseSpeed: 250
+  wallRunMaxTime: 12
+  wallHangMaxTime: 3
+  wallMinHeight: 24
+  wallJumpPush: 550
+  wallJumps: -1
+  wallHopHeight: 64
+  maxSlope: 45
+  stepHeight: 18
