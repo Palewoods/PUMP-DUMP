@@ -102,14 +102,15 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
             up = np.where((ids == i), nrm[..., 1], 0)
             sky = np.stack([np.interp(up, (-1, -0.45, -0.3, -0.12, 0.05, 0.7, 1), c) for c in REFLECTED[n]], -1)
             rgb = np.where((ids == i)[..., None], sky, rgb)
-    if wooden.any():  # long quiet grain, along each board's own length
+    if wooden.any():  # long quiet grain, along each board's own length; barely there on a gun, beside plain metal and skin
+        deep = 0.26 if dusty else 0.09
         axis = np.abs(nrm).argmax(-1)
         upright = np.isin(ids, [i for i, n in enumerate(names) if n == "stave"])
-        rgb = np.where(upright[..., None], rgb * (0.84 + 0.26 * value(p, (2, 0.05, 2), seed + 43))[..., None], rgb)
+        rgb = np.where(upright[..., None], rgb * (1 - 0.6 * deep + deep * value(p, (2, 0.05, 2), seed + 43))[..., None], rgb)
         for k, f in enumerate(((3, 1.3, 0.05), (0.05, 3, 1.3), (0.05, 1.3, 3))):
             g = value(p, f, seed + 40 + k)
             here = wooden & (axis == k) & ~upright
-            rgb = np.where(here[..., None], rgb * (0.84 + 0.26 * g)[..., None], rgb)
+            rgb = np.where(here[..., None], rgb * (1 - 0.6 * deep + deep * g)[..., None], rgb)
 
     for d in decals:
         if "drip" in d:

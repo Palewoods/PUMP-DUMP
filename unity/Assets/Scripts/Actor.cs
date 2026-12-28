@@ -17,6 +17,8 @@ namespace PumpDump
 
         public float speed;
         public bool grounded = true, sliding;
+        /// How low it stands, and how many degrees wider than usual.
+        public float crouch = 1, spread;
         /// Degrees up.
         public float aim;
         /// 0..1, faded by whoever sets them.
@@ -90,18 +92,21 @@ namespace PumpDump
         void Stand()
         {
             var b = Mathf.Sin(Time.time * 2.2f + transform.position.x);
-            Set(J.Hips, 0);
-            Set(J.Spine, 0);
-            Set(J.Chest, 2 + 1.5f * b);
-            Set(J.Head, -2 - b);
-            Set(J.ThighL, -7, 0, -3);
-            Set(J.ShinL, 9);
-            Set(J.FootL, -2);
-            Set(J.ThighR, 6, 0, 4);
-            Set(J.ShinR, 4);
-            Set(J.FootR, -9);
-            Tails(0, 0);
-            shift.y = -0.4f + 0.2f * b;
+            // Left foot forward, knees bent, weight low. blender/characters.py stance() is the same pose.
+            var c = crouch;
+            Set(J.Hips, 3 * c, 10);
+            Set(J.Spine, 2 * c, -6);
+            Set(J.Chest, 1.2f * b, -4);
+            Set(J.Head, -3 * c - 0.8f * b);
+            Set(J.ThighL, -37 * c, 0, -6 - spread);
+            Set(J.ShinL, 38 * c);
+            Set(J.FootL, -4 * c, 0, 6 + spread);
+            Set(J.ThighR, 10 * c, 0, 9 + spread);
+            Set(J.ShinR, 28 * c);
+            Set(J.FootR, -24 * c, 0, -6 - spread);
+            Tails(9, 0);
+            Set(J.TailFL, -33 * c);
+            shift.y = -3.2f * c * c + 0.2f * b;
         }
 
         void Run()

@@ -15,11 +15,17 @@ namespace PumpDump
         const float Lead = 0.5f;
         /// One hit this hard, or any violent death, and they come apart.
         const float GibDamage = 110;
-        static readonly Vector3 Eye = new(0, 64, 0), Muzzle = new(-1, 52.5f, 42);
+        static readonly Vector3 Eye = new(0, 64, 0);
+        /// Butcher, soldier, docker, fisherman: where his gun ends (as in blender/characters.py), and how he stands.
+        static readonly (Vector3 muzzle, float crouch, float spread)[] Builds =
+        {
+            (new(3.5f, 48, 38), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
+        };
 
         static MovementTuning tuning;
 
         Actor body;
+        Vector3 muzzleAt;
         Material muzzleGlow;
         Light warning;
         MovementState state;
@@ -39,10 +45,11 @@ namespace PumpDump
             var hunter = go.AddComponent<Hunter>();
             hunter.half = new Vector3(13, 37, 10);
             hunter.body = Instantiate(Kit.I.hunters[index % Kit.I.hunters.Length], go.transform).AddComponent<Actor>();
+            (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[index % Kit.I.hunters.Length];
             hunter.muzzleGlow = hunter.body.Look("glow_muzzle");
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
-            hunter.warning.transform.localPosition = Muzzle + Vector3.forward * 6;
+            hunter.warning.transform.localPosition = hunter.muzzleAt + Vector3.forward * 6;
             hunter.warning.color = new Color(1, 0.45f, 0.12f);
             hunter.warning.range = 260;
             hunter.post = post;
@@ -190,7 +197,7 @@ namespace PumpDump
 
         void Fire(Player player)
         {
-            var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * Muzzle;
+            var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
             var chest = player.State.position + Vector3.up * 36;
             var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
             Slug.Fire(muzzle, (aim - muzzle).normalized);

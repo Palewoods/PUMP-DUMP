@@ -697,57 +697,78 @@ class Hand:
         s = self.scale
         out = []
         for i in range(4):
-            along = (1.5 - i) * -1.04 * s
-            thick = (0.42, 0.44, 0.42, 0.36)[i] * s
+            along = (1.5 - i) * -1.12 * s
+            thick = (0.46, 0.48, 0.46, 0.4)[i] * s
             if i == 0 and self.index:
                 pts = [V(*p) for p in self.index]
-            else:
-                pts = [self.at(lerp(self.start, self.sweep[i], k / 4), thick * 0.9, along * (1 + self.spread * k), grip) for k in range(5)]
-            radii = [thick * f for f in (1.2, 0.95, 1.14, 0.88, 0.72)][:len(pts)]
-            out.append((pts, radii))
-        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), 0.55 * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
-        out.append((pts, [0.74 * s, 0.56 * s, 0.6 * s, 0.4 * s]))
+            else:  # straight bones round a curve would cut through it: push the joints out until they lie on it
+                turns = [lerp(self.start, self.sweep[i], f) for f in (0, 0.4, 0.73, 1)]
+                on = lambda d, more=0.0, f=0.5: self.at(d, thick * 0.92 + more, along * (1 + self.spread * 4 * f), grip)
+                pts = [on(d, 0, f) for d, f in zip(turns, (0, 0.4, 0.73, 1))]
+                sag = [(on((d + e) / 2) - (p + q) / 2).length for d, e, p, q in zip(turns, turns[1:], pts, pts[1:])]
+                push = (sag[0] * 0.8, max(sag[0], sag[1]) * 0.95, max(sag[1], sag[2]) * 0.95, 0)
+                pts = [on(d, m, f) for d, m, f in zip(turns, push, (0, 0.4, 0.73, 1))]
+            out.append((pts, [thick * f for f in (1.16, 1.1, 1.0, 0.84)][:len(pts)]))
+        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), (0.62, 0.72, 0.62, 0.5)[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
+        out.append((pts, [0.78 * s, 0.6 * s, 0.6 * s, 0.5 * s]))
         return out
 
+    def finger(self, pts, radii, skin, fine=True, tip=True):
+        """One digit on its own, so there's a dark line between it and the next: bony at the joints, lean between
+        them, squarish across, with a pad at the end."""
+        rows = []
+        for k in range(len(pts) - 1):
+            p, q, a, b = pts[k], pts[k + 1], radii[k], radii[k + 1]
+            m = (a + b) / 2
+            rows += [(p, a * 1.1, 0.1 * a), (p.lerp(q, 0.2), lerp(a, m, 0.4) * 0.97, 0.03 * a), (p.lerp(q, 0.5), m * 0.84, 0), (p.lerp(q, 0.8), lerp(m, b, 0.6) * 0.95, 0.03 * b)]
+        ahead, r = (pts[-1] - pts[-2]).normalized(), radii[-1]
+        rows += [(pts[-1], r, 0)] + ([(pts[-1] + ahead * r * 0.5, r * 0.86, 0), (pts[-1] + ahead * r * 0.85, r * 0.5, 0)] if tip else [])
+        rings, n = [], 12 if fine else 7
+        for k, (p, r, rise) in enumerate(rows):
+            d = (rows[min(k + 1, len(rows) - 1)][0] - rows[max(k - 1, 0)][0]).normalized()
+            side = (self.a - d * self.a.dot(d)).normalized()
+            up = d.cross(side)
+            if up.dot(p - self.c) < 0:
+                up = -up
+            soft = lambda v: math.copysign(abs(v) ** 0.82, v)
+            rings.append([p + up * rise + side * soft(math.cos(t)) * r * 0.94 + up * soft(math.sin(t)) * r for t in (math.tau * (j + 0.5) / n for j in range(n))])
+        return panel(loft(rings, skin, 0), 62)
+
     def build(self, name, tris=2600, sleeve="duster", rotten=True, skin="rotskin", sewn=None, bare=2):
-        """[hand, extras...]: one skin over knuckles, tendons and joints, with nails. The dead one has a finger
-        (`bare`) worn to the bone, and `sewn`, another skin, makes it somebody else's hand stitched on."""
+        """[hand, extras...]: a palm with knuckles and tendons, five separate digits, and nails. The dead one has a
+        finger (`bare`) worn to the bone, and `sewn`, another skin, makes it somebody else's hand stitched on."""
         s = self.scale
+        fine = (tris or 0) > 1500
         digits = self.digits()
-        lumps = [hull([self.at(d, out * s, along * s) for d, thick in ((-58, 0.8), (-20, 1.15), (20, 1.15), (54, 0.72)) for out, wide in ((0.05, 1.95), (thick, 1.55)) for along in (-wide, wide * 0.92)], skin)]
+        lumps = [hull([self.at(d, out * s, along * s) for d, thick in ((-58, 0.8), (-20, 1.15), (20, 1.1), (46, 0.7)) for out, wide in ((0.05, 2.1), (thick, 1.75)) for along in (-wide, wide * 0.95)], skin)]
         heel = self.at(-24, 0.75 * s, 0.3 * s)
         d = self.elbow - self.wrist
-        lumps.append(tube([self.at(0, 0.6 * s, 0), heel.lerp(self.wrist, 0.45), self.wrist, self.wrist + d * 0.12, self.wrist + d * 0.4], [(1.6 * s, 0.85 * s), (1.3 * s, 0.95 * s), (1.08 * s, 0.9 * s), (1.2 * s, 1.0 * s), (1.5 * s, 1.35 * s)], skin, up=self.e1, exact=12))
-        for i, (pts, radii) in enumerate(digits):
-            if rotten and i == bare:
-                pts, radii = pts[:3], radii[:3]
-            rows, rs = [], []
-            for k in range(len(pts) - 1):  # thick at the joints, thin between
-                rows += [pts[k], pts[k].lerp(pts[k + 1], 0.5)]
-                rs += [radii[k] * 1.1, (radii[k] + radii[k + 1]) * 0.47]
-            lumps.append(tube(rows + [pts[-1]], rs + [radii[-1]], skin, exact=8))
-            if len(pts) > 3:
-                lumps.append(_round(pts[-1], radii[-1] * 0.98, skin))
-            if i < 4:
-                lumps += [_round(pts[0], radii[0] * 1.2, skin), tube([pts[0], self.at(8, 1.12 * s, (pts[0] - self.c).dot(self.a) * 0.75), self.at(-34, 0.95 * s, (pts[0] - self.c).dot(self.a) * 0.4)], [radii[0] * 0.75, 0.26 * s, 0.2 * s], skin, exact=6)]
-        hand = fuse(lumps, name, 0.1 * s, tris or 700, 3, skin)
+        lumps.append(tube([self.at(0, 0.6 * s, 0), heel.lerp(self.wrist, 0.45), self.wrist, self.wrist + d * 0.12, self.wrist + d * 0.4], [(1.6 * s, 0.85 * s), (1.25 * s, 0.92 * s), (1.0 * s, 0.85 * s), (1.15 * s, 0.98 * s), (1.5 * s, 1.35 * s)], skin, up=self.e1, exact=12))
+        for pts, radii in digits[:4]:
+            row = (pts[0] - self.c).dot(self.a)
+            lumps += [_round(pts[0], radii[0] * 1.24, skin), tube([pts[0], self.at(10, 1.2 * s, row * 0.8), self.at(-30, 0.98 * s, row * 0.45)], [radii[0] * 0.8, 0.3 * s, 0.22 * s], skin, exact=6)]
+        pts, radii = digits[4]  # the ball of the thumb belongs to the palm
+        lumps += [_round(pts[0], radii[0] * 1.25, skin), tube([self.at(-30, 0.5 * s, 0.4 * s), pts[0], pts[0].lerp(pts[1], 0.75)], [0.9 * s, radii[0] * 1.15, radii[1] * 0.98], skin, exact=8)]
+        hand = fuse(lumps, name, 0.09 * s, 1700 if fine else 420, 2, skin)
         panel(hand, 180)
         extras = []
         for i, (pts, radii) in enumerate(digits):
+            if rotten and i == bare:
+                extras.append(self.finger([pts[0], pts[0].lerp(pts[1], 0.86)], [radii[0], radii[1] * 0.92], skin, fine, False))
+                extras.append(panel(tube([pts[0].lerp(pts[1], 0.8), pts[0].lerp(pts[1], 0.95)], [radii[1] * 0.96, radii[1] * 0.66], "gore", exact=10), 70))
+                for q, e, r in ((pts[1], pts[2], radii[1]), (pts[2], pts[3], radii[2])):
+                    extras.append(panel(tube([q.lerp(e, -0.08), q.lerp(e, 0.08), q.lerp(e, 0.3), q.lerp(e, 0.68), q.lerp(e, 0.88), q.lerp(e, 0.98)], [r * 0.55, r * 0.86, r * 0.46, r * 0.44, r * 0.74, r * 0.4], "bone", exact=9), 70))
+                continue
+            first = [pts[0].lerp(pts[1], 0.45), *pts[1:]] if i == 4 else pts
+            extras.append(self.finger(first, [radii[1] * 0.98, *radii[1:]] if i == 4 else radii, skin, fine))
             tip, before = pts[-1], pts[-2]
             ahead, r = (tip - before).normalized(), radii[-1]
             out = tip - self.c
             out = (out - self.a * out.dot(self.a) - ahead * (out - self.a * out.dot(self.a)).dot(ahead)).normalized()
-            if rotten and i == bare:
-                a = pts[2]
-                for q, e in ((pts[2], pts[3]), (pts[3], pts[4])) if len(pts) > 4 else ((pts[2], pts[3]),):
-                    extras.append(panel(tube([q.lerp(e, -0.12), q.lerp(e, 0.25), q.lerp(e, 0.7), q.lerp(e, 0.97)], [r * 1.0, r * 0.6, r * 0.55, r * 0.95], "bone", exact=8), 70))
-                extras.append(panel(tube([a.lerp(pts[1], 0.16), a.lerp(pts[3], 0.1)], [radii[2] * 1.06, radii[2] * 0.72], "gore", exact=8), 70))
-                continue
-            w, long = r * 0.8, r * (2.0 if rotten else 0.9)
+            w, long = r * 0.72, r * (1.9 if rotten else 0.95)
             across = ahead.cross(out)
-            base = tip - ahead * r * 0.5 + out * r * 0.62
-            extras.append(panel(hull([base + across * w * u + out * r * (0.34 - 0.3 * u * u) for u in (-1, -0.4, 0.4, 1)] + [base + across * w * u - out * r * 0.25 for u in (-1, 1)] + [base + ahead * long + across * w * u * (0.25 if rotten else 0.85) + out * r * 0.02 for u in (-1, 1)], "nail" if rotten else "bone"), 50))
+            base = tip - ahead * r * 0.45 + out * r * 0.74
+            extras.append(panel(hull([base + across * w * u + out * r * (0.34 - 0.3 * u * u) for u in (-1, -0.4, 0.4, 1)] + [base + across * w * u - out * r * 0.25 for u in (-1, 1)] + [base + ahead * long + across * w * u * (0.25 if rotten else 0.85) - out * r * 0.1 for u in (-1, 1)], "nail" if rotten else skin), 50))
         if sewn:
             on = self.wrist + d * 0.05
             along = d.normalized()

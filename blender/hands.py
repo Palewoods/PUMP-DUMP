@@ -36,7 +36,7 @@ def blur(a):
     return a
 
 
-def flatten(rgba, k, contrast=1.22, saturation=1.12, lift=0.02, outline=0.6, steps=26, sharpen=0.45):
+def flatten(rgba, k, contrast=1.22, saturation=1.12, lift=0.02, outline=0.6, steps=52, sharpen=0.45):
     """A big smooth render (sRGB, straight alpha) to a small flat sprite: hard edges, a dark rim, and a
     limited number of brightness steps with the hue left alone, so it bands gently and never speckles."""
     alpha = rgba[..., 3:]
@@ -224,12 +224,21 @@ class Flash:
         self.light.data.energy = brightness * k
 
 
-def shoot(name, frames, setup, anims, key=3.8, **look):
+def eye(key=3.8, depth=15):
+    """The camera for held things. It stands back with a longer lens than the game's, so the hands (nearest) aren't
+    swollen or cut off; anything `depth` in front of the player is the size it would have been."""
+    lens = 40
+    back = depth * (math.tan(math.radians(30)) / math.tan(math.radians(lens / 2)) - 1)
+    cam = Camera(*SCREEN, 3, fov=lens, key=key, fill=0.75)
+    cam.aim(V(0, 0, -back), V(0, 0, 1))
+    return cam
+
+
+def shoot(name, frames, setup, anims, key=3.8, depth=15, **look):
     """Shoot every frame, crop to what's ever used, and pack a sheet. `anims`: {name: [first, count]}."""
     for old in [o for o in bpy.context.scene.objects if o.name.startswith("studio")]:
         bpy.data.objects.remove(old)
-    cam = Camera(*SCREEN, 3, fov=60, key=key, fill=0.75)
-    cam.aim(V(0, 0, 0), V(0, 0, 1))
+    cam = eye(key, depth)
     shots = []
     for f in frames:
         setup(f)
@@ -252,7 +261,7 @@ def shoot(name, frames, setup, anims, key=3.8, **look):
 
 
 def gun(name, at, aim, muzzle, fire, reload_frames, reload_pose, hidden=(), scale=1.0, flash=3.6, kick=(9, 1.0, 2.6), sink=0.5):
-    """`aim`: (pitch, yaw) degrees. `fire`: [(kick 0..1, flash 0..1)]. `reload_pose(t)`: (whole weapon's extra pose, pieces, hidden)."""
+    """`aim`: (pitch, yaw, roll) degrees. `fire`: [(kick 0..1, flash 0..1)]. `reload_pose(t)`: (whole weapon's extra pose, pieces, hidden)."""
     objs = open_model(name)
     rig, star = Rig(objs), Flash(flash)
     frames = [("idle", 0, 0)] + [("fire", *f) for f in fire] + [("reload", (k + 0.5) / reload_frames, 0) for k in range(reload_frames)]
@@ -262,7 +271,7 @@ def gun(name, at, aim, muzzle, fire, reload_frames, reload_pose, hidden=(), scal
         extra, pieces, gone = Matrix.Identity(4), {}, hidden
         # Held in the middle, it still comes over to the usual side to be reloaded.
         side = held(a, 0.14, 0.86) if mid and kind == "reload" else 0 if mid else 1
-        base = place((at[0] * side, at[1] - sink * (1 - side), at[2]), turn(aim[0], aim[1] * side), scale=scale)
+        base = place((at[0] * side, at[1] - sink * (1 - side), at[2]), turn(aim[0], aim[1] * side, aim[2] * side), scale=scale)
         if kind == "fire":
             extra = place((0, kick[1] * a, -kick[2] * a), turn(kick[0] * a, 0, -2 * a), pivot=(at[0] * side, at[1], at[2] - 6))
             pieces = {"Bolt": place((0, 0, -2.6 * a))}
@@ -276,7 +285,7 @@ def gun(name, at, aim, muzzle, fire, reload_frames, reload_pose, hidden=(), scal
 
 
 def revolver():
-    at = (4.5, -3.3, 15)
+    at = (5.0, -2.3, 15)
 
     def reload_pose(t):
         h = held(t, 0.14, 0.88)
@@ -288,11 +297,11 @@ def revolver():
         come = 1 - span(t, 0.2, 0.42) + span(t, 0.54, 0.68)
         loader = place((0, 0, 0), rz(78 * out), crane) @ place((-4 * come, -5.5 * come, -7 * come - 0.4), rz(-78 * out * come))
         return extra, {"Cylinder": cylinder, "Loader": loader}, () if 0.18 < t < 0.68 else ("Loader",)
-    gun("Revolver", at, (5, -11), (0, 0.72, 13.8), [(0.55, 1), (1, 0.45), (0.7, 0), (0.35, 0), (0.12, 0)], 20, reload_pose, ("Loader",), kick=(17, 1.2, 1.6), flash=3.4, scale=1.12)
+    gun("Revolver", at, (4, -17, 9), (0, 0.72, 13.8), [(0.55, 1), (1, 0.45), (0.7, 0), (0.35, 0), (0.12, 0)], 20, reload_pose, ("Loader",), kick=(17, 1.2, 1.6), flash=3.4, scale=1.12)
 
 
 def shotgun(name="Shotgun"):
-    at = (4.9, -3.7, 15)
+    at = (5.6, -2.8, 15)
 
     def reload_pose(t):
         h = held(t, 0.16, 0.86)
@@ -306,11 +315,11 @@ def shotgun(name="Shotgun"):
         away = span(t, 0.02, 0.16) * (1 - span(t, 0.8, 0.94))
         hand = place((-6 * away, -24 * away, -5 * away))
         return extra, {"Barrels": barrels, "Shells": shells, "ForeHand": hand}, () if 0.22 < t < 0.7 else ("Shells",)
-    gun(name, at, (5, -10), (0, 0.2, 22), [(0.6, 1), (1, 0.55), (0.85, 0), (0.5, 0), (0.25, 0), (0.08, 0)], 20, reload_pose, ("Shells",), flash=6.0, kick=(11, 1.0, 3.4))
+    gun(name, at, (3, -15, 7), (0, 0.2, 22), [(0.6, 1), (1, 0.55), (0.85, 0), (0.5, 0), (0.25, 0), (0.08, 0)], 20, reload_pose, ("Shells",), flash=6.0, kick=(11, 1.0, 3.4))
 
 
 def tommy(name="Tommy"):
-    at = (4.9, -3.6, 14.5)
+    at = (5.4, -2.8, 14.5)
 
     def reload_pose(t):
         h = held(t, 0.13, 0.9)
@@ -324,11 +333,11 @@ def tommy(name="Tommy"):
             drum = place((-6 * away, -13 * away, 0), rz(25 * away), DRUM)
         bolt = place((0, 0, -3 * span(t, 0.79, 0.86) * (1 - span(t, 0.88, 0.93))))
         return extra, {"Drum": drum, "Bolt": bolt}, ("Drum",) if 0.31 < t < 0.36 else ()
-    gun(name, at, (5, -11), (0, 0.35, 20), [(0.7, 1), (0.35, 0.5), (0.1, 0)], 22, reload_pose, flash=4.2, kick=(3.5, 0.4, 1.8))
+    gun(name, at, (3, -15, 5), (0, 0.35, 20), [(0.7, 1), (0.35, 0.5), (0.1, 0)], 22, reload_pose, flash=4.2, kick=(3.5, 0.4, 1.8))
 
 
 def launcher(name="Launcher"):
-    at = (7.0, -3.4, 16)
+    at = (7.0, -2.8, 16)
 
     def reload_pose(t):
         h = held(t, 0.16, 0.8)
@@ -336,7 +345,7 @@ def launcher(name="Launcher"):
         slide = 1 - span(t, 0.2, 0.56)
         away = span(t, 0.0, 0.15) * (1 - span(t, 0.64, 0.86))
         return extra, {"Rocket": place((0, 0, -26 * slide)), "ForeHand": place((-3 * away, -16 * away, -6 * away))}, () if 0.16 < t < 0.6 else ("Rocket",)
-    gun(name, at, (3, -9), (0, 1.5, 22.5), [(0.6, 1), (1, 0.4), (0.7, 0), (0.4, 0), (0.15, 0)], 22, reload_pose, ("Rocket",), scale=0.72, flash=10, kick=(6, 0.6, 4), sink=2.2)
+    gun(name, at, (3, -11, 0), (0, 1.5, 22.5), [(0.6, 1), (1, 0.4), (0.7, 0), (0.4, 0), (0.15, 0)], 22, reload_pose, ("Rocket",), scale=0.72, flash=10, kick=(6, 0.6, 4), sink=2.2)
 
 
 def machete(name="Machete"):
@@ -347,7 +356,7 @@ def machete(name="Machete"):
     def setup(f, mid):
         kind, t = f
         if kind == "idle":
-            rig.set(place((1.6, -3.9, 12), turn(50, -40, 6)) if mid else place((4.8, -3.9, 12), turn(40, -30, -10)))
+            rig.set(place((1.8, -2.6, 12), turn(50, -40, 6)) if mid else place((5.2, -2.6, 12), turn(42, -34, -6)))
             return
         e = smooth(0, 1, t) ** 0.8
         rig.set(place((lerp(7.5, -8, e), lerp(1.5, -5.0, e), lerp(10, 10.5, e) + 2 * math.sin(e * math.pi)), turn(lerp(42, -12, e), lerp(34, -72, e), lerp(-18, 62, e))))
@@ -407,7 +416,7 @@ def heart():
         shift = work(f)
         rig.set(place((0.2 if mid else -1.5, -3.2 + shift, 10.6), turn(4, 2 if mid else 9, 3)))
     for mid in (False, True):
-        shoot("Heart" + "_mid" * mid, frames, lambda f: setup(f, mid), anims)
+        shoot("Heart" + "_mid" * mid, frames, lambda f: setup(f, mid), anims, depth=10.6)
 
 
 def icons():
@@ -418,7 +427,7 @@ def icons():
     d = V(0.12, 0.02, 1).normalized()
     cam.aim(V(0, 65.6, 0) + d * 400, -d)
     eyes = [i for i, m in enumerate(objs["Body"].data.materials) if m and m.name.startswith("glow_eye")]
-    looks = ((0, 0, 0), (0, -30, 0), (0, 30, 0), (-14, 12, 14), (5, 8, -8), (20, 0, 16))  # ahead, left, right, hurt, weak, dead
+    looks = ((-14, 0, 0), (-14, -30, 0), (-14, 30, 0), (-24, 12, 14), (-8, 8, -8), (8, 0, 16))  # ahead, left, right, hurt, weak, dead
     sheet = np.zeros((44, 44 * len(looks), 4), dtype=np.float32)
     for k, look in enumerate(looks):
         pose(rig, {"Head": look})
