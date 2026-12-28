@@ -140,7 +140,7 @@ namespace PumpDump
             var ease = 1 - Mathf.Exp(-Ease * dt);
             step -= step * ease;
             var right = new Vector3(Mathf.Cos(yaw), 0, -Mathf.Sin(yaw));
-            var lean = state.wall is { kind: WallKind.Run } wall ? -Vector3.Dot(wall.plane.normal, right) * WallLean : 0;
+            var lean = state.wall is { kind: WallKind.Run } wall ? -Vector3.Dot(wall.plane.normal, right) * WallLean * Mathf.Clamp01(3 * (1 - wall.time / tuning.wallRunMaxTime)) : 0; // upright again as you slip
             roll += (lean - roll) * ease;
             var speed = Movement.Flat(state.velocity).magnitude;
             var fast = Mathf.Sqrt(Mathf.Clamp01((speed - tuning.walkSpeed) / (tuning.maxSpeed - tuning.walkSpeed)));

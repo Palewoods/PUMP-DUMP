@@ -64,15 +64,14 @@ namespace PumpDump
         public float wallRunSpeed = 800;
         public float wallRunAccel = 2000;
         public float wallRunMinSpeed = 300;
-        public float wallRunGravity = 300;
-        [Tooltip("Fastest a run sinks")] public float wallRunFallSpeed = 30;
+        public float wallRunGravity = 900;
+        [Tooltip("How fast a run is sinking by the time you fall off")] public float wallRunFallSpeed = 420;
         [Tooltip("Upward speed is trimmed to this when a run starts")] public float wallRunRiseSpeed = 250;
-        public float wallRunMaxTime = 12;
-        public float wallHangMaxTime = 3;
+        public float wallRunMaxTime = 1.75f;
+        public float wallHangMaxTime = 2;
         [Tooltip("Height above ground needed to grab a wall")] public float wallMinHeight = 24;
         public float wallJumpPush = 550;
-        [Tooltip("Wall jumps before landing again. Negative = unlimited")] public int wallJumps = -1;
-        public float wallHopHeight = 64;
+        [Tooltip("Wall jumps before landing again")] public int wallJumps = 1;
 
         [Header("Terrain")]
         public float maxSlope = 45;
@@ -80,8 +79,6 @@ namespace PumpDump
 
         public float JumpSpeed => LaunchSpeed(gravity, jumpHeight);
         public float AirJumpSpeed => LaunchSpeed(gravity, airJumpHeight);
-        public float WallHopSpeed => LaunchSpeed(wallRunGravity, wallHopHeight);
-        public int WallJumpsPerAirtime => wallJumps < 0 ? int.MaxValue : wallJumps;
         public float MinGroundNormalY => Mathf.Cos(maxSlope * Mathf.Deg2Rad);
 
         /// Launch speed that reaches `height` (v² = 2gh).

@@ -54,14 +54,13 @@ MonoBehaviour:
   wallRunSpeed: 800
   wallRunAccel: 2000
   wallRunMinSpeed: 300
-  wallRunGravity: 300
-  wallRunFallSpeed: 30
+  wallRunGravity: 900
+  wallRunFallSpeed: 420
   wallRunRiseSpeed: 250
-  wallRunMaxTime: 12
-  wallHangMaxTime: 3
+  wallRunMaxTime: 1.75
+  wallHangMaxTime: 2
   wallMinHeight: 24
   wallJumpPush: 550
-  wallJumps: -1
-  wallHopHeight: 64
+  wallJumps: 1
   maxSlope: 45
   stepHeight: 18

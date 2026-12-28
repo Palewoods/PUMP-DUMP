@@ -8,14 +8,6 @@ namespace PumpDump
     public class Kit : ScriptableObject
     {
         [Serializable]
-        public class SheetAsset
-        {
-            public string name;
-            public Texture2D texture;
-            public TextAsset info;
-        }
-
-        [Serializable]
         public class HeldAsset
         {
             public string name;
@@ -26,7 +18,6 @@ namespace PumpDump
         public MovementTuning movement;
         public WeaponsTuning weapons;
         public HeartTuning heart;
-        public SheetAsset[] sheets;
         /// Weapons in the hands, as models: see Held.
         public HeldAsset[] held;
         public AudioClip[] sounds;
@@ -50,53 +41,6 @@ namespace PumpDump
 
         static T Find<T>(T[] all, string name) where T : UnityEngine.Object =>
             Array.Find(all, x => x.name == name) is { } found && found ? found : throw new ArgumentException($"The kit has no {name}: run PUMP&DUMP > Build kit");
-
-        static readonly Dictionary<string, Sheet> opened = new();
-
-        public Sheet Sheet(string name)
-        {
-            if (opened.TryGetValue(name, out var sheet)) return sheet;
-            var asset = Array.Find(sheets, s => s.name == name);
-            return opened[name] = new Sheet(asset.texture, JsonUtility.FromJson<Sheet.Info>(asset.info.text));
-        }
-    }
-
-    /// Animation frames packed in one picture, and where on the 640 x 360 screen they go.
-    public class Sheet
-    {
-        [Serializable]
-        public class Info
-        {
-            public int width, height, x, y, columns, count;
-            public Anim[] anims;
-        }
-
-        [Serializable]
-        public class Anim
-        {
-            public string name;
-            public int first, count;
-        }
-
-        public readonly Texture2D texture;
-        public readonly Info info;
-
-        public Sheet(Texture2D texture, Info info)
-        {
-            this.texture = texture;
-            this.info = info;
-        }
-
-        /// The frame `t` (0..1) of the way through an animation.
-        public Rect Frame(string anim, float t)
-        {
-            var a = Array.Find(info.anims, x => x.name == anim);
-            var i = a.first + Mathf.Clamp((int)(t * a.count), 0, a.count - 1);
-            float w = texture.width, h = texture.height;
-            return new Rect(i % info.columns * info.width / w, 1 - (i / info.columns + 1) * info.height / h, info.width / w, info.height / h);
-        }
-
-        public int Count(string anim) => Array.Find(info.anims, x => x.name == anim).count;
     }
 
     /// One-off sounds.

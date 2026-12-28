@@ -268,8 +268,7 @@ namespace PumpDump
                     Paint.Cover("Slab");
                     Paint.Art("Logo", 36, 12);
                     Labels();
-                    var heart = Kit.I.Sheet("Heart");
-                    Paint.Frame(heart, "beat_full", Mathf.Repeat(Time.unscaledTime * 0.8f, 1), 330, 131);
+                    Paint.Picture(Held.Portrait, 330, 131);
                     break;
                 case Screen.Levels:
                     Table("WHERE ARE THEY?");

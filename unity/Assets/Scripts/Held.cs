@@ -68,10 +68,15 @@ namespace PumpDump
         Transform flash;
         Light lamp;
         Material fire;
-        float stride, swayed, lastYaw, lastPitch;
-        Vector2 lag;
-        /// How fast you were falling, and since when, and how hard, you've been down.
-        float falling, landed = 9, thud;
+        float stride, swayed, lastYaw, lastPitch, falling;
+        /// It has weight: where it's got to and how it's turned (pitch, yaw, roll), and how fast each is changing.
+        Vector3 drift, drifting, lean, leaning;
+
+        /// The heart in your hand on the title screen, a picture of its own.
+        public static RenderTexture Portrait { get; private set; }
+        const float PortraitBeat = 1.5f, PortraitSqueeze = 4.5f;
+        Camera portrait;
+        readonly HeartRules onShow = new() { bpm = 40 };
 
         static Poses Read(string name)
         {
@@ -108,6 +113,19 @@ namespace PumpDump
             held.lamp = lamp;
             lamp.intensity = 1.5f;
             lamp.GetUniversalAdditionalLightData().renderingLayers = LitBy;
+
+            // As many pixels as it covers of the 640 x 360 screen, on nothing.
+            Portrait = new RenderTexture(310, 229, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
+            held.portrait = new GameObject("Portrait").AddComponent<Camera>();
+            held.portrait.transform.SetParent(held.transform, false);
+            held.portrait.fieldOfView = 38;
+            held.portrait.nearClipPlane = 0.5f;
+            held.portrait.farClipPlane = 200;
+            held.portrait.cullingMask = 1 << Layer;
+            held.portrait.clearFlags = CameraClearFlags.SolidColor;
+            held.portrait.backgroundColor = Color.clear;
+            held.portrait.allowHDR = false;
+            held.portrait.targetTexture = Portrait;
 
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(quad.GetComponent<Collider>());
@@ -156,6 +174,8 @@ namespace PumpDump
             var shown = game.Playing && !game.Player.SeesSelf;
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
             flash.gameObject.SetActive(false);
+            portrait.enabled = game.Menu.Current == Menu.Screen.Title;
+            if (portrait.enabled) Exhibit();
             if (!shown) return;
             lamp.color = game.Level.mood.hands;
             var weapon = Get(name);
@@ -210,6 +230,23 @@ namespace PumpDump
             fire.mainTextureOffset = new Vector2((int)(burn * 3) * 0.25f, 0);
         }
 
+        /// For its picture: beating by itself, and wrung every few beats.
+        void Exhibit()
+        {
+            var time = Time.unscaledTime;
+            onShow.sinceBeat = time % PortraitBeat;
+            onShow.sinceSqueeze = time % PortraitSqueeze;
+            lamp.color = new Color(1, 0.95f, 0.88f);
+            var heart = Get("Heart");
+            heart.root.gameObject.SetActive(true);
+            Vector3 at = new Vector3(0.7f, -0.9f + 0.12f * Mathf.Sin(time * 1.1f), 14.8f);
+            var turn = Quaternion.Euler(2 * Mathf.Sin(time * 0.7f), 4 * Mathf.Sin(time * 0.5f), 2 * Mathf.Sin(time * 0.9f)) * Turn(heart.poses.idle);
+            foreach (var paint in heart.paint) paint.SetColor("_BaseColor", Color.white);
+            Beat(heart, onShow, Color.white, ref at, ref turn);
+            heart.root.localPosition = at;
+            heart.root.localRotation = turn;
+        }
+
         /// 1 at first, then swinging to rest at 0, a little past it each time.
         static float Spring(float t, float settle, float swing) => Mathf.Exp(-settle * t) * Mathf.Cos(swing * t);
 
@@ -255,30 +292,59 @@ namespace PumpDump
             }
         }
 
-        /// It drags behind when you turn, dips when you fall and swings as you run.
+        /// It has weight: it's left behind when you turn, run, dash and fall, swings past, and settles. The turning lags the
+        /// moving, or it would all go as one stiff piece.
         void Sway(Game game, ref Vector3 at, ref Quaternion turn)
         {
             var dt = Time.deltaTime;
             var player = game.Player;
-            var speed = player.State.onGround && !player.State.sliding ? Movement.Flat(player.State.velocity).magnitude : 0;
-            stride += dt * speed / 62;
-            swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(speed / 300), dt * 6);
+            var state = player.State;
+            var running = state.onGround && !state.sliding ? Movement.Flat(state.velocity).magnitude : 0;
+            stride += dt * running / 62;
+            swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(running / 300), dt * 6);
             var pitch = player.Eye.eulerAngles.x;
-            var yawed = Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg);
-            var pitched = Mathf.DeltaAngle(lastPitch, pitch);
+            var yawed = dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg) / dt / 400, -1, 1) : 0;
+            var pitched = dt > 0 ? Mathf.Clamp(Mathf.DeltaAngle(lastPitch, pitch) / dt / 300, -1, 1) : 0;
             (lastYaw, lastPitch) = (player.Yaw * Mathf.Rad2Deg, pitch);
-            var wanted = dt > 0 ? new Vector2(Mathf.Clamp(yawed / dt * 0.012f, -4, 4), Mathf.Clamp(pitched / dt * 0.012f, -3, 3)) : Vector2.zero;
-            lag = Vector2.Lerp(lag, wanted, 1 - Mathf.Exp(-12 * dt));
-            var breath = Mathf.Sin(Time.time * 1.7f) * 0.05f;
-            var fall = player.State.onGround ? 0 : Mathf.Clamp(player.State.velocity.y / 900, -0.7f, 0.7f);
+
+            // Where it would hang if you went on like this.
+            var facing = Quaternion.Euler(0, -player.Yaw * Mathf.Rad2Deg, 0);
+            var going = Vector3.ClampMagnitude(facing * Movement.Flat(state.velocity) / 600, 2);
+            var fall = state.onGround ? 0 : Mathf.Clamp(state.velocity.y / 900, -1, 1);
+            var hang = new Vector3(-0.8f * going.x - 1.4f * yawed, 0.9f * pitched - 1.3f * fall, -0.5f * going.z);
+            var tip = new Vector3(-7 * pitched - 7 * fall, -9 * yawed, -5 * going.x - 9 * yawed);
+            if (state.sliding)
+            {
+                hang += new Vector3(-1.6f, -0.5f, -0.8f);
+                tip += new Vector3(-4, 0, 20);
+            }
+            if (state.wall is { } wall)
+            {
+                var side = (facing * wall.plane.normal).x;
+                hang += new Vector3(1.1f * side, 0.7f, -0.6f);
+                tip += new Vector3(-6, 0, -13 * side);
+            }
             // Landing drives it down.
-            landed += dt;
-            if (player.State.onGround && falling < -250) (landed, thud) = (0, Mathf.Clamp01(-falling / 1400));
-            falling = player.State.onGround ? 0 : player.State.velocity.y;
-            var down = thud * Mathf.Exp(-9 * landed) * Mathf.Sin(16 * landed);
-            var step = Mathf.Sin(stride * Mathf.PI) * swayed;
-            at += new Vector3(step * 0.45f - lag.x * 0.09f, breath - Mathf.Abs(Mathf.Cos(stride * Mathf.PI)) * 0.5f * swayed - fall * 0.8f - down * 3.5f, 0);
-            turn = Quaternion.Euler(lag.y * -0.8f + down * 14, -lag.x, -lag.x * 0.7f - step * 1.6f) * turn;
+            if (state.onGround && falling < -250)
+            {
+                var thud = Mathf.Clamp01(-falling / 1400);
+                drifting.y -= 50 * thud;
+                leaning.x += 170 * thud;
+            }
+            falling = state.onGround ? 0 : state.velocity.y;
+            for (var left = Mathf.Min(dt, 0.1f); left > 0; left -= 1 / 240f)
+            {
+                var h = Mathf.Min(left, 1 / 240f);
+                drifting += ((hang - drift) * 190 - drifting * 12) * h;
+                drift += drifting * h;
+                leaning += ((tip - lean) * 105 - leaning * 8.5f) * h;
+                lean += leaning * h;
+            }
+
+            var step = stride * Mathf.PI;
+            var breath = Mathf.Sin(Time.time * 1.7f) * 0.15f;
+            at += drift + new Vector3(Mathf.Sin(step) * 0.65f, Mathf.Sin(2 * step + 0.6f) * 0.32f, Mathf.Sin(2 * step) * 0.25f) * swayed + new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.13f, breath, 0);
+            turn = Quaternion.Euler(lean + new Vector3(Mathf.Sin(2 * step - 0.4f) * 1.6f, Mathf.Sin(step - 0.7f) * 1.8f, Mathf.Sin(step - 0.9f) * -2.6f) * swayed + new Vector3(Mathf.Sin(Time.time * 1.7f - 0.8f) * 1.1f, Mathf.Sin(Time.time * 0.9f - 0.6f) * 0.9f, Mathf.Sin(Time.time * 1.3f) * 1.2f)) * turn;
         }
     }
 }

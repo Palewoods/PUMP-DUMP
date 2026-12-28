@@ -6,8 +6,9 @@ game to play back on the real models (unity/Assets/Models/<name>.json), and pict
 import json
 
 from lib import *
+from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from weapons import BREAK, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, SHELL_ARM, TIPPED
+from weapons import BREAK, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, TIPPED
 
 STEPS = 90  # poses to a reload; the game slides between them
 MODELS_OUT = os.path.join(ROOT, "unity", "Assets", "Models")
@@ -53,7 +54,7 @@ def look(name, objs, shots):
     cam.rotation_euler = (-B((0, 0, 1))).to_track_quat("Z", "Y").to_euler()
     scene.collection.objects.link(cam)
     scene.camera = cam
-    scene.render.resolution_x, scene.render.resolution_y, scene.render.film_transparent = 960, 540, False
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.film_transparent = 640, 360, False
     scene.view_settings.view_transform = "Standard"
     strip = []
     for pose in shots:
@@ -62,12 +63,13 @@ def look(name, objs, shots):
         scene.render.filepath = path
         bpy.ops.render.render(write_still=True)
         img = bpy.data.images.load(path)
-        px = np.empty(960 * 540 * 4, dtype=np.float32)
+        px = np.empty(640 * 360 * 4, dtype=np.float32)
         img.pixels.foreach_get(px)
         bpy.data.images.remove(img)
-        strip.append(px.reshape(540, 960, 4))
-    strip += [np.zeros_like(strip[0])] * (len(strip) > 1 and len(strip) % 2)
-    rows = [np.concatenate(strip[i:i + 2], 1) for i in range(0, len(strip), 2)][::-1]
+        strip.append(px.reshape(360, 640, 4))
+    across = 4 if len(strip) > 2 else len(strip)
+    strip += [np.zeros_like(strip[0])] * (-len(strip) % across)
+    rows = [np.concatenate(strip[i:i + across], 1) for i in range(0, len(strip), across)][::-1]
     sheet = np.concatenate(rows, 0)
     img = bpy.data.images.new("sheet", sheet.shape[1], sheet.shape[0])
     img.pixels.foreach_set(sheet.ravel())
@@ -126,10 +128,62 @@ def clips(name, objs, pose):
 
 
 # Every reload is the same three efforts at the same three moments, so they feel like one man's hands: he flicks it
-# open, slams the load in, and snaps it shut. Between them nothing drifts: he winds up, and then it goes.
+# open, slams the load in, and snaps it shut. In between it never stops: each effort swings the gun into the next.
 OPEN, LOAD, SHUT = 0.15, 0.5, 0.8
 DOWN = 0.2  # when the revolver, lifted first, comes down
 PULLED = 0.74  # when the rifle's handle hits the back of its slot
+
+
+def flow(keys, t):
+    """Through every (when, pose) in one smooth sweep, never stopping at any."""
+    if t <= keys[0][0]:
+        return keys[0][1]
+    if t >= keys[-1][0]:
+        return keys[-1][1]
+    i = next(i for i in range(len(keys) - 1) if t < keys[i + 1][0])
+    near = [keys[max(0, min(len(keys) - 1, i + k))] for k in (-1, 0, 1, 2)]
+    when, rows = [k[0] for k in near], []
+    for _, m in near:
+        at, q, _ = m.decompose()
+        q = np.array(q)
+        rows.append(np.array([*at, *(q if not rows or q @ rows[-1][3:] >= 0 else -q)]))
+    span_ = when[2] - when[1]
+    leave = (rows[2] - rows[0]) / (when[2] - when[0]) if i > 0 else rows[0] * 0
+    arrive = (rows[3] - rows[1]) / (when[3] - when[1]) if i < len(keys) - 2 else rows[0] * 0
+    u = (t - when[1]) / span_
+    v = (2 * u ** 3 - 3 * u ** 2 + 1) * rows[1] + (u ** 3 - 2 * u ** 2 + u) * span_ * leave + (3 * u ** 2 - 2 * u ** 3) * rows[2] + (u ** 3 - u ** 2) * span_ * arrive
+    return Matrix.Translation(v[:3]) @ Quaternion(v[3:]).normalized().to_matrix().to_4x4()
+
+
+def heft(path, blows, seconds, steps=STEPS):
+    """Poses of something with weight, following `path`: it lags, swings past and settles, and its turning trails its
+    moving. A blow, (when, (right, up, forward, pitch, yaw, roll)), is a shove in inches and degrees a second."""
+    fine = 12
+    dt = seconds / steps / fine
+    at, q, _ = path(0).decompose()
+    going, spin, out, due = Vector(), Vector(), [], sorted(blows)
+    for k in range(steps * fine + 1):
+        t = k / (steps * fine)
+        while due and due[0][0] <= t:
+            _, (x, y, z, pitch, yaw, roll) = due.pop(0)
+            going += V(x, y, z)
+            spin += V(-pitch, yaw, -roll)
+        if k % fine == 0:
+            m = Matrix.Translation(at) @ q.to_matrix().to_4x4()
+            # Home by the end, or it would jump when the reload's over.
+            out.append(mix(m, path(1), span(t, 0.9, 1)))
+        # Reaching ahead a little makes up for how far it trails.
+        to, turned_, _ = path(min(1, t + 0.05 / seconds)).decompose()
+        going += ((to - at) * 520 - going * 27) * dt
+        at = at + going * dt
+        off = turned_ @ q.inverted()
+        if off.w < 0:
+            off.negate()
+        axis, angle = off.to_axis_angle()
+        spin += (axis * math.degrees(angle) * 330 - spin * 19) * dt
+        if spin.length > 1e-6:
+            q = (Quaternion(spin.normalized(), math.radians(spin.length * dt)) @ q).normalized()
+    return out
 
 
 def whip(t, a, b, bounce=0.2):
@@ -142,39 +196,40 @@ def whip(t, a, b, bounce=0.2):
     return 1 - bounce * math.exp(-0.9 * v) * abs(math.sin(1.5 * v))
 
 
-def effort(t, at, wind, blow, before=0.12):
-    """What the whole gun does round a blow: drawn back against it first (for as long as `before`), thrown past it,
-    shivering still. Both are (right, up, forward, pitch, yaw, roll)."""
-    u, v = (t - at + before) / before, (t - at) / 0.035
-    back = math.sin(math.pi * u ** 1.5) if 0 < u < 1 else 0
-    thrown = math.exp(-0.75 * v) * math.cos(1.5 * v) if v >= 0 else 0
-    return [w * back + b * thrown for w, b in zip(wind, blow)]
+def held(x, y, z, pitch=0, yaw=0, roll=0):
+    """Where the gun is, from the eye, and how it's turned."""
+    return place((x, y, z), turn(pitch, yaw, roll))
 
 
-def weapon(name, at, aim, muzzle, side, reload_pose, hidden=(), kick=(6, 0.4, 2.4), scale=1.0, flash=15, slam=(0, -0.5, 2.0, -8, 0, 4),
-           opening=((-0.4, 1.4, -1.2, 17, 4, -7), (0.4, -2.6, 1.0, -24, -4, 9)), closing=((0.2, -1.9, 0.6, -16, -3, 7), (0, 2.2, -1.6, 22, 3, -9)), opens=OPEN, knocks=(-1.1, -0.7, 1.2), more=()):
-    """`at`: from the eye. `aim`: (pitch, yaw, roll) degrees, all but straight ahead. `side`: the pose it's reloaded in.
-    `reload_pose(t)`: (its pieces' poses, which are out of sight). `slam`: which way loading it knocks it.
-    `opening`, `closing`: the wind-up and the blow (and how long the wind-up is). `more`: (when, wind, blow, knock, sound) of any
-    effort of its own."""
+def weapon(name, base, seconds, path, reload_pose, muzzle, blows, over, hidden=(), kick=(6, 0.4, 2.4), scale=1.0, flash=15, opens=OPEN, knocks=(-1.1, -0.7, 1.2), more=()):
+    """`path`: (when, pose) of the whole gun through its reload, `base` before and after. `reload_pose(t)`: (its pieces'
+    poses, which are out of sight, how loose each is). A loose hand (1) moves with the player, not with the gun:
+    `over` is where the gun was when its arm was modelled. `blows`: the shoves. `more`: (when, knock, sound) of any more."""
     objs = load(name)
-    base, over = place(at, turn(*aim), scale=scale), side @ Matrix.Scale(scale, 4)
-    blows = ((opens, *opening), (LOAD, (0, 0.6, -0.8, 5, 0, -2), slam), (SHUT, *closing), *(m[:3] for m in more))
+    gun = heft(lambda t: flow([(0, base), *path, (0.9, base), (1, base)], t), blows, seconds)
 
     def whole(t):
-        pieces, gone = reload_pose(t)
-        m = mix(base, over, whip(t, 0.03, opens, 0) * (1 - whip(t, SHUT + 0.02, 0.95, 0)))
-        x, y, z, pitch, yaw, roll = (sum(c) for c in zip(*(effort(t, *b) for b in blows)))
-        return place((x, y, z), turn(pitch, yaw, roll), m.translation) @ m, pieces, gone
+        pieces, gone, loose = reload_pose(t)
+        m = gun[round(t * STEPS)]
+        for n, w in loose.items():
+            if w > 0:
+                rest = base if n == "ForeHand" else over
+                pieces[n] = mix(pieces[n], m.inverted() @ rest @ pieces[n], w)
+        return m @ Matrix.Scale(scale, 4), pieces, gone
     poses = []
     for k in range(STEPS + 1):
         m, pieces, gone = whole(k / STEPS)
         poses.append({"whole": flat(m), "pieces": [{"name": n, "at": flat(pieces.get(n, Matrix.Identity(4))), "gone": n in gone} for n in objs]})
-    clips(name, objs, reload_pose)
+    clips(name, objs, lambda t: whole(t)[1:])
     # When each lands: how hard it knocks the view, and what you hear.
-    hits = [{"at": opens, "knock": knocks[0], "sound": "Open", "empty": True}, {"at": LOAD, "knock": knocks[1], "sound": "Load", "empty": False}, {"at": SHUT, "knock": knocks[2], "sound": "Close", "empty": False}] + [{"at": at, "knock": knock, "sound": sound, "empty": False} for at, _, _, knock, sound in more]
+    hits = [{"at": opens, "knock": knocks[0], "sound": "Open", "empty": True}, {"at": LOAD, "knock": knocks[1], "sound": "Load", "empty": False}, {"at": SHUT, "knock": knocks[2], "sound": "Close", "empty": False}] + [{"at": at, "knock": knock, "sound": sound, "empty": False} for at, knock, sound in more]
     write(name, idle=flat(base), scale=scale, muzzle=list(muzzle), kick=list(kick), flash=flash, hidden=list(hidden), reload=poses, hits=hits)
-    look(name, objs, [(base, {}, hidden), *(whole(t) for t in (opens * 0.65, opens + 0.03, 0.42, LOAD + 0.01, SHUT - 0.05, SHUT + 0.01))])
+    look(name, objs, [(base @ Matrix.Scale(scale, 4), {}, hidden), *(whole(k / 16) for k in range(1, 16))])
+
+
+def arc(way, far, bow=(0, 0, 0), swing=(0, 0, 0)):
+    """A hand `far` (1 all the way, 0 there) along `way`, bowed out to one side and swung from the elbow."""
+    return place(V(*way) * far + V(*bow) * math.sin(math.pi * min(1, far)), turn(*(a * far for a in swing)))
 
 
 def found(name):
@@ -196,26 +251,32 @@ def found(name):
 
 
 def shotgun(name="Shotgun"):
-    at = (5.0, -3.4, 15)
+    base = held(3.7, -4.6, 12.2, 2.5, -1.5)
+    over = place((0.6, -1.4, 19.5), turn(6, -24, 27) @ turn(3, -15, 7))
+    back = (over.to_3x3() @ rx(44)).transposed()
 
     def reload_pose(t):
         # Flicked down so hard the barrels drop by themselves, and up so hard they clap shut.
         barrels = place((0, 0, 0), rx(44 * whip(t, 0.08, OPEN, 0.3) * (1 - whip(t, SHUT - 0.07, SHUT, 0.12))), HINGE)
         # The hand comes in along its own arm, behind the open breech, and drives them at it. It stops short of the gun;
         # the shells don't.
-        come, push, leave = 1 - whip(t, 0.24, 0.39, 0), 1 - whip(t, 0.42, LOAD, 0), whip(t, LOAD + 0.02, 0.66, 0)
-        arm = SHELL_ARM.normalized()
-        shells = barrels @ place(arm * 18 * come + V(0, 0.8 * min(1, push * 3), -4.6 * push))
-        hand = barrels @ place(arm * 18 * (come + leave) + V(-3, 3.5, 0) * min(1, 6 * leave) + V(0, 0.8 * min(1, push * 3) + 0.5 * (1 - push), -max(4.6 * push, 2.1)))
-        away = whip(t, 0.02, OPEN, 0) * (1 - whip(t, 0.66, SHUT, 0))
+        come, push, leave = 1 - span(t, 0.2, 0.42), 1 - whip(t, 0.4, LOAD, 0), span(t, LOAD + 0.02, 0.72)
+        # Up from below and to the left, never back past your eye: the elbow drops as it reaches.
+        coming = arc(back @ V(-9, -17, 1), come, back @ V(-2, 5, 6)) @ (back @ turn(38 * bump(come, 0, 1)) @ back.transposed()).to_4x4()
+        shells = barrels @ place(V(0, 0.8 * min(1, push * 3), -4.6 * push)) @ coming
+        hand = barrels @ place(V(-1, 1.6, 0) * bump(leave, 0, 0.6) + V(0, 0.8 * min(1, push * 3) + 0.5 * (1 - push), -max(4.6 * push, 2.1))) @ coming @ arc(back @ V(-12, -20, 2), leave, back @ V(-3, 2, 0))
+        away = span(t, 0.0, 0.2) * (1 - span(t, 0.6, SHUT - 0.02))
         gone = [n for n, seen in (("Shells", 0.24 < t < SHUT), ("ShellHand", 0.24 < t < 0.67)) if not seen]
-        return {"Barrels": barrels, "Shells": shells, "ShellHand": hand, "ForeHand": place((-6 * away, -24 * away, -5 * away))}, gone
-    side = place((-3.4, 2.4, 3.6), turn(6, -24, 27), pivot=at) @ place(at, turn(3, -15, 7))
-    weapon(name, (3.3, -4.3, 12.5), (2.5, -1.5, 0), (0, 0.1, 31), side, reload_pose, ("Shells", "ShellHand"), kick=(11, 0.9, 5), flash=19)
+        return {"Barrels": barrels, "Shells": shells, "ShellHand": hand, "ForeHand": arc((-7, -24, -6), away, (-5, 0, -2), (-15, 0, -35))}, gone, {"Shells": span(come, 0.1, 0.7), "ShellHand": max(span(come, 0.1, 0.7), span(leave, 0.0, 0.3)), "ForeHand": span(away, 0.1, 0.8)}
+    # Tossed up, cracked over a wrist and swung across to the left; dropped low to the right, and thrown shut on the way up.
+    weapon(name, base, 1.15, [(0.07, held(4.6, -2.0, 11, 20, 4, -14)), (0.17, held(0.6, -5.0, 14.5, -16, -16, 22)), (0.31, held(-1.8, -0.4, 18, 20, -38, 44)), (0.46, over), (0.57, held(1.2, -4.0, 18, -2, -30, 20)),
+                              (0.7, held(5.0, -7.2, 12.5, -26, -4, -16)), (0.8, held(3.6, -1.0, 11.5, 24, 3, -24))], reload_pose, (0, 0.1, 31),
+           [(OPEN, (0, -50, 20, -420, -40, 160)), (LOAD, (10, -30, 60, -230, 0, 90)), (SHUT, (0, 60, -45, 460, 30, -260))], over, ("Shells", "ShellHand"), kick=(11, 0.9, 5), flash=19)
 
 
 def revolver():
-    at = (5.0, -2.3, 15)
+    base = held(2.9, -3.5, 12.6, 2, -2)
+    over = place((0.8, -1.2, 16.5), turn(16, -14, 12) @ turn(4, -17, 9))
     back = TIPPED.transposed()
     spent = [f"Spent{k}" for k in range(6)]
 
@@ -228,57 +289,69 @@ def revolver():
             a = math.radians(60 * k + 30)
             fall = back @ V((k - 2.5) * 3.4 * u + 2 * u, (21 + 2 * (k % 3)) * u - 38 * u * u, -5 * u)
             flung[spent[k]] = front @ place(V(0, 0, -3 * min(1, 3 * u)) + fall, rx((260 + 80 * k) * u), (math.cos(a) * 0.98, 0.1 + math.sin(a) * 0.98, 0.1))
-        push, come, leave = 1 - whip(t, 0.42, LOAD, 0), 1 - whip(t, 0.24, 0.41, 0.06), whip(t, LOAD + 0.04, 0.68, 0)
-        loader = front @ place(V(0, 0, -2.8 * push) + back @ V(-7 * come, -13 * come, -3 * come), back @ rx(-80 * (1 - span(t, 0.3, 0.42))) @ TIPPED, CYLINDER)  # noses up as it comes, so you see what it is
+        push, come, leave = 1 - whip(t, 0.42, LOAD, 0), 1 - span(t, 0.24, 0.42), span(t, LOAD + 0.03, 0.7)
+        bow = math.sin(math.pi * come)
+        loader = front @ place(V(0, 0, -2.8 * push) + back @ V(-7 * come - 3 * bow, -13 * come + 3 * bow, -3 * come), back @ rx(-80 * span(come, 0, 0.6)) @ rz(30 * come) @ TIPPED, CYLINDER)  # noses up as it comes, so you see what it is
         gone = set(spent) if u >= 1 or t < DOWN - 0.045 else set()
         if not 0.24 < t < 0.68:
             gone.add("Loader")
         if DOWN - 0.045 <= t < 0.24:
             gone.add("Rounds")
-        return {"Barrels": front, "Cylinder": front, "Rounds": loader if 0.24 <= t < LOAD else front, "Loader": loader @ place(V(0, 0, -1.5 * min(1, 3 * leave)) + back @ V(-9 * leave, -15 * leave, -3 * leave)), **flung}, gone
-    side = place((-4.0, 1.2, 0.5), turn(16, -14, 12), pivot=at) @ place(at, turn(4, -17, 9))
-    weapon("Revolver", (3.4, -3.9, 13.5), (2, -2, 0), (0, 1.02, 16), side, reload_pose, ("Loader", *spent), kick=(24, 1.5, 2.6), scale=0.92, flash=11, slam=(0.3, -1.6, 2.6, -20, 0, 7), opens=DOWN,
-           # Picked right up, slammed down so hard it breaks open, and flung back up so hard it shuts.
-           opening=((-0.6, 5.2, -2.6, 34, 5, -12), (0.8, -5.4, 2.2, -36, -7, 13), 0.2), closing=((0.4, -4.4, 1.6, -26, -4, 9), (-0.4, 4.6, -2.4, 40, 5, -14), 0.2), knocks=(-1.9, -1.0, 1.9))
+        return {"Barrels": front, "Cylinder": front, "Rounds": loader if 0.24 <= t < LOAD else front, "Loader": loader @ place(V(0, 0, -1.5 * min(1, 3 * leave)) + back @ V(-9 * leave, -15 * leave, -3 * leave)), **flung}, gone, {"Loader": max(span(come, 0.1, 0.7), span(leave, 0.1, 0.7)), "Rounds": span(come, 0.1, 0.7) if 0.24 <= t < LOAD else 0}
+    # Hoisted right up past your eye, slammed down across you so hard it breaks open, rolled over to be loaded, swung
+    # out low to the right and flung up so hard it shuts.
+    weapon("Revolver", base, 1.4, [(0.11, held(2.0, 2.6, 10.5, 48, 8, -22)), (0.2, held(-1.6, -5.4, 15.5, -34, -16, 18)), (0.33, held(-3.0, -0.6, 14.5, 28, -34, 34)), (0.47, over), (0.57, held(0.8, -4.2, 15.5, 0, -24, 16)),
+                                   (0.69, held(6.0, -7.0, 12.5, -34, 2, -10)), (0.8, held(3.6, 1.8, 10.5, 50, 6, -30))], reload_pose, (0, 1.02, 16),
+           [(DOWN, (-10, -90, 30, -520, -60, 200)), (LOAD, (10, -50, 60, -330, 0, 130)), (SHUT, (-10, 90, -50, 620, 60, -300))], over, ("Loader", *spent), kick=(24, 1.5, 2.6), scale=0.92, flash=11, opens=DOWN, knocks=(-1.9, -1.0, 1.9))
 
 
 def rifle(name="Rifle"):
     back = RAISED.transposed()
+    base = held(3.3, -4.0, 11.8, 2, -1.5)
+    over = place((1.6, -1.2, 17), RAISED)
 
     def reload_pose(t):
-        fore = whip(t, 0.0, 0.07, 0) * (1 - whip(t, 0.88, 0.97, 0))
+        fore = span(t, 0.0, 0.1) * (1 - span(t, 0.84, 0.95))
         # The empty magazine is rocked loose, torn out and thrown down; the next is rammed home from below.
         if t < 0.34:
             out, far = whip(t, 0.09, OPEN, 0), whip(t, OPEN, 0.31, 0)
         else:
-            out, far = 1 - whip(t, 0.42, LOAD, 0), 1 - whip(t, 0.34, 0.46, 0)
-        mag = place(V(0, -2.4 * out, 0.8 * out) + back @ V(-9 * far, -15 * far, -3 * far), rx(-26 * out - 10 * far) @ rz(-14 * far), MAG)
-        reach = 1 - whip(t, 0.01, 0.09, 0) + whip(t, LOAD + 0.02, 0.59, 0)
+            out, far = 1 - whip(t, 0.42, LOAD, 0), 1 - span(t, 0.32, 0.46)
+        bow = math.sin(math.pi * far)
+        mag = place(V(0, -2.4 * out, 0.8 * out) + back @ V(-9 * far - 1.5 * bow, -17 * far - 2 * bow, -3 * far + 3 * bow), rx(-26 * out - 24 * far) @ rz(-38 * far), MAG)
+        reach = 1 - span(t, 0.0, 0.09) + span(t, LOAD + 0.02, 0.61)
         # Then the same hand comes over the top, hooks the handle, hauls it right back and lets it fly.
         pull = whip(t, 0.66, PULLED, 0.05)
         bolt = place((0, 0, -4.2 * pull * (1 - whip(t, SHUT - 0.025, SHUT, 0.1))))
-        come, leave = 1 - whip(t, 0.52, 0.62, 0), whip(t, SHUT, 0.92, 0)
+        come, leave = 1 - span(t, 0.5, 0.63), span(t, SHUT, 0.93)
         lift = max(1 - span(t, 0.61, 0.655), span(t, SHUT - 0.025, SHUT + 0.02))  # clear of the gun before it goes sideways
         yank = place(V(0, 3.2 * lift + 6 * min(1, 3 * leave) + 4 * min(1, 3 * come), -4.2 * pull) + back @ V(-9 * come - 12 * leave, -13 * come - 13 * leave, -5 * come - 9 * leave))
-        return {"Magazine": mag, "MagazineHand": mag @ place(back @ V(-9 * reach, -14 * reach, -4 * reach)), "ForeHand": place((-6 * fore, -22 * fore, -5 * fore)), "Bolt": bolt, "BoltHand": yank}, tuple(n for n, seen in (("MagazineHand", 0.01 < t < 0.6), ("BoltHand", 0.52 < t < 0.92)) if not seen)
-    side = place((1.6, -1.2, 17), RAISED)
-    weapon(name, (3.6, -4.2, 13), (2, -1.5, 0), (0, 0.05, 27.4), side, reload_pose, ("MagazineHand", "BoltHand"), kick=(2.6, 0.3, 2.2), scale=0.9, flash=13, slam=(-0.2, 2.6, 0, 11, 0, -4),
-           more=((PULLED, (0, 0.3, 1.2, -4, 0, 2), (-0.6, 0.6, -3.2, 13, -5, -10), -0.8, "Open"),))
+        return {"Magazine": mag, "MagazineHand": mag @ place(back @ V(-9 * reach, -14 * reach, -4 * reach)), "ForeHand": arc((-7, -22, -6), fore, (-4, 0, -2), (-15, 0, -30)), "Bolt": bolt, "BoltHand": yank}, tuple(n for n, seen in (("MagazineHand", 0.01 < t < 0.6), ("BoltHand", 0.52 < t < 0.92)) if not seen), {
+            "ForeHand": span(fore, 0.1, 0.8), "Magazine": span(far, 0.1, 0.8), "MagazineHand": max(span(far, 0.1, 0.8), span(reach, 0.1, 0.8)), "BoltHand": max(span(come, 0.15, 0.8), span(leave, 0.05, 0.5))}
+    # Heaved over on its side, the magazine torn off it; up in front of your face for the next; then hauled back into
+    # your shoulder by its own handle, and let go.
+    weapon(name, base, 2, [(0.07, held(2.4, -5.4, 13, -12, -8, 10)), (0.15, place((3.2, -1.0, 15), turn(5, 4, 10) @ RAISED)), (0.27, place((0.2, -2.6, 17.5), turn(-6, -8, -10) @ RAISED)), (0.4, place((2.4, -2.0, 17), turn(4, 2, 6) @ RAISED)),
+                           (0.48, over), (0.56, place((1.8, 1.0, 16), turn(8, -4, -6) @ RAISED)), (0.65, place((2.6, -2.4, 17), turn(-6, -2, 8) @ RAISED)), (0.75, place((3.2, -1.6, 11.8), turn(9, 6, 4) @ RAISED)),
+                           (0.82, held(2.2, -3.4, 15.5, -4, -10, 14))], reload_pose, (0, 0.05, 27.4),
+           [(OPEN, (25, 35, -10, 230, 60, -160)), (LOAD, (-10, 90, 0, 330, 0, -120)), (PULLED, (-10, 20, -110, 300, -90, -190)), (SHUT, (0, -10, 90, -260, 0, 120))], over, ("MagazineHand", "BoltHand"), kick=(2.6, 0.3, 2.2), scale=0.9, flash=13,
+           more=((PULLED, -0.8, "Open"),))
 
 
 def launcher(name="Launcher"):
-    at = (7.0, -2.8, 16)
+    base = held(5.6, -4.4, 14, 2, -1.5)
+    over = held(0.6, -1.4, 23, 22, 13, -6)
 
     def reload_pose(t):
-        away = whip(t, 0.0, 0.12, 0) * (1 - whip(t, 0.62, SHUT, 0))
-        back, leave = 26 * (1 - whip(t, 0.24, LOAD, 0)), whip(t, LOAD + 0.02, 0.66, 0)
+        away = span(t, 0.0, 0.16) * (1 - span(t, 0.6, SHUT - 0.02))
+        back, leave = 26 * (1 - whip(t, 0.24, LOAD, 0)), span(t, LOAD + 0.02, 0.7)
         # The hand shoves it as far as the rim and lets it run home.
         hand = place(ROCKET_ARM.normalized() * 18 * leave + V(0, 0, -max(back, 5.5)))
         gone = [n for n, seen in (("Rocket", 0.22 < t < LOAD + 0.05), ("RocketHand", 0.22 < t < 0.67)) if not seen]
-        return {"Rocket": place((0, 0, -back)), "RocketHand": hand, "ForeHand": place((-3 * away, -16 * away, -6 * away))}, gone
-    side = place((-6.5, 1.6, 7.0), turn(20, 24, -6), pivot=at) @ place(at, turn(3, -11, 0))
-    weapon(name, (5.4, -4.9, 15), (2, -1.5, 0), (0, 1.5, 22.5), side, reload_pose, ("Rocket", "RocketHand"), scale=0.62, kick=(10, 1.0, 6), flash=20, slam=(0, 0.6, 3.6, 6, 0, 0),
-           closing=((0.2, -1.0, 0.5, -8, -2, 5), (0, 0.9, -0.8, 9, 2, -6)))
+        return {"Rocket": place((0, 0, -back)), "RocketHand": hand, "ForeHand": arc((-4, -17, -6), away, (-4, 0, -2), (-12, 0, -25))}, gone, {"ForeHand": span(away, 0.1, 0.8), "RocketHand": span(leave, 0.1, 0.8)}
+    # Heaved off the shoulder and swung across you with its mouth in the air, then hoisted back up there.
+    weapon(name, base, 2.2, [(0.08, held(6.2, -2.4, 11.5, 14, 2, -10)), (0.19, held(2.6, -5.6, 18, -8, 6, 12)), (0.32, held(-1.2, -0.6, 22.5, 28, 16, -10)), (0.47, over), (0.57, held(1.0, -4.0, 24, 10, 10, 4)),
+                             (0.69, held(6.0, -8.2, 15.5, -20, 0, 14)), (0.8, held(6.4, -2.2, 11.5, 17, -4, -14))], reload_pose, (0, 1.5, 22.5),
+           [(OPEN, (0, 40, -20, 160, 0, -90)), (LOAD, (0, 20, 110, 160, 0, 50)), (SHUT, (0, -60, -30, -190, 0, 110))], over, ("Rocket", "RocketHand"), scale=0.62, kick=(10, 1.0, 6), flash=20)
 
 
 def bladed(at, tip, edge):
@@ -293,16 +366,11 @@ def knife(name="Knife"):
     objs = load(name)
     base = bladed((5.0, -2.9, 12), (-0.3, 0.72, 0.62), (-0.55, -0.2, 0.8))  # the edge towards them, the back towards you
     # Hauled back over the shoulder, then cut right through and past. The edge leads all the way.
-    keys = [(0, base), (0.2, bladed((9, 1.5, 11), (0.72, 0.68, 0.1), (-0.4, 0.3, 0.87))), (0.36, bladed((5.5, 0.2, 14.5), (0.4, 0.4, 0.83), (-0.85, -0.2, 0.45))),
-            (0.47, bladed((0, -1.8, 16), (-0.15, 0.12, 1), (-0.95, -0.3, -0.1))), (0.58, bladed((-6, -4.2, 14), (-0.85, -0.12, 0.5), (-0.45, -0.3, -0.85))), (1, bladed((-9.5, -6.5, 11), (-0.96, -0.35, 0), (0, -0.4, -0.9)))]
-    swing = []
-    for k in range(29):
-        t = k / 28
-        (a, p), (b, q) = next(pair for pair in zip(keys, keys[1:]) if t <= pair[1][0])
-        u = (t - a) / (b - a)
-        swing.append(mix(p, q, span(u, 0, 1) if b == 0.2 else 1 - (1 - u) ** 2 if b == 1 else u))
+    keys = [(0, base), (0.2, bladed((9.5, 2.6, 10), (0.72, 0.68, 0.1), (-0.4, 0.3, 0.87))), (0.34, bladed((6, 1.6, 14), (0.45, 0.5, 0.75), (-0.8, -0.1, 0.5))), (0.44, bladed((0.5, -1.0, 16.5), (-0.15, 0.12, 1), (-0.95, -0.3, -0.1))),
+            (0.55, bladed((-6, -3.6, 14.5), (-0.85, -0.12, 0.5), (-0.45, -0.3, -0.85))), (0.72, bladed((-11, -6.5, 11), (-0.96, -0.35, 0), (0, -0.4, -0.9))), (1, bladed((-12, -13, 9), (-0.8, -0.6, 0), (0, -0.4, -0.9)))]
+    swing = [flow(keys, k / 28) for k in range(29)]
     write(name, idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing])
-    look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (5, 10, 13, 16, 20))])
+    look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (3, 6, 8, 10, 12, 14, 17))])
 
 
 def heart():

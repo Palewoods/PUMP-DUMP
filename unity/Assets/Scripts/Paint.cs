@@ -54,7 +54,7 @@ namespace PumpDump
         /// Where the mouse is, in the middle layout.
         public static Vector2 Mouse(Vector2 pixels) => new(pixels.x / Scale - (Screen.width / Scale - 640) / 2, (Screen.height - pixels.y) / Scale - (Screen.height / Scale - 360) / 2);
 
-        static void Draw(Rect at, Texture2D picture, Rect part, Color tint)
+        static void Draw(Rect at, Texture picture, Rect part, Color tint)
         {
             GUI.color = tint;
             at.position += origin;
@@ -91,7 +91,7 @@ namespace PumpDump
 
         public static void Fill(float x, float y, float w, float h, Color colour) => Draw(new Rect(x, y, w, h), Texture2D.whiteTexture, new Rect(0, 0, 1, 1), colour);
 
-        public static void Frame(Sheet sheet, string anim, float t, float x, float y) => Draw(new Rect(x, y, sheet.info.width, sheet.info.height), sheet.texture, sheet.Frame(anim, t), Color.white);
+        public static void Picture(Texture picture, float x, float y) => Draw(new Rect(x, y, picture.width, picture.height), picture, new Rect(0, 0, 1, 1), Color.white);
 
         /// A soft lamp behind glass.
         public static void Glow(float x, float y, float size, Color colour) => Draw(new Rect(x - size / 2, y - size / 2, size, size), art["Glow"], new Rect(0, 0, 1, 1), colour);

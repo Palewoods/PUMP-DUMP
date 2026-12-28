@@ -36,7 +36,7 @@ namespace PumpDump.Tests
             t.airJumps = 1; t.airJumpHeight = 40; t.airJumpRedirect = 1;
             t.wallRunSpeed = 450; t.wallRunAccel = 600; t.wallRunMinSpeed = 150; t.wallRunGravity = 150; t.wallRunRiseSpeed = 100;
             t.wallRunFallSpeed = 100000; t.wallRunMaxTime = 1.5f; t.wallHangMaxTime = 2; t.wallMinHeight = 24;
-            t.wallJumpPush = 300; t.wallJumps = 3; t.wallHopHeight = 30;
+            t.wallJumpPush = 300; t.wallJumps = 3;
             world = new GameObject("Test world");
             Block(new(-5000, -20, -5000), new(5000, 0, 5000));
         }
@@ -276,7 +276,7 @@ namespace PumpDump.Tests
         {
             SideWall();
             var s = Run(BesideWall(300), Sprint, 1, x => Assert.AreEqual(WallKind.Run, x.wall?.kind));
-            Near(300 - s.position.y, 75, 1, "free fall would drop 400");
+            Near(300 - s.position.y, 73, 2, "free fall would drop 400");
             Near(Speed(s), 450, 0.05f);
         }
 
@@ -309,7 +309,6 @@ namespace PumpDump.Tests
         public void WallJumpPushesOffAndUp()
         {
             SideWall();
-            // Looking 30° away from the wall kicks off rather than hops.
             var s = Step(Run(BesideWall(300), Sprint, 0.5f), new MoveInput { wish = Vector2.up, sprint = true, jump = true, yaw = -30 * Mathf.Deg2Rad });
             Assert.IsNull(s.wall);
             Assert.AreEqual(2, s.wallJumps);
@@ -347,22 +346,28 @@ namespace PumpDump.Tests
         }
 
         [Test]
-        public void HopsChainRunsIntoOneLongOne()
+        public void NobodyStaysOnTheWallsForEver()
         {
-            SideWall();
-            var hop = Sprint;
-            hop.jump = true;
-            var s = BesideWall(300);
-            foreach (var left in new[] { 2, 1, 0 })
+            // Two walls to bounce between, the shipped numbers, and every trick at once: jumps, dashes and grabbing hold.
+            Object.DestroyImmediate(t);
+            t = ScriptableObject.CreateInstance<MovementTuning>();
+            Block(new(20, 0, -5000), new(40, 5000, 50000));
+            Block(new(-220, 0, -5000), new(-200, 5000, 50000));
+            foreach (var hang in new[] { false, true })
             {
-                s = Run(s, Sprint, 1, x => Assert.AreEqual(WallKind.Run, x.wall?.kind));
-                s = Step(s, hop);
-                Assert.AreEqual(left, s.wallJumps);
-                Assert.IsTrue(s.velocity.y > 0 && s.wall is { time: < DT });
+                var s = Settle(Vector3.zero);
+                float highest = 0, landed = 0;
+                for (var i = 1; i < 60 * 20 && landed == 0; i++)
+                {
+                    s = Step(s, new MoveInput { wish = new(i / 40 % 2 == 0 ? 0.6f : -0.6f, 0.8f), sprint = true, jump = i % 12 == 1, dash = i % 40 == 20, hang = hang && i % 80 > 40 });
+                    highest = Mathf.Max(highest, s.position.y);
+                    if (i > 30 && s.onGround) landed = i * DT;
+                }
+                Assert.That(landed, Is.InRange(1f, 9f), "seconds in the air");
+                Assert.Less(highest, 600);
             }
-            s = Run(s, Sprint, 1.4f, x => Assert.IsNotNull(x.wall));
-            Assert.AreEqual(3, Run(s, None, 3).wallJumps, "landing refills them");
         }
+
 
         [Test]
         public void OutOfWallJumpsAJumpLetsGoAndDoubleJumps()
@@ -370,6 +375,7 @@ namespace PumpDump.Tests
             SideWall();
             var s = BesideWall(300);
             s.wallJumps = 0;
+            s.airJumps = 1;
             var hop = Sprint;
             hop.jump = true;
             s = Step(Run(s, Sprint, 0.2f), hop);
@@ -378,19 +384,15 @@ namespace PumpDump.Tests
         }
 
         [Test]
-        public void UnlimitedWallJumpsNeverRunOut()
+        public void AWallJumpGivesYourGripBackAndLettingGoDoesNot()
         {
             SideWall();
-            t.wallJumps = -1;
-            var hop = Sprint;
-            hop.jump = true;
-            var s = BesideWall(300);
-            s.wallJumps = t.WallJumpsPerAirtime;
-            for (var i = 0; i < 10; i++)
-            {
-                s = Step(Run(s, Sprint, 0.5f), hop);
-                Assert.IsTrue(s.wall is { time: < DT });
-            }
+            var s = Run(BesideWall(600), Sprint, 1);
+            Near(s.wallTime, 1, 0.05f);
+            var away = new MoveInput { wish = Vector2.left };
+            Assert.Greater(Step(s, away).wallTime, 0.9f);
+            away.jump = true;
+            Assert.AreEqual(0, Step(s, away).wallTime);
         }
 
         [Test]
@@ -406,15 +408,17 @@ namespace PumpDump.Tests
         }
 
         [Test]
-        public void LongWallRunsBarelySink()
+        public void WallRunsHoldThenSlipFasterAndFaster()
         {
             SideWall();
-            t.wallRunMaxTime = 10;
-            t.wallRunFallSpeed = 20;
-            var s = Run(BesideWall(300), Sprint, 8);
-            Assert.IsNotNull(s.wall);
-            Assert.Greater(s.position.y, 130);
+            t.wallRunGravity = 900;
+            t.wallRunFallSpeed = 400;
+            var start = BesideWall(600);
+            float first = 600 - Run(start, Sprint, 0.5f).position.y, all = 600 - Run(start, Sprint, 1.45f).position.y;
+            Assert.That(first, Is.InRange(0, 12));
+            Assert.That(all, Is.InRange(150, 220));
         }
+
 
         // ---- double jump ----
 

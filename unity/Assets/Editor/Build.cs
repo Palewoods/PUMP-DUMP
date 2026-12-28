@@ -271,7 +271,6 @@ namespace PumpDump.EditorTools
             kit.weapons = Asset(Data + "Weapons.asset", () => ScriptableObject.CreateInstance<WeaponsTuning>());
             kit.heart = Asset(Data + "Heart.asset", () => ScriptableObject.CreateInstance<HeartTuning>());
             kit.look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Data + "Look.asset");
-            kit.sheets = All<TextAsset>("Assets/Sprites", "*.json").Select(info => new Kit.SheetAsset { name = info.name, info = info, texture = Texture($"Assets/Sprites/{info.name}.png") }).ToArray();
             kit.sounds = All<AudioClip>("Assets/Audio", "*.wav");
             kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH") };
             kit.zombie = Model("Zombie");

@@ -62,6 +62,8 @@ namespace PumpDump
         public Vector3 velocity;
         public bool onGround;
         public WallContact? wall;
+        /// Seconds of grip used up. Only landing or a wall jump gives it back, so nobody stays up for ever.
+        public float wallTime;
         /// The wall last let go of. It can't be grabbed again until landing.
         public WallPlane? lastWall;
         public float coyote, jumpBuffer;
@@ -107,8 +109,6 @@ namespace PumpDump
         const float WallMaxNormalY = 0.35f;
         /// Stick away from the wall by more than this (cosine) lets go of it.
         const float WallLeaveDot = 0.6f;
-        /// Jumping with the stick further from the wall than this kicks off; less is a hop along it.
-        const float WallKickDot = 0.25f;
         /// Pull into the wall during a run, so runs follow bends. Never left in the velocity.
         const float WallStickSpeed = 30;
 
@@ -180,8 +180,9 @@ namespace PumpDump
             // Starting a run catches a fall and trims a jump, so you go along the wall, not up it.
             if (wall is { kind: WallKind.Run } && state.wall is not { kind: WallKind.Run })
                 vel.y = Mathf.Clamp(vel.y, 0, t.wallRunRiseSpeed);
-            var airJumps = ground != null || wall != null || hookedNow ? t.airJumps : state.airJumps;
-            var wallJumps = ground != null ? t.WallJumpsPerAirtime : state.wallJumps;
+            var airJumps = ground != null || hookedNow ? t.airJumps : state.airJumps;
+            var wallJumps = ground != null ? t.wallJumps : state.wallJumps;
+            var wallTime = ground != null ? 0 : wall is { } gripped ? gripped.time : state.wallTime;
 
             // Sliding. Before jumping, so a slide-hop that lands and jumps on one tick still boosts.
             var slideCooldown = Mathf.Max(state.slideCooldown - dt, 0);
@@ -205,7 +206,7 @@ namespace PumpDump
                 vel = WithFlat(vel, dir * Mathf.Min(speed, Mathf.Max(t.maxSpeed, flatSpeed)));
             }
 
-            // Jumps, in order: off (or along) a wall you're on, off the ground, off a wall you're
+            // Jumps, in order: off a wall you're on, off the ground, off a wall you're
             // touching, then a double jump. Jumping lets go of the grapple.
             if (wantsJump)
             {
@@ -219,20 +220,12 @@ namespace PumpDump
                 {
                     if (wallJumps > 0)
                     {
-                        if (t.wallJumps >= 0) wallJumps--;
+                        wallJumps--;
+                        wallTime = 0;
                         jumped = true;
-                        if (contact.kind == WallKind.Run && IsWallHop(wish, contact.plane.normal))
-                        {
-                            vel.y = t.WallHopSpeed;
-                            contact.time = 0;
-                            wall = contact;
-                        }
-                        else
-                        {
-                            vel = WallJump(vel, contact.plane.normal, t);
-                            lastWall = contact.plane;
-                            wall = null;
-                        }
+                        vel = WallJump(vel, contact.plane.normal, t);
+                        lastWall = contact.plane;
+                        wall = null;
                     }
                     else
                     {
@@ -263,7 +256,8 @@ namespace PumpDump
                     }
                     else if (touching is { } plane && wallJumps > 0)
                     {
-                        if (t.wallJumps >= 0) wallJumps--;
+                        wallJumps--;
+                        wallTime = 0;
                         vel = WallJump(vel, plane.normal, t);
                         lastWall = plane;
                         dash = null;
@@ -357,7 +351,9 @@ namespace PumpDump
                     // Drop the stick. Contact normals are never perfectly flat, so clipping can add
                     // a sliver of speed; don't let it build up.
                     vel = WithFlat(run, Vector3.ClampMagnitude(Flat(Clip(run, normal)), top));
-                    vel.y = Mathf.Max(vel.y - t.wallRunGravity * dt * 0.5f, -t.wallRunFallSpeed);
+                    // Your grip goes slowly, then all at once.
+                    var spent = on.time / t.wallRunMaxTime;
+                    vel.y = Mathf.Max(vel.y - t.wallRunGravity * dt * 0.5f, -t.wallRunFallSpeed * spent * spent);
                 }
             }
             else
@@ -379,7 +375,8 @@ namespace PumpDump
                 wall = null;
                 lastWall = null;
                 airJumps = t.airJumps;
-                wallJumps = t.WallJumpsPerAirtime;
+                wallJumps = t.wallJumps;
+                wallTime = 0;
                 if (slam is { } fell)
                 {
                     slam = null;
@@ -398,6 +395,7 @@ namespace PumpDump
                 jumpBuffer = jumpBuffer,
                 airJumps = airJumps,
                 wallJumps = wallJumps,
+                wallTime = wallTime,
                 sliding = sliding && landed != null,
                 slideCooldown = slideCooldown,
                 dash = dash,
@@ -576,7 +574,7 @@ namespace PumpDump
                         {
                             if (input.hang && time <= t.wallHangMaxTime) contact = new WallContact { kind = WallKind.Hang, plane = plane, time = time };
                         }
-                        else if (input.hang) contact = new WallContact { kind = WallKind.Hang, plane = plane };
+                        else if (input.hang && time <= t.wallHangMaxTime) contact = new WallContact { kind = WallKind.Hang, plane = plane, time = time };
                         else if (time <= t.wallRunMaxTime && canRun) contact = new WallContact { kind = WallKind.Run, plane = plane, time = time };
                     }
                     if (contact == null) lastWall = current.plane;
@@ -584,8 +582,8 @@ namespace PumpDump
                 }
 
                 if (touching is not { } found || (state.lastWall is { } last && last.SameAs(found)) || !ClearOfGround(pos, t.wallMinHeight)) return;
-                if (input.hang) contact = new WallContact { kind = WallKind.Hang, plane = found };
-                else if (canRun) contact = new WallContact { kind = WallKind.Run, plane = found };
+                if (input.hang && state.wallTime < t.wallHangMaxTime) contact = new WallContact { kind = WallKind.Hang, plane = found, time = state.wallTime };
+                else if (!input.hang && state.wallTime < t.wallRunMaxTime && canRun) contact = new WallContact { kind = WallKind.Run, plane = found, time = state.wallTime };
             }
 
             bool ClearOfGround(Vector3 pos, float distance) => !Cast(pos, Vector3.down * distance, out var hit) || !GroundUnder(hit, out _, out _);
@@ -637,8 +635,6 @@ namespace PumpDump
             else if (speed < t.wallRunSpeed) speed = Mathf.Min(speed + rate, t.wallRunSpeed);
             return dir * speed + Vector3.up * vel.y;
         }
-
-        static bool IsWallHop(Vector3 wish, Vector3 normal) => Direction(wish) is { } dir && Vector3.Dot(dir, normal) < WallKickDot;
 
         public static Vector3 WallJump(Vector3 vel, Vector3 normal, MovementTuning t) => AlongWall(vel, normal) + normal * t.wallJumpPush + Vector3.up * t.JumpSpeed;
 
