@@ -233,13 +233,28 @@ def fretted(who, fret, take):
     return y / np.abs(y).max()
 
 
-def string(midi, seconds, who="green", down=0, vibrato=0.0, slide=0.0, seed=0):
+@lru_cache(None)
+def sour(who, fret):
+    """How far out of tune a recorded note is, in semitones. They're up to a fifth of one out, and not the same way."""
+    y = fretted(who, fret, 0)[int(0.15 * RATE):int(1.1 * RATE)]
+    p, n = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 19)), 1 << 19
+    found = []
+    for h in (1, 2, 3):
+        lo, hi = (int(hz(fret) * h * k * n / RATE) for k in (0.97, 1.03))
+        top = lo + p[lo:hi].argmax()
+        found.append((p[top], 12 * np.log2(top * RATE / n / hz(fret) / h)))
+    return max(found)[1]
+
+
+def string(midi, seconds, who="green", down=0, vibrato=0.0, slide=0.0, seed=0, true=False, quick=22):
     """One note on a real instrument whose strings are tuned `down` semitones, so slacker and darker: the fret is played
     that much higher and the recording slowed to match."""
     _, _, low, high = STRINGS[who]
     fret = int(np.clip(round(midi) + down, low, high))
     y, t = fretted(who, fret, seed), time(seconds)
-    bend = vibrato * np.sin(TAU * 5.3 * t) * np.clip((t - 0.15) / 0.25, 0, 1) - slide * np.exp(-t * 22)
+    if true:
+        midi -= sour(who, fret)
+    bend = vibrato * np.sin(TAU * 5.3 * t) * np.clip((t - 0.15) / 0.25, 0, 1) - slide * np.exp(-t * quick)
     y = np.interp(np.cumsum(2 ** ((midi - fret + bend) / 12)), np.arange(len(y)), y, right=0)
     fade = min(len(y), int(0.012 * RATE))
     y[-fade:] *= np.linspace(1, 0, fade)
@@ -249,8 +264,10 @@ def string(midi, seconds, who="green", down=0, vibrato=0.0, slide=0.0, seed=0):
 # ---- the band ----
 
 class Song:
-    def __init__(self, bpm, bars, seed=7, swing=0.0, key=0, down=0):
-        """`key`: everything is played this much higher than written. `down`: how far the strings are below E."""
+    def __init__(self, bpm, bars, seed=7, swing=0.0, key=0, down=0, lilt=0.0, true=False):
+        """`key`: everything is played this much higher than written. `down`: how far the strings are below E. `lilt`: how
+        late every other sixteenth comes, in sixteenths. `true`: every recording put in tune first."""
+        self.lilt, self.true = lilt, true
         self.key, self.down = key, down
         # As near that speed as makes a length that's quick to work with.
         self.n = fft.next_fast_len(round(bars * 240 / bpm * RATE), real=True)
@@ -265,10 +282,14 @@ class Song:
         self.count += 1
         return self.count
 
+    def when(self, beat):
+        return beat + self.lilt / 4 if abs(beat * 4 % 2 - 1) < 0.01 else beat
+
     def put(self, track, sound, beat, gain=1.0, pan=0.0, loose=0.004):
         """`beat` from the start of the piece."""
         if self.swing and abs(beat % 1 - 0.5) < 0.01:
             beat += self.swing
+        beat = self.when(beat)
         at = int((beat * self.beat + self.rng.normal() * loose) * RATE) % self.n
         gain *= 1 + self.rng.normal() * 0.05
         if sound.ndim == 1:
@@ -290,7 +311,7 @@ class Song:
                     self.put(track, takes[self.rng.integers(len(takes))], bar * 4 + i * 4 / len(pattern), gain * (1 if real else {"x": 0.8, "X": 1, "o": 0.35}[c]), pan, loose)
 
     # Riffs are written a sixteenth at a time: a number is a power chord that many steps above the root, m a choked
-    # one, s a single string, . lets it ring, - stops it. `grid` 12 is a shuffle.
+    # one, s a single string (b bent up to, h hammered on without the pick), . lets it ring, - stops it. `grid` 12 is a shuffle.
     def riff(self, root, bars, *phrases, grid=16):
         """[(beat, beats, note, "", "m" or "s")]"""
         out, words = [], [w for p in phrases for w in p.split()]
@@ -299,7 +320,7 @@ class Song:
             if w == ".":
                 out[-1][1] += 4 / grid
             elif w != "-":
-                out.append([bars[0] * 4 + k * 4 / grid, 4 / grid, root + int(w.rstrip("ms")), w[-1] if w[-1] in "ms" else ""])
+                out.append([bars[0] * 4 + k * 4 / grid, 4 / grid, root + int(w.rstrip("msbh")), w[-1] if w[-1] in "msbh" else ""])
         return out
 
     def guitars(self, parts, gain=9.0, tone=0.0, amp=None):
@@ -343,6 +364,37 @@ class Song:
         x = eq(cut(x, "high", 50), ("low", 150, -1, 0.7), ("peak", 700, -5 + tone, 0.6), ("peak", 2000, 7, 0.6), ("peak", 3800, 4, 1.0))
         return cut(cut(x, "high", 48), "low", 6200, 3) * 0.32
 
+    def line(self, parts, who, vibrato=0.12):
+        """One guitar, before any amp. The hand never leaves the strings: each note rings right up to the next."""
+        dry = np.zeros((self.n, 2))
+        for beat, beats, midi, how in parts:
+            long = (self.when(beat + beats) - self.when(beat)) * self.beat + 0.018
+            play = lambda up: string(midi + up + self.key, long, who, self.down, vibrato if how and long > 0.4 else 0, 2 if how == "b" else 0, self.seed(), self.true, 9)
+            y = play(0) if how else play(0) + 0.55 * play(7) + 0.5 * play(12)
+            if how == "h":
+                y = y[int(0.05 * RATE):]
+                y[:400] *= np.linspace(0, 1, 400)
+            self.put(dry, np.stack([y, y], 1), beat, 0.6, loose=0.003)
+        return dry[:, 0]
+
+    @staticmethod
+    def wool(dry, gain=9.0):
+        """Thick and dark, all middle: the neck pickup with its tone rolled off, two soft stages of fuzz with the fizz taken
+        out between them, and a bass speaker."""
+        x = squeeze(cut(cut(dry, "high", 70), "low", 2800), -24, 3, 0.004, 0.2)
+        if FILTHY:  # a torn octave on top
+            x = x + 0.3 * cut(np.abs(cut(x, "high", 150)), "high", 250)
+            gain *= 2
+        x = cut(drive(x, gain, 0.12), "low", 3800, 1)
+        x = cut(drive(cut(x, "high", 80), 2.2), "low", 4600 if FILTHY else 3800)
+        x = eq(x, ("low", 120, 1, 0.7), ("peak", 600, 2, 0.6), ("peak", 1900, 6, 0.7))
+        return cut(cut(x, "high", 72), "low", 4800 if FILTHY else 4000, 4) * 0.5
+
+    def pair(self, parts):
+        """The same riff on two guitars, one each side."""
+        a, b = (self.wool(self.line(parts, who)) for who in ("green", "black"))
+        return np.stack([a + 0.2 * b, b + 0.2 * a], 1)
+
     def acid(self, steps, low, res, square=False, grit=3.0):
         """`steps`: a word for each sixteenth, round and round: a number of steps above e1 or - for nothing, with ! for
         an accent and ~ to slide on into the next. `low`: where the filter sits, Hz. `res`: 0..1, how near it is to howling."""
@@ -374,7 +426,7 @@ class Song:
         for beat, beats, midi, choked in parts:
             long = beats * self.beat * (0.8 if choked == "m" else 1)
             midi += self.key
-            y = string(midi - 12, long, "bass", self.down, seed=self.seed())
+            y = string(midi - 12, long, "bass", self.down, seed=self.seed(), true=self.true)
             t = time(long)
             s = np.sin(TAU * hz(midi - 12) * t) * np.minimum(1, t * 300) * np.minimum(1, (long - t) * 80) * np.exp(-t * (5 if choked == "m" else 0.8))
             self.put(dry, np.stack([y, y], 1), beat, 0.8, loose=0.004)
@@ -389,7 +441,7 @@ class Song:
         """No amp to hide behind: `notes` (beat, beats, midi, loudness)."""
         out = self.track()
         for beat, beats, midi, loud in notes:
-            self.put(out, string(midi + self.key, beats * self.beat + 0.05, who, self.down, 0.15 if slide else 0, slide, self.seed()), beat, gain * loud, pan, 0.007)
+            self.put(out, string(midi + self.key, beats * self.beat + 0.05, who, self.down, 0.15 if slide else 0, slide, self.seed(), self.true), beat, gain * loud, pan, 0.007)
         return out
 
     def bells(self, notes, kind="vibes", pan=0.0):
@@ -678,51 +730,75 @@ def title():
 
 # Somebody from accounts, on the big drum, at every ceremony. (floor tom, low tom, high tom)
 CEREMONY = ("X.....x...x.....", "....x.......x.x.", "..............ox")
+FOREST = dict(bpm=92, bars=32, down=5, lilt=0.22, true=True)  # B standard, in C sharp, so there's a step to fall below home
 
 
 def forest_calm():
-    """They've stopped the ceremony, but nobody has told the drummer, or the ones still humming in the trees."""
-    s = Song(116, 32, 61, down=5)
+    """They've stopped the ceremony, but nobody has told the drummer. C sharp minor, one chord a bar."""
+    s = Song(seed=61, **FOREST)
     d = s.track()
-    s.hits(d, KIT.heart, range(0, 32, 2), "X...............X...............", 0.9, loose=0)
+    s.hits(d, KIT.heart, range(0, 32, 2), "X...............X...............", 0.8, loose=0)
     for tom, pattern, pan in zip(reversed(KIT.toms), CEREMONY, (0.0, 0.35, -0.35)):
-        s.hits(d, tom, range(4, 32), pattern.lower().replace("x", "o"), 0.9, pan, 0.008)
-    s.hits(d, KIT.rim, range(3, 32, 4), "......o..o......", 0.3, 0.6)
-    s.hits(d, KIT.shaker, range(16, 32), "..o...o...o...o.", 0.3, -0.5)
-    # Four notes that don't settle: the second is one step too low to be friendly.
-    hands = (("c#3", "g#3", "d4", "c#4"), ("c#3", "g#3", "e4", "d4"), ("b2", "f#3", "d4", "c#4"), ("d3", "a3", "f4", "e4"))
-    clean = s.pluckies([(bar * 4 + i, 3.5, note(n), 0.8 if i == 0 else 0.55) for bar in range(32) for i, n in enumerate(hands[bar // 2 % 4])], "soft", -0.25, 0.5)
-    low = s.bass(s.riff(note("c#2") + 12, (8, 24), "0s . . . . . . . . . . . . . . .", "0s . . . . . . . . . 3s . . . 1s .", "-2s . . . . . . . . . . . . . . .", "1s . . . . . . . . . . . -2s . . ."), 4)
-    # "To-mor-row", hummed at half the speed by people who have been told to go home.
-    men = s.choir([(b, n, [m - 24, m - 12]) for b, n, m in tune(note("c#5"), at=32, stretch=2) + tune(note("c#5"), at=96, stretch=2)] + [(64 + 8 * i, 8, [note(n) for n in c.split()]) for i, c in enumerate(("c#2 g#2 c#3", "c#2 g2 d3", "b1 f#2 d3", "d2 a2 f3"))])
-    clean = eq(clean, ("peak", 260, -4, 0.8), ("high", 1100, 7, 0.7))
-    clean = clean + echo(clean, s.beat * 1.5, 0.45) * 0.45
-    dry = d * 0.8 + low * 0.35 + clean * 1.0
-    mix = dry + men * 0.5 + s.drone(note("c#2"), 0.6, 4) * 1.1 + space(d * 0.5 + clean * 0.8 + men * 0.3, 3.8, 2600, 63) * 0.6
+        s.hits(d, tom, range(8, 32), pattern.lower().replace("x", "o"), 0.8, pan, 0.008)
+    s.hits(d, KIT.ride, range(16, 32), "o.......o.......", 0.5, 0.3)
+    # Chosen to go under the jingle: every long note of it belongs to the chord it lands on.
+    home, third, sixth, seventh = "c#3 g#3 c#4 e4", "e3 b3 e4 g#4", "a2 e3 g#3 c#4", "b2 f#3 b3 d#4"
+    chords = [home, home, third, home, sixth, seventh, home, home]
+    picked = [(bar * 4 + i / 2, 3 if i == 0 else 1.8, note(chords[bar % 8].split()[k]), 0.85 if i == 0 else 0.5) for bar in range(32) for i, k in enumerate((0, 1, 2, 3, 2, 1, 2, 1))]
+    clean = eq(s.pluckies(picked, "soft", -0.2, 0.5), ("peak", 260, -4, 0.8), ("high", 1100, 6, 0.7))
+    low = cut(s.pluckies([(bar * 4, 3.9, note(chords[bar % 8].split()[0]) - 12, 1) for bar in range(8, 32)], "fingers", 0, 0.5), "low", 900)
+    jingle = tune(note("c#4"), at=64, stretch=2)
+    song = s.pluckies([(b, n * 1.05, m, 0.9) for b, n, m in jingle], "green", 0.25, 0.42, 1)
+    men = s.choir([(b, n, [m - 12]) for b, n, m in jingle])
+    clean, song = clean + echo(clean, s.beat * 0.75, 0.4) * 0.35, song + echo(song, s.beat * 1.5, 0.45) * 0.4
+    dry = d * 0.8 + low * 0.7 + clean + song
+    mix = dry + men * 0.25 + s.drone(note("c#2"), 0.7, 4) * 0.35 + space(d * 0.4 + clean * 0.7 + song * 0.8, 3.2, 3000, 63) * 0.45
     return master(mix, -20)
 
 
 def forest_fight():
-    """The same drummer, with a band behind him, going home through the trees over whoever's in the way."""
-    s = Song(116, 32, 62, down=5)  # B standard, played two steps up so there's somewhere to fall
+    """The same drummer, with a band behind him, going home through the trees over whoever's in the way.
+
+    Minor pentatonic all the way through (0 3 5 7 10), with the flat fifth (6) only ever on the way to somewhere else."""
+    s = Song(seed=62, **FOREST)
     root = note("c#2")
-    a = ("0 . 0m 0m 3s . 0m 0m 5s . 0m 0m 6s 5s 3s 1s", "0 . 0m 0m 3s . 0m 0m -2 . . . 1 . -1 .")
-    c = ("0 . . . . . . . . . . . 3s . 1s .", "-2 . . . . . . . 6s . 5s . 3s . 1s .")
-    parts = s.riff(root, (0, 16), *a) + s.riff(root, (16, 8), *c) + chug(s, root, 24, (0, 0, 3, 1, 0, 0, 6, 5), "0 . 0s 0 . 0s 0 . 0 . 0s 0 . 0s 3s .")
-    g, b = s.guitars(parts, 32, 0, s.fuzz), s.bass(parts, 10)
-    # On the drums and not the cymbals, until the second half.
-    d1, k1 = beat(s, range(0, 16), "X..xX...X..xX.x.", "....X.......X...", "", "", (0, 8), fills=(7, 15))
-    for tom, pattern, pan in zip(reversed(KIT.toms), CEREMONY, (0.0, 0.5, -0.5)):
-        s.hits(d1, tom, [b for b in range(16) if b % 8 != 7], pattern, 1.1, pan)
-    d2, k2 = beat(s, range(16, 24), "X.....x...x.....", "........X.......", "", "x...x...x...x...", (16, 18, 20, 22), fills=(23,))
-    d3, k3 = beat(s, range(24, 32), "X.xX..x.X.xX..x.", "....X..o....X..o", "", "", (24, 26, 28, 30), "X.x.X.x.X.x.X.x.", (31,))
-    k = k1 + k2 + k3
-    choir = s.choir([(64 + 4 * i, 4, [note(n) for n in c.split()]) for i, c in enumerate(("c#3 g#3 c#4 e4", "b2 f#3 b3 d4", "c#3 g3 c#4 e4", "b2 f#3 d4 f#4") * 2)], True, 1)
-    wail = [(96 + x, n, note(m)) for x, n, m in ((0, 1.5, "c#5"), (1.5, 0.5, "e5"), (2, 2, "f#5"), (4, 0.75, "g5"), (4.75, 0.75, "f#5"), (5.5, 0.5, "e5"), (6, 2, "c#5"), (8, 3, "g#5"), (11, 1, "b5"), (12, 1.5, "g#5"), (13.5, 0.5, "g5"), (14, 2, "e5"),
-                                                   (16, 1.5, "c#5"), (17.5, 0.5, "d5"), (18, 2, "e5"), (20, 0.5, "g5"), (20.5, 0.5, "f#5"), (21, 0.5, "e5"), (21.5, 0.5, "d5"), (22, 2, "c#5"), (24, 2, "g5"), (26, 2, "g#5"), (28, 4, "c#5"))]
-    lead = s.lead(tune(note("c#5"), at=32) + tune(note("c#5"), at=48) + wail, 26, 0.35, foot=32)
-    band = squeeze(g, -30, 2, 0.004, 0.1, k) * 0.68 + squeeze(b, -30, 2.5, 0.004, 0.11, k) * 0.95 + lead * 0.38
-    mix = drums(d1 + d2 + d3, k, 0.45, 1.8) * 1.3 + band + space(band, 2.2, 2400, 67) * 0.16 + choir * 0.75
+    # Ask, answer, ask, and a way back round.
+    ask, answer, turn = "0 . . . . . 0s . 3s . 0s . 5s . 3s .", "0 . . . . . 0s . 6s 5h 3s . 0s . -2 .", "3 . . . 5 . . . 3 . . -2 . . . ."
+    main = (ask, answer, ask, answer, ask, answer, ask, turn)
+    # Two stabs and a hole for the snare, taken up a fourth and home again, as in any blues.
+    stab, back = "0 . 0 - - - 3s . 5s . 6s 5h 3s . 0s .", "0 . 0 - - - 3s . 0s . -2s . 0 . . ."
+    parts = s.riff(root, (0, 8), *main) + s.riff(root, (8, 4), stab, back) + s.riff(root + 5, (12, 2), stab, back) + s.riff(root, (14, 2), stab, turn)
+    # Slow, under the jingle: the chords are the ones its long notes belong to.
+    slow = ("0 . . . . . . . . . . . . . . .", "3 . . . . . . . . . . . . . . .", "0 . . . . . . . -2 . . . . . . .", "0 . . . . . . . . . . . 0s . 3s .")
+    under = [(16 * 4 + bar * 4 + at, long, root + r + up, "s") for bar, r in enumerate((0, 3, 0, 0) * 2) for at, long, up in ((0, 1.5, 0), (1.5, 0.5, 0), *(((2, 2, -2),) if bar % 4 == 2 else ((2, 1, 7), (3, 1, 12))))]
+    again = s.riff(root, (24, 8), *main)
+    g = s.pair(parts + s.riff(root, (16, 8), *slow) + again)
+    b = s.bass(parts + under + again, 5)
+    d, sn, k = s.track(), s.track(), s.track()
+    last = (7, 15, 23, 31)
+    for bars, kick, snare, hat, ride in ((range(0, 8), "X.....x...x.....", "....X..o.o..X..o", "", "x...x...x...x..."), (range(8, 16), "X.x.....x.x.....", "....X..o....X.oo", "x.x.x.x.x.x.x.x.", ""),
+                                         (range(16, 24), "X.........x.....", "........X.......", "", "x...x...x...x..."), (range(24, 32), "X.....x.X.x....x", "....X..o.o..X..o", "", "X.x.X.x.X.x.X.x.")):
+        plain = [bar for bar in bars if bar not in last]
+        s.hits(k, KIT.kick, plain, kick, 1.5)
+        s.hits(k, KIT.kick, [bars[-1]], "X.....x...X.....", 1.5)
+        s.hits(sn, KIT.snare, plain, snare, 1.3, 0.05)
+        s.hits(sn, KIT.snare, [bars[-1]], "....X..o.xx.....", 1.3, 0.05)
+        s.hits(d, KIT.closed, bars, hat, 0.8, -0.2)
+        s.hits(d, KIT.open if bars[0] == 0 else KIT.ride, bars, ride, 0.7 if bars[0] == 0 else 1.0, 0.25)
+        s.put(d, KIT.crash[bars[0] // 8 % 2], bars[0] * 4, 0.9, -0.3)
+    for tom, pattern, pan in zip(KIT.toms, ("...........xx...", ".............xx.", "...............X"), (-0.4, 0.1, 0.5)):
+        s.hits(d, tom, last, pattern, 1.2, pan)
+    d += np.roll(sn, int(0.014 * RATE), 0)  # he's never in a hurry
+    # He says something, waits, says it again higher up.
+    solo = [(0, 1, 12), (1, 0.5, 10), (1.5, 0.5, 12), (2, 1.7, 15, "b"), (4, 0.5, 12), (4.5, 0.5, 10), (5, 0.5, 7), (5.5, 0.5, 10), (6, 1.7, 12),
+            (8, 1, 12), (9, 0.5, 10), (9.5, 0.5, 12), (10, 1.5, 17, "b"), (11.5, 0.5, 15), (12, 0.5, 12), (12.5, 0.5, 10), (13, 1, 12), (14, 0.75, 7), (14.75, 1, 10),
+            (16, 2.5, 19, "b"), (18.5, 0.5, 17), (19, 0.5, 15), (19.5, 0.5, 17), (20, 1, 15), (21, 0.5, 12), (21.5, 0.5, 10), (22, 1.7, 12),
+            (24, 0.5, 12), (24.5, 0.5, 15), (25, 0.5, 17), (25.5, 0.5, 18), (26, 1.5, 19), (27.5, 0.5, 17), (28, 1, 15), (29, 1, 17), (30, 0.75, 15), (30.75, 1.1, 10)]
+    sung = [(b0, n, m, "s") for b0, n, m in tune(note("c#4"), at=64) + tune(note("c#5"), at=80)] + [(96 + n[0], n[1], note("c#4") + n[2], n[3] if len(n) > 3 else "s") for n in solo]
+    lead = s.wool(s.line(sung, "black", 0.3), 12)
+    lead = np.stack([lead * 0.9, lead * 1.1], 1) + echo(lead, s.beat * 0.75, 0.4) * 0.3
+    band = squeeze(g, -28, 1.6, 0.006, 0.14, k) * 0.75 + squeeze(b, -28, 2, 0.006, 0.14, k) * 1.15 + lead * 0.42
+    mix = drums(d, k, 0.35, 1.3) * 1.2 + band + space(band, 1.6, 2400, 67) * 0.12
     return master(mix, -14)
 
 
