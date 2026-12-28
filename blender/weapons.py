@@ -106,7 +106,11 @@ def revolver():
     rib = slab([(3.0, 1.78, 0.1), (12.6, 1.74, 0.12), (12.6, 1.3, 0.05), (3.0, 1.3, 0.05)], -0.19, 0.19, "deepblue", 0.04)
     for z in (4.7, 6.7, 8.7):
         cut(rib, box((0, 1.53, z), (1.2, 0.16, 1.4), "black", edge=0))
-    parts += [panel(rib, 40), slab([(11.2, 1.7), (12.0, 2.06, 0.1), (12.4, 2.06, 0.05), (12.5, 1.7)], -0.06, 0.06, "deepblue", 0.02), slab([(-1.2, 1.7), (-1.2, 1.98, 0.06), (-0.5, 1.92, 0.06), (0.3, 1.74)], -0.3, 0.3, "deepblue", 0.05), box((0, 1.95, -1.18), (0.12, 0.12, 0.12), "black", edge=0)]
+    parts += [panel(rib, 40), slab([(10.9, 1.7), (12.0, 2.18, 0.12), (12.45, 2.18, 0.08), (12.55, 1.7)], -0.07, 0.07, "deepblue", 0.02)]
+    # The back sight: a leaf lying along the strap, and a thin blade standing up at the end of it with a notch to look through.
+    blade = slab([(-1.3, 1.7), (-1.3, 2.24, 0.03), (-1.08, 2.24, 0.03), (-1.08, 1.7)], -0.36, 0.36, "deepblue", 0.02)
+    cut(blade, box((0, 2.2, -1.2), (0.15, 0.2, 1), "black", edge=0))
+    parts += [panel(blade, 30), slab([(-1.3, 1.7), (-1.3, 1.88, 0.03), (0.1, 1.84, 0.05), (0.4, 1.7)], -0.24, 0.24, "deepblue", 0.03)]
     # The grip: two walnut panels, wide at the foot, with the frame showing between them.
     keys = [(0, -0.9, -2.65, 0.5, 0.8), (0, -2.0, -3.0, 0.62, 0.84), (0, -3.3, -3.5, 0.66, 0.95), (0, -4.7, -4.2, 0.74, 1.22), (0, -5.7, -4.75, 0.8, 1.45), (0, -5.95, -4.9, 0.66, 1.25)]
     parts += [rod(keys, "woodup", 16), rod([(0, y, z - 0.14, 0.2, d * 1.04) for _, y, z, _, d in keys[:-1]], "deepblue", 12)]
