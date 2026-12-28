@@ -25,10 +25,19 @@ namespace PumpDump
 
         static bool Fits(Vector3 feet) => World.PushOut(16, 72, feet + Vector3.up * 2, 0.1f).magnitude < 2;
 
+        /// The game asks for sounds by name, so a missing one would only be noticed when it's wanted.
+        [Test]
+        public void Every_sound_a_reload_asks_for_is_there([Values("Revolver", "Shotgun", "Rifle", "Launcher")] string gun)
+        {
+            foreach (var blow in Held.Blows(gun))
+                Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == gun + blow.sound), gun + blow.sound);
+        }
+
         [Test]
         public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 4)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
+            Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
             Assert.IsNotNull(Find("Calm"));
             Assert.AreEqual(Find("Calm").samples, Find("Fight").samples);
         }

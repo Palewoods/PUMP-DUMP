@@ -334,7 +334,7 @@ def rifle(name="Rifle"):
                            (0.48, over), (0.56, place((1.8, 1.0, 16), turn(8, -4, -6) @ RAISED)), (0.65, place((2.6, -2.4, 17), turn(-6, -2, 8) @ RAISED)), (0.75, place((3.2, -1.6, 11.8), turn(9, 6, 4) @ RAISED)),
                            (0.82, held(2.2, -3.4, 15.5, -4, -10, 14))], reload_pose, (0, 0.05, 27.4),
            [(OPEN, (25, 35, -10, 230, 60, -160)), (LOAD, (-10, 90, 0, 330, 0, -120)), (PULLED, (-10, 20, -110, 300, -90, -190)), (SHUT, (0, -10, 90, -260, 0, 120))], over, ("MagazineHand", "BoltHand"), kick=(2.6, 0.3, 2.2), scale=0.9, flash=13,
-           more=((PULLED, -0.8, "Open"),))
+           more=((PULLED, -0.8, "Pull"),))
 
 
 def launcher(name="Launcher"):

@@ -54,6 +54,7 @@ namespace PumpDump
         float noticed = -1;
         int number, look;
         bool alerted, respawns;
+        float criedAt = -9, walked;
         /// After you.
         public bool Angry => alerted && Alive;
 
@@ -127,7 +128,12 @@ namespace PumpDump
             alerted = true; // shooting one from behind still gets its attention
             noticed = Stare;
             Fx.I.Blood(Middle + Vector3.up * 8, direction, violent ? 26 : 9);
-            if (health > 0) return;
+            if (health > 0)
+            {
+                if (Game.I.Clock - criedAt > 0.5f) Sfx.At("Pain", Middle, 0.9f);
+                criedAt = Game.I.Clock;
+                return;
+            }
             deadFor = 0;
             windup = -1;
             if (violent || amount >= GibDamage)
@@ -142,7 +148,8 @@ namespace PumpDump
                 var away = Movement.Flat(direction);
                 if (away.sqrMagnitude > 0.01f) yaw = Mathf.Atan2(-away.x, -away.z);
                 Fx.I.Blood(Middle, direction, 34);
-                Sfx.At("Splat", Middle, 0.8f);
+                Sfx.At("Splat", Middle, 0.6f);
+                Sfx.At("Death", Middle);
             }
             Game.I.HunterDied();
         }
@@ -220,6 +227,12 @@ namespace PumpDump
 
             previous = state.position;
             state = Movement.Step(state, new MoveInput { wish = wish, yaw = yaw, jump = jump }, Slowed(), dt);
+            walked = state.onGround ? walked + Movement.Flat(state.velocity).magnitude * dt : walked;
+            if (walked > 85)
+            {
+                walked = 0;
+                if (distance < 1200) Sfx.At("Step", state.position, 0.8f, 0.12f);
+            }
             if (state.position.y < -2000)
             {
                 state = MovementState.At(post);

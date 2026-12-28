@@ -17,6 +17,8 @@ namespace PumpDump
     public class Level
     {
         public string name, blurb;
+        /// What the place sounds like when nobody's shooting: a clip.
+        public string air = "Wind";
         /// Where you start (feet), facing +Z, and where the exit pad's middle is.
         public Vector3 spawn;
         public Vector3? exit;
@@ -62,7 +64,7 @@ namespace PumpDump
             },
             new()
             {
-                name = "THE SUBURBS", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
+                name = "THE SUBURBS", air = "Night", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
                 spawn = V(0, 1, 950), exit = V(0, 0, -7050), flee = true,
                 hunters = new[]
                 {
@@ -114,7 +116,7 @@ namespace PumpDump
             },
             new()
             {
-                name = "THE FOUNDRY", blurb = "Catwalks around a furnace pit. Clear the floor and climb down into the heat.",
+                name = "THE FOUNDRY", air = "Hall", blurb = "Catwalks around a furnace pit. Clear the floor and climb down into the heat.",
                 spawn = V(0, 1, 900), exit = V(0, -PitDepth, -2850),
                 hunters = new[]
                 {

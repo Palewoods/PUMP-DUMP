@@ -46,15 +46,16 @@ namespace PumpDump
     /// One-off sounds.
     public static class Sfx
     {
-        static readonly Dictionary<string, AudioClip> clips = new();
+        /// Every take of each sound: Splat1, Splat2 and so on are all Splat.
+        static readonly Dictionary<string, List<AudioClip>> clips = new();
         static AudioSource[] flat, placed;
         static int nextFlat, nextPlaced;
 
         /// In your head.
-        public static void Play(string name, float volume = 1, float vary = 0.05f)
+        public static void Play(string name, float volume = 1, float vary = 0.05f, float wait = 0)
         {
             Ready();
-            Go(flat[nextFlat++ % flat.Length], name, volume, vary);
+            Go(flat[nextFlat++ % flat.Length], name, volume, vary, wait);
         }
 
         /// Out in the world.
@@ -66,19 +67,29 @@ namespace PumpDump
             Go(source, name, volume, vary);
         }
 
-        static void Go(AudioSource source, string name, float volume, float vary)
+        static void Go(AudioSource source, string name, float volume, float vary, float wait = 0)
         {
-            source.clip = clips[name];
+            // Never the same take twice running: the last one goes to the back.
+            var takes = clips[name];
+            var i = UnityEngine.Random.Range(0, Mathf.Max(1, takes.Count - 1));
+            source.clip = takes[i];
+            takes.RemoveAt(i);
+            takes.Add(source.clip);
             source.volume = volume;
             source.pitch = UnityEngine.Random.Range(1 - vary, 1 + vary);
-            source.Play();
+            source.PlayDelayed(wait);
         }
 
         static void Ready()
         {
             if (flat != null && flat[0]) return;
             clips.Clear();
-            foreach (var clip in Kit.I.sounds) clips[clip.name] = clip;
+            foreach (var clip in Kit.I.sounds)
+            {
+                var name = clip.name.TrimEnd('1', '2', '3', '4');
+                if (!clips.TryGetValue(name, out var takes)) clips[name] = takes = new();
+                takes.Add(clip);
+            }
             var root = new GameObject("Sounds");
             UnityEngine.Object.DontDestroyOnLoad(root);
             AudioSource Make(bool spatial)
@@ -94,8 +105,8 @@ namespace PumpDump
                 s.dopplerLevel = 0;
                 return s;
             }
-            flat = new AudioSource[16];
-            placed = new AudioSource[20];
+            flat = new AudioSource[24];
+            placed = new AudioSource[28];
             for (var i = 0; i < flat.Length; i++) flat[i] = Make(false);
             for (var i = 0; i < placed.Length; i++) placed[i] = Make(true);
         }

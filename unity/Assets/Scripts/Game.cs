@@ -50,6 +50,7 @@ namespace PumpDump
         Scene scene;
         int revives, levels;
         float untilBeat;
+        AudioSource air;
 
         void Awake()
         {
@@ -60,11 +61,9 @@ namespace PumpDump
             var volume = new GameObject("Look").AddComponent<Volume>();
             volume.isGlobal = true;
             volume.sharedProfile = Kit.I.look;
-            var wind = gameObject.AddComponent<AudioSource>();
-            wind.clip = System.Array.Find(Kit.I.sounds, s => s.name == "Wind");
-            wind.loop = true;
-            wind.volume = 0.35f;
-            wind.Play();
+            air = gameObject.AddComponent<AudioSource>();
+            air.loop = true;
+            air.volume = 0.3f;
             Player = Player.Create();
             Menu = new Menu();
             Music = gameObject.AddComponent<Music>();
@@ -125,6 +124,9 @@ namespace PumpDump
                 SceneManager.UnloadSceneAsync(old).completed += _ => Resources.UnloadUnusedAssets();
             }
             hunters.Clear();
+            var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
+            if (air.clip != sound) (air.clip = sound).LoadAudioData();
+            if (!air.isPlaying) air.Play();
             var built = Levels.Build(LevelIndex, new GameObject("Level").transform);
             Fx.Create();
             Light(Level.mood, built.lamps);
@@ -267,7 +269,7 @@ namespace PumpDump
             {
                 Heart.held = toggle && !Heart.held;
                 Weapons.drawnFor = 0;
-                Sfx.Play("Load");
+                Sfx.Play("Rip");
             }
             Heart.Drain(dt, Tier.lasts);
             Heart.sinceSqueeze += dt;

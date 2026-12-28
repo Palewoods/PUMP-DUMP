@@ -38,7 +38,7 @@ namespace PumpDump
         public void Take(WeaponKind kind)
         {
             owned[(int)kind] = true;
-            Sfx.Play("Load");
+            Sfx.Play("Take");
             if (!Game.I.Heart.held) Draw(kind);
         }
 
@@ -99,7 +99,7 @@ namespace PumpDump
             if (wanted != current)
             {
                 Draw(wanted);
-                Sfx.Play("Open");
+                Sfx.Play("Draw");
             }
             drawnFor += dt;
             sinceSwing += dt;
@@ -126,7 +126,7 @@ namespace PumpDump
                 {
                     var at = blow.at * reload;
                     if (before >= at || Gun.reloading < at) continue;
-                    Sfx.Play(blow.sound);
+                    Sfx.Play(current + blow.sound);
                     game.Player.Kick(blow.knock);
                     if (blow.empty && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
                 }
@@ -146,7 +146,10 @@ namespace PumpDump
         {
             var eye = Game.I.Player.Eye;
             for (var i = 0; i < count; i++)
+            {
                 Fx.I.Casing(current == WeaponKind.Shotgun ? "ShellCase" : "Casing", eye.TransformPoint(8 + i, -12, 18), eye.right * Random.Range(40, 130) + Vector3.up * Random.Range(110, 210) + Game.I.Player.State.velocity);
+                Sfx.Play(current == WeaponKind.Shotgun ? "Shell" : "Brass", 0.6f, 0.15f, 0.4f + i * 0.07f);
+            }
         }
 
         void Slash()
@@ -218,6 +221,7 @@ namespace PumpDump
         {
             var game = Game.I;
             Sfx.Play(current switch { WeaponKind.Revolver => "Revolver", WeaponKind.Rifle => "Automatic", _ => "Shotgun" });
+            if (current == WeaponKind.Rifle) Sfx.Play("Brass", 0.35f, 0.15f, 0.45f);
             if (current == WeaponKind.Rifle) Fx.I.Casing("Casing", eye.TransformPoint(9, -7, 20), eye.right * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
             var damage = gun.damage * game.Boosts.damage;
             var pierce = current == WeaponKind.Rifle && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;

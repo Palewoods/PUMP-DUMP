@@ -6,7 +6,7 @@ namespace PumpDump
     /// at any moment. See tools/music.py.
     public class Music : MonoBehaviour
     {
-        const float Loudest = 0.6f, Cool = 4;
+        const float Loudest = 0.45f, Cool = 4;
         /// By level.
         public static readonly string[] Sets = { "Foundry", "Suburbs", "Yard", "Rooftops", "Foundry" };
 
@@ -63,6 +63,8 @@ namespace PumpDump
             calmWall.cutoffFrequency = fightWall.cutoffFrequency = 350 * Mathf.Pow(63, open);
 
             var volume = Loudest * Settings.Music * fade * Mathf.Lerp(0.6f, 1, open);
+            // Out of the way of your own guns.
+            if (game.Playing) volume *= Mathf.Lerp(0.5f, 1, game.Weapons.sinceShot / 0.3f);
             calm.volume = volume * Mathf.Cos(Heat * Mathf.PI / 2);
             fight.volume = volume * Mathf.Sin(Heat * Mathf.PI / 2);
         }

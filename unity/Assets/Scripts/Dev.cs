@@ -67,16 +67,25 @@ namespace PumpDump
                         yield return null;
                         yield return null;
                         break;
-                    case "film": // folder, seconds: thirty pictures to every second of the game, however long they take
+                    case "film": // folder, seconds: thirty pictures to every second of the game, however long they take, and the sound to go with
+                        // them (sound.raw: 32-bit floats, stereo)
                         System.IO.Directory.CreateDirectory(words[1]);
                         Time.captureDeltaTime = 1 / 30f;
+                        AudioRenderer.Start();
+                        using (var sound = System.IO.File.Create(words[1] + "/sound.raw"))
                         for (var i = 0; i < N(2) * 30; i++)
                         {
                             yield return new WaitForEndOfFrame();
+                            using (var heard = new Unity.Collections.NativeArray<float>(AudioRenderer.GetSampleCountForCaptureFrame() * 2, Unity.Collections.Allocator.Temp))
+                            {
+                                AudioRenderer.Render(heard);
+                                sound.Write(heard.Reinterpret<byte>(4).ToArray());
+                            }
                             var frame = ScreenCapture.CaptureScreenshotAsTexture();
                             System.IO.File.WriteAllBytes($"{words[1]}/{i:000}.jpg", frame.EncodeToJPG(88));
                             UnityEngine.Object.Destroy(frame);
                         }
+                        AudioRenderer.Stop();
                         Time.captureDeltaTime = 0;
                         break;
                     case "quit": Application.Quit(); yield break;
