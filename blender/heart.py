@@ -1,5 +1,6 @@
 """Your heart, and the left hand holding it. The heart is one skin with blend shapes for each part of a beat."""
 from lib import *
+from remains import blob
 
 
 def smooth(a, b, x):
@@ -21,15 +22,15 @@ def heart():
     lung = [(0.5, 0.8, -0.75), (0.75, 1.7, -0.75), (1.15, 2.3, -0.4), (1.95, 2.45, 0.05)]
     cava = [(-1.25, 1.2, 0.15), (-1.35, 2.3, 0.15), (-1.4, 3.3, 0.1)]
     shapes = [
-        ball((0, -0.2, 0), (1.72, 1.8, 1.5), "heart", 20, 14), ball((0.5, -1.3, -0.1), (1.25, 1.35, 1.12), "heart", 18, 12), ball((0.85, -2.15, -0.12), (0.66, 0.75, 0.62), "heart", 14, 10),
-        ball((-0.72, -0.35, -0.6), (1.15, 1.45, 0.98), "heart", 18, 12),
-        ball((-1.3, 1.15, 0.05), (0.95, 0.85, 0.95), "heart", 16, 10), ball((1.2, 1.2, 0.25), (0.9, 0.7, 0.9), "heart", 16, 10),
-        ball((-1.35, 0.95, -0.85), (0.55, 0.42, 0.4), "heart", 10, 8), ball((1.5, 1.05, -0.65), (0.5, 0.34, 0.36), "heart", 10, 8),
-        tube(aorta, [0.62, 0.55, 0.56, 0.55, 0.5, 0.46], "heart", 14), tube(lung, [0.55, 0.5, 0.46, 0.42], "heart", 14), tube(cava, [0.42, 0.38, 0.4], "heart", 12),
+        blob((0, -0.2, 0), (1.72, 1.8, 1.5), "heart", 16), blob((0.5, -1.3, -0.1), (1.25, 1.35, 1.12), "heart", 16), blob((0.85, -2.15, -0.12), (0.66, 0.75, 0.62), "heart", 16),
+        blob((-0.72, -0.35, -0.6), (1.15, 1.45, 0.98), "heart", 16),
+        blob((-1.3, 1.15, 0.05), (0.95, 0.85, 0.95), "heart", 16), blob((1.2, 1.2, 0.25), (0.9, 0.7, 0.9), "heart", 16),
+        blob((-1.35, 0.95, -0.85), (0.55, 0.42, 0.4), "heart", 16), blob((1.5, 1.05, -0.65), (0.5, 0.34, 0.36), "heart", 16),
+        tube(aorta, [0.62, 0.55, 0.56, 0.55, 0.5, 0.46], "heart", exact=14), tube(lung, [0.55, 0.5, 0.46, 0.42], "heart", exact=14), tube(cava, [0.42, 0.38, 0.4], "heart", exact=14),
     ]
     for x, z in ((0.3, 0.05), (0.72, 0.15), (1.1, 0.25)):
-        shapes.append(tube([(x, 3.3, z), (x + 0.08, 4.15, z)], [0.2, 0.17], "heart", 8))
-    body = fuse(shapes, "Heart", 0.09, 2600, 5, "heart", displace=0.07)
+        shapes.append(tube([(x, 3.3, z), (x + 0.08, 4.15, z)], [0.24, 0.22], "heart", exact=10))
+    body = panel(fuse(shapes, "Heart", 0.075, 9000, 12, "heart", displace=0.03), 180)
 
     def near(line, r):
         pts = [V(*p) for p in line]
@@ -60,27 +61,28 @@ def heart():
                 p = V(*a).lerp(V(*b), k / 4) + V(rng.uniform(-0.07, 0.07), rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05))
                 pts.append(on_surface(p, r * 0.3))
         pts.append(on_surface(V(*line[-1]), 0))
-        extras.append(tube(pts, [r * lerp(1, 0.35, k / (len(pts) - 1)) for k in range(len(pts))], mat, 6))
+        extras.append(tube(pts, [r * lerp(1, 0.35, k / (len(pts) - 1)) for k in range(len(pts))], mat, exact=8))
+        panel(extras[-1], 90)
         for _ in range(branches):
             k = rng.randrange(2, len(pts) - 2)
             side = rng.choice((-1, 1))
             a = pts[k]
             vessel([a, a + V(side * 0.45, -0.35, 0), a + V(side * rng.uniform(0.6, 1.0), -rng.uniform(0.6, 1.1), 0)], r * 0.55, mat)
 
-    vessel([(0.35, 0.95, -1.5), (0.35, 0.1, -1.7), (0.6, -0.9, -1.5), (0.85, -2.0, -0.95), (0.9, -2.8, -0.2)], 0.12, "artery", 4)
-    vessel([(0.55, 0.8, -1.5), (0.6, 0.0, -1.6), (0.85, -0.9, -1.35), (1.1, -1.8, -0.8)], 0.09, "vein", 2)
-    vessel([(0.1, 0.9, -1.4), (-0.9, 0.55, -1.5), (-1.7, 0.4, -0.6), (-1.8, 0.0, 0.3)], 0.12, "artery", 3)
-    vessel([(0.7, 0.9, -1.2), (1.6, 0.55, -0.7), (1.8, 0.3, 0.3)], 0.1, "artery", 2)
-    vessel([(-1.6, 0.1, -0.7), (-1.2, -0.9, -1.2), (-0.4, -1.7, -1.2)], 0.075, "vein", 2)
-    for _ in range(26):
+    vessel([(0.35, 0.95, -1.5), (0.35, 0.1, -1.7), (0.6, -0.9, -1.5), (0.85, -2.0, -0.95), (0.9, -2.8, -0.2)], 0.13, "artery", 2)
+    vessel([(0.55, 0.8, -1.5), (0.6, 0.0, -1.6), (0.85, -0.9, -1.35), (1.1, -1.8, -0.8)], 0.1, "vein", 1)
+    vessel([(0.1, 0.9, -1.4), (-0.9, 0.55, -1.5), (-1.7, 0.4, -0.6), (-1.8, 0.0, 0.3)], 0.12, "artery", 1)
+    vessel([(0.7, 0.9, -1.2), (1.6, 0.55, -0.7), (1.8, 0.3, 0.3)], 0.1, "artery", 1)
+    vessel([(-1.6, 0.1, -0.7), (-1.2, -0.9, -1.2), (-0.4, -1.7, -1.2)], 0.08, "vein", 0)
+    for _ in range(15):
         t = rng.random()
         line = rng.choice((((0.35, 0.95, -1.5), (0.6, -0.9, -1.5)), ((0.1, 0.8, -1.5), (-1.7, 0.45, -0.7)), ((0.6, 0.85, -1.3), (1.75, 0.45, 0.1))))
         p = on_surface(V(*line[0]).lerp(V(*line[1]), t) + V(rng.uniform(-0.12, 0.12), rng.uniform(-0.12, 0.12), 0), -0.02)
         s = rng.uniform(0.12, 0.24)
-        extras.append(ball(p, (s * 1.3, s, s * 0.8), "fat", 7, 5))
+        extras.append(blob(p, (s * 1.3, s, s * 0.8), "fat", 8))
     for end, before, r in ((aorta[-1], aorta[-2], 0.36), (lung[-1], lung[-2], 0.32), (cava[-1], cava[-2], 0.3)):
         d = (V(*end) - V(*before)).normalized()
-        extras.append(cyl(V(*end) + d * 0.0, V(*end) + d * 0.08, r, "black", 10))
+        extras.append(cyl(V(*end) + d * 0.0, V(*end) + d * 0.08, r, "black", 16))
         extras.append(ring(V(*end) + d * 0.03, d, r * 1.12, 0.1, "wound"))
     body = join([body, *extras], "Heart")
 
@@ -126,13 +128,15 @@ def heart():
 
     grip = Hand((0.15, -1.05, 0), (0.25, -1, 0.1), (-0.5, -0.45, 1), (1, 0, 0.35), (1.55, 1.72), (-3.4, -3.4, 3.0), (-11.0, -11.0, -5.5), sweep=(158, 166, 162, 150), start=42,
                 thumb=(-50, -128), thumb_rise=1.9, scale=0.98, spread=0.05)
-    hand = join(grip.build("heart hand", 1700), "HeartHand")
+    hand = join(grip.build("heart hand", 3600, sewn="rotskin_b"), "HeartHand")
     grip.shape_key(hand, "Squeeze", grip.digits(0.38), grip.digits())
 
     objs = [body, hand]
     path = os.path.join(MODELS, "Heart")
-    bake([body], path, 256, 0.1, 1.2)
-    bake([hand], os.path.join(MODELS, "HeartHand"), 256, 0.1)
+    hand.location.x += 300  # or its shadow is baked into the heart, and the heart's into it
+    bake([body], path, 1024, 0.05, 0.7, [], 0.16, dusty=False)
+    bake([hand], os.path.join(MODELS, "HeartHand"), 1024, 0.07, 0.8, [], 0.16, dusty=False)
+    hand.location.x -= 300
     preview("Heart", objs, (("eye", (-2.5, -4.5, 14), 1), (0.3, 0.45, -1, 0.42), (-1, 0.3, -0.5, 0.42)))
     for o in objs:
         o.data.shape_keys.key_blocks["Squeeze"].value = 1
@@ -144,7 +148,7 @@ def heart():
 
 def ring(centre, direction, radius, thick, mat):
     right, up = frame(direction)
-    return tube([centre + right * math.cos(t) * radius + up * math.sin(t) * radius for t in [2 * math.pi * k / 12 for k in range(13)]], thick, mat, 5)
+    return tube([centre + right * math.cos(t) * radius + up * math.sin(t) * radius for t in [2 * math.pi * k / 12 for k in range(13)]], thick, mat, exact=8)
 
 
 ALL = {"heart": heart}

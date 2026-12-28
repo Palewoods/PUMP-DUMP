@@ -1,11 +1,15 @@
 """The zombie (seen in third person), the hunters, the practice dummy and the bits people come apart into.
 
-Bodies are cut-cornered boxes; faces, pockets and lapels are painted on.
+The hunters are the freight firm's collectors: a butcher, a soldier, a docker and a fisherman, each built
+to be told apart by outline alone.
 
 Characters stand on the origin facing forwards, 72 tall, already holding their gun. The game animates
 them by turning the bones.
 """
 from lib import *
+from remains import blob, bone, limp_hand
+from weapons import circle, hammer
+from weather import stamp
 
 
 def smooth(a, b, x):
@@ -45,6 +49,11 @@ def skeleton(name):
     return obj
 
 
+def portrait(name, objs):
+    """The face, close to."""
+    preview(name + "Face", objs, ((-0.35, 0.02, 1, 0.24), (0.75, 0.05, 0.75, 0.24)), 640, target=(0, 63.5, 2))
+
+
 def bind(objs, weights):
     """`weights`: a bone name, or a function from a point to {bone: weight}."""
     for obj in objs if isinstance(objs, list) else [objs]:
@@ -71,354 +80,582 @@ def torso_weights(p):
     return {"Hips": 1 - a, "Spine": a * (1 - b), "Chest": b}
 
 
-def assemble(name, parts, extra=()):
+def assemble(name, parts, extra=(), decals=()):
     """Join the bound parts, bake, attach to a skeleton and export."""
     rig = skeleton("Rig")
     body = join(parts, "Body")
     objs = [body, *extra]
-    bake(objs, os.path.join(MODELS, name), 256, 0.35, 6)
+    bake(objs, os.path.join(MODELS, name), 1024, 0.25, 4, list(decals))
     for o in objs:
         o.parent = rig
         mod = o.modifiers.new("rig", "ARMATURE")
         mod.object = rig
-    preview(name, objs, ((-0.5, 0.15, 1), (1, 0.2, 0.25), (0.4, 0.2, -1)), pad=0.86)
+    preview(name, objs, ((-0.5, 0.15, 1), (1, 0.2, 0.25), (0.4, 0.2, -1)), 640, pad=0.86)
+    portrait(name, objs)
     export(objs, name, rig)
     save_blend(name)
 
 
-class Canvas:
-    """A little painting, in linear colour. Coordinates are pixels from the top left."""
+# ---- cloth, and what's inside it ----
 
-    def __init__(self, w, h, colour):
-        self.px = np.ones((h, w, 3), dtype=np.float32) * np.array(colour, dtype=np.float32)
-        self.w, self.h = w, h
-
-    def rect(self, x, y, w, h, colour, both=False):
-        """`both`: and its mirror image."""
-        self.px[max(y, 0):y + h, max(x, 0):x + w] = colour
-        if both:
-            self.px[max(y, 0):y + h, self.w - x - w:self.w - x] = colour
-        return self
-
-    def shade(self, x, y, w, h, k, both=False):
-        self.px[max(y, 0):y + h, max(x, 0):x + w] *= k
-        if both:
-            self.px[max(y, 0):y + h, self.w - x - w:self.w - x] *= k
-        return self
-
-    def fade(self, top, bottom):
-        self.px *= np.linspace(top, bottom, self.h)[:, None, None]
-        return self
+def around(row, a, puff=0.0):
+    """A point on a body at height row[0], `a` radians round from the front. `row`: (y, half width, front, back[, how
+    far forward it leans])."""
+    y, w, f, b, *lean = row
+    s, c = math.sin(a), math.cos(a)
+    box_ = lambda v: math.copysign(abs(v) ** 0.82, v)
+    return V(box_(s) * (w + puff), y, box_(c) * ((f if c > 0 else b) + puff) + (lean[0] if lean else 0))
 
 
-def colour(mat, k=1.0):
-    return np.array(MATERIALS[mat][0]) * k
+def smoothed(keys, step):
+    """`around` rows, evenly spaced; the lean may be left out."""
+    return curve([(*k, 0)[:5] for k in keys], step)
 
 
-def face_picture(name, skin, hair, beard, mood):
-    """32 x 40 pixels for a face 9.4 wide, 12.5 high."""
-    c, dark = Canvas(32, 40, colour(skin)), colour(hair)
-    c.fade(1.06, 0.86)
-    c.shade(0, 0, 4, 40, 0.72, True).shade(4, 0, 2, 40, 0.88, True)
-    c.shade(6, 13, 8, 6, 0.5, True).shade(5, 15, 10, 4, 0.8, True)  # sockets
-    c.rect(7, 15, 6, 3, colour("eyewhite", 0.95), True).rect(9, 15, 3, 3, (0.012, 0.01, 0.01), True).rect(10, 15, 1, 1, (0.7, 0.7, 0.65), True)
-    c.rect(6, 14, 8, 1, colour(skin, 0.28), True).shade(7, 18, 6, 1, 0.62, True)
-    for k, (x, y, w) in enumerate(((5, 11, 4), (8, 12, 6))) if mood else (((5, 12, 9),) and enumerate(((5, 12, 9),))):  # brows
-        c.rect(x, y, w, 2, dark, True)
-    c.shade(14, 14, 4, 11, 1.18).shade(13, 23, 6, 2, 0.6).shade(13, 14, 1, 10, 0.75).shade(18, 14, 1, 10, 0.68)  # nose
-    c.shade(8, 24, 3, 8, 0.82, True)  # cheeks
-    if beard:
-        c.rect(4, 24, 4, 16, dark, True).rect(7, 27, 18, 2, dark).rect(6, 32, 20, 8, dark).rect(5, 28, 4, 8, dark, True).shade(5, 30, 22, 10, 1.25)
-    else:
-        c.shade(6, 27, 20, 12, 0.86)
-    c.rect(11, 29, 10, 1, (0.03, 0.01, 0.01)).rect(11, 30, 10, 2, colour("lips")).shade(12, 32, 8, 1, 0.7)
-    c.rect(0, 0, 32, 5, dark).rect(0, 5, 4, 12, dark, True)
-    return picture(name, c.px, (0, 64), (9.4, 12.5))
+def trunk(keys, mat, sides=16, step=1.8, folds=0.0, seed=0):
+    """A closed body part, smooth all the way up."""
+    rows = smoothed(keys, step)
+    ripple = lambda y, a: folds * math.sin(y * 1.3 + 2.2 * math.sin(a * 2 + seed)) * (0.6 + 0.4 * math.sin(a * 3 + seed))
+    return panel(loft([[around(r, math.tau * k / sides, ripple(r[0], math.tau * k / sides)) for k in range(sides)] for r in rows], mat, 0), 60)
 
 
-def jacket_picture(name, jacket, front):
-    """40 x 44 pixels for a chest 23 wide, 25 high."""
-    base, web = colour(jacket), colour("webbing")
-    c = Canvas(40, 44, base).fade(1.12, 0.8)
-    c.shade(0, 0, 4, 44, 0.7, True)
-    if front:
-        c.rect(19, 6, 2, 38, base * 0.42).rect(20, 6, 1, 38, base * 1.5)
-        for k in range(5):  # open collar, down to the shirt
-            c.rect(15 + k, 2 * k, 10 - 2 * k, 2, (0.05, 0.04, 0.035)).rect(13 + k, 2 * k, 2, 3, base * 1.55, True)
-        for y in (14, 29):
-            c.rect(6, y, 10, 9, base * 0.86, True).rect(6, y, 10, 3, base * 1.25, True).rect(6, y + 3, 10, 1, base * 0.4, True).rect(6, y + 9, 10, 1, base * 0.4, True).rect(10, y + 2, 2, 1, colour("brass"), True)
-        c.rect(3, 0, 3, 44, web, True).rect(3, 0, 1, 44, web * 0.5, True)
-        c.rect(3, 12, 3, 2, colour("steel", 0.8), True)
-    else:
-        c.rect(19, 0, 1, 44, base * 0.55).rect(8, 0, 3, 44, web, True).rect(8, 0, 1, 44, web * 0.5, True).shade(12, 12, 16, 2, 0.72).shade(12, 28, 16, 2, 0.75)
-    return picture(name, c.px, (0, 46.5), (23, 25))
+def shell(keys, gap, mat, thick=0.6, columns=22, step=1.8, puff=None):
+    """Cloth wrapped round a body but open down the front. `gap(y)`: radians each side of the middle."""
+    rows = smoothed(keys, step)
+    verts, n = [], columns
+    for r in rows:
+        g = gap(r[0])
+        for k in range(n):
+            a = lerp(g, math.tau - g, k / (n - 1))
+            verts.append(around(r, a, puff(r[0], a) if puff else 0))
+    faces = [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(len(rows) - 1) for k in range(n - 1)]
+    return thicken(make("shell", verts, faces, mat), thick)
 
 
-def facing(obj, mat, depth):
-    """Repaint the faces that look forwards (depth 1) or backwards (-1)."""
-    obj.data.materials.append(material(mat))
-    for p in obj.data.polygons:
-        if -p.normal.y * depth > 0.72:
-            p.material_index = len(obj.data.materials) - 1
-    return obj
+def thicken(obj, thick):
+    out = sum((f.center - sum((v.co for v in obj.data.vertices), Vector()) / len(obj.data.vertices)).dot(f.normal) for f in obj.data.polygons)
+    if out < 0:
+        obj.data.flip_normals()
+    mod = obj.modifiers.new("thick", "SOLIDIFY")
+    mod.thickness = thick
+    activate(obj)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return panel(obj, 55)
 
 
-def legs(mat, boot, wide=1.0):
-    parts = []
-    hips = prism([((0, 31.5, 0), 6.4, 4.6, 0.3), ((0, 35, 0), 8.6 * wide, 5.4, 0.3), ((0, 40, 0), 8.0 * wide, 5.0, 0.3)], mat)
-    bind(hips, "Hips")
-    parts.append(hips)
+def sleeve(points, radii, mat, sides=12, folds=0.35, seed=0):
+    """An arm or leg of cloth. It creases on the inside of a bend, slantwise, and hangs plain everywhere else."""
+    pts = [V(*p) for p in points]
+    rows = curve([(i, *p, r) for i, (p, r) in enumerate(zip(pts, radii))], 0.16)
+    bends = [(i, ((pts[i - 1] - pts[i]).normalized() + (pts[i + 1] - pts[i]).normalized())) for i in range(1, len(pts) - 1) if (pts[i] - pts[i - 1]).angle(pts[i + 1] - pts[i]) > 0.12]
+    rings = []
+    for k, (t, x, y, z, r) in enumerate(rows):
+        ahead = V(*rows[min(k + 1, len(rows) - 1)][1:4]) - V(*rows[max(k - 1, 0)][1:4])
+        right, above = frame(ahead, (0.3, 0.2, 1))
+        ring_ = []
+        for j in range(sides):
+            a = math.tau * j / sides
+            out = right * math.cos(a) + above * math.sin(a)
+            crease = 0
+            for i, inside in bends:
+                inner = max(0, 0.25 + 0.75 * out.dot(inside.normalized()))
+                crease += folds * inner * math.exp(-((t - i) / 0.3) ** 2) * math.sin((t - i) * 17 + 1.6 * math.sin(a + seed))
+            ring_.append(V(x, y, z) + out * (r + crease + 0.12 * math.sin(2 * a + t * 2.2 + seed)))
+        rings.append(ring_)
+    return panel(loft(rings, mat, 0), 75)
+
+
+def flat(points, x0, x1, mat, edge=0.15):
+    return chamfer(plate(rounded(points, 2), x0, x1, mat), edge, 1)
+
+
+def boot(c, mat="boot"):
+    """One boot at x = c, toe forwards: heel, instep, a bulled toecap, laces and a thick welted sole."""
+    ring_ = lambda z, w, top, low=0.9: [(c + math.cos(t) * w, max(low, lerp(low, top, 0.5) + math.sin(t) * (top - low) * 0.5 * (1 if math.sin(t) > 0 else 1.4)), z) for t in (math.tau * (k + 0.5) / 12 for k in range(12))]
+    foot = panel(loft([ring_(*r) for r in curve(((-4.2, 2.0, 4.6), (-3.4, 2.7, 6), (0, 2.8, 6.2), (2.4, 2.9, 4.9), (5, 3.3, 4.1), (7.4, 2.9, 3.6), (8.6, 1.5, 2.4)), 1.3)], mat, 0), 60)
+    sole = loft([[(c + x * k, y, z) for x, z in ((-2.4, -4.6), (2.4, -4.6), (2.9, -2), (2.7, 0.8), (3.5, 4.6), (2.9, 7.8), (1.2, 9.2), (-1.2, 9.2), (-2.9, 7.8), (-3.5, 4.6), (-2.7, 0.8), (-2.9, -2))] for y, k in ((0, 1), (1.1, 1.03), (1.25, 0.96))], "rubber", 0)
+    shaft = trunk(((4.2, 2.9, 3.0, 3.4, -0.6), (6.5, 3.0, 3.0, 3.2, -0.6), (10.4, 3.4, 3.6, 3.6, -0.7)), mat, 12, 1.6)
+    moved(shaft, by=(c, 0, 0))
+    rim = trunk(((9.9, 3.7, 3.9, 3.9, -0.7), (10.9, 3.7, 3.9, 3.9, -0.7)), mat, 12, 1)
+    moved(rim, by=(c, 0, 0))
+    laces = [box((c, 5.2 + k * 1.35, 2.9 - k * 0.1 if k else 3.0), (2.6, 0.4, 0.5), "canvas", rot=rz(14 * (-1) ** k), edge=0) for k in range(4)]
+    return [shaft, rim], [foot, sole], laces
+
+
+def legs(mat, boots="boot", wide=1.0, folds=0.35):
+    hips = trunk(((30.5, 3.6 * wide, 3.6, 3.8), (33, 7.4 * wide, 4.8, 5.4), (36.5, 8.3 * wide, 5.2, 5.6), (40.5, 7.8 * wide, 4.8, 5.0)), mat, 16, 2)
+    parts = [bind(hips, "Hips")]
     for side, x in (("L", -1), ("R", 1)):
-        c = 4.6 * x
-        thigh = prism([((c, 35.5, 0), 4.2 * wide, 4.7, 0.3), ((c, 27, 0.4), 4.1 * wide, 4.3, 0.3), ((c * 1.05, 19.4, 0.9), 3.3 * wide, 3.5, 0.3), ((c * 1.05, 17.2, 0.6), 3.1 * wide, 3.2, 0.3)], mat)
-        shin = prism([((c * 1.05, 20.6, 0.9), 3.0 * wide, 3.3, 0.3), ((c * 1.05, 14, -0.4), 3.4 * wide, 3.7, 0.3), ((c * 1.05, 7.4, -0.6), 2.9 * wide, 3.0, 0.3)], mat)
-        pad = hull([(c * 1.05 + dx, y, z) for dx in (-2.2, 2.2) for y, z in ((22, 3.6), (17, 3.4), (20.8, 5.2), (18.2, 5.0))], boot)
-        bind(thigh, lambda p, s=side: {"Hips": 0.4 * smooth(33, 36, p.y), "Thigh" + s: 1 - 0.4 * smooth(33, 36, p.y)})
-        bind([shin, pad], "Shin" + side)
-        c *= 1.05
-        top = prism([((c, 9.6, -0.7), 3.5, 3.7, 0.3), ((c, 4.4, -0.6), 3.0, 3.4, 0.3)], boot)
-        toe = hull([(c + dx, y, z) for dx, y, z in ((-2.7, 0, -4), (2.7, 0, -4), (-2.6, 5, -3.6), (2.6, 5, -3.6), (-2.7, 5.2, 1.4), (2.7, 5.2, 1.4), (-3.1, 0, 5), (3.1, 0, 5), (-2.6, 2.7, 5.4), (2.6, 2.7, 5.4), (-1.7, 0, 8), (1.7, 0, 8), (-1.6, 1.9, 7.6), (1.6, 1.9, 7.6))], boot)
-        sole = box((c, 0.35, 1.8), (6.0, 0.9, 12), "rubber")
-        bind(top, "Shin" + side)
-        bind([toe, sole], "Foot" + side)
-        parts += [thigh, shin, pad, top, toe, sole]
+        c = 4.7 * x
+        leg = sleeve([(c * 0.98, 36, 0), (c, 28, 0.5), (c * 1.04, 20, 1.2), (c * 1.04, 13, -0.4), (c * 1.04, 8.6, -0.7)], [4.3 * wide, 4.1 * wide, 3.5 * wide, 3.7 * wide, 4.0 * wide], mat, 12, folds, x)
+        bind(leg, leg_weights)
+        shaft, foot, laces = boot(4.9 * x, boots)
+        bind([*shaft, *laces], "Shin" + side)
+        bind(foot, "Foot" + side)
+        parts += [leg, *shaft, *foot, *laces]
     return parts
 
 
-def limb(shoulder, elbow, wrist, mat, thick, cuff=None):
-    """A sleeve: square upper arm, forearm that starts wider than it ends, and a shoulder cap."""
+def limb(shoulder, elbow, wrist, mat, thick, cuff=None, seed=0, bare=None):
+    """Sleeve from the shoulder down, with a rounded cap. `bare`: skin from the elbow on, sleeve rolled up."""
     s, e, w = V(*shoulder), V(*elbow), V(*wrist)
-    out = 1 if s.x > 0 else -1
-    parts = [prism([(s + V(-out * 0.8, 1.4, 0), thick * 1.18, thick * 1.2, 0.3), (s.lerp(e, 0.45), thick * 1.06, thick * 1.1, 0.3), (s.lerp(e, 1.04), thick * 0.88, thick * 0.92, 0.3)], mat),
-             prism([(e.lerp(w, -0.12), thick * 0.92, thick * 0.96, 0.3), (e.lerp(w, 0.35), thick * 1.02, thick * 1.0, 0.3), (w, thick * 0.78, thick * 0.78, 0.3)], mat),
-             hull([s + V(out * dx, dy, dz) for dx, dy, dz in ((-3, 3.0, 2.6), (-3, 3.0, -2.6), (2.6, 2.2, 2.6), (2.6, 2.2, -2.6), (3.6, -2.6, 2.8), (3.6, -2.6, -2.8), (-3, -2, 3.4), (-3, -2, -3.4))], mat)]
+    out = V(1 if s.x > 0 else -1, 0, 0)
+    pts = [s - out * 4.2 + V(0, -0.6, 0), s + V(0, 0.2, 0), s.lerp(e, 0.55), e, e.lerp(w, 0.5), w]
+    radii = [thick * 0.7, thick * 1.14, thick * 1.04, thick * 1.02, thick * 0.96, thick * 0.86]
+    if bare:
+        parts = [sleeve(pts[:4] + [e.lerp(w, 0.16)], radii[:4] + [thick * 1.08], mat, 12, 0.3, seed), panel(tube([e.lerp(w, 0.02), e.lerp(w, 0.3), e.lerp(w, 0.62), e.lerp(w, 1.0)], [thick * 0.84, thick * 0.96, thick * 0.78, thick * 0.6], bare, exact=12), 80)]
+        parts.append(panel(tube([e.lerp(w, 0.1), e.lerp(w, 0.27)], [thick * 1.2, thick * 1.16], mat, exact=12), 50))
+        return parts
+    parts = [sleeve(pts, radii, mat, 12, 0.32, seed)]
     if cuff:
         d = (w - e).normalized()
-        parts.append(prism([(w - d * 1.4, thick * 0.96, thick * 0.96, 0.3), (w + d * 0.3, thick * 0.98, thick * 0.98, 0.3)], cuff))
+        parts.append(panel(lathe(w - d * 2.4, w + d * 0.5, [(0, thick * 1.0), (0.05, thick * 1.12), (2.7, thick * 1.24), (2.9, thick * 1.1), (2.7, thick * 0.6)], cuff, exact=12), 50))
     return parts
+
+
+# ---- heads ----
+
+def bump(p, at, wide, push):
+    d = (p - V(*at)).length / wide
+    return push * math.exp(-d * d)
+
+
+def head(skin, wide=1.0, jaw=1.0, nose=1.0, brow=0.4, dead=False, hair=None, long=1.0):
+    """A face you could pick out of a line-up: heavy brow, sunk eyes, big nose. About 9 wide, chin at 59.5."""
+    keys = ((58.9, 1.6 * jaw, 3.9, 1.2, 0.9), (59.6, 2.9 * jaw, 4.5, 2.2, 0.6), (61.3, 3.9 * jaw, 4.7, 3.6, 0.3), (63.6, 4.35 * wide, 4.6, 4.6), (66.2, 4.5 * wide, 4.7, 5.2), (68.8, 4.4 * wide, 4.4, 5.3), (71.0, 3.3 * wide, 3.0, 4.2, -0.2), (72.0, 1.4, 1.3, 2.0, -0.4))
+    skull = trunk(keys, skin, 28, 0.62)
+    for v in skull.data.vertices:
+        p = V(-v.co.x, v.co.z, -v.co.y)
+        if p.z > 0:
+            q = V(abs(p.x), p.y, p.z)
+            deep = 1.5 if dead else 1.05
+            z = -bump(q, (1.95, 65.0, 4.6), 1.25, deep) + bump(q, (1.9, 66.7, 4.5), 1.0, 0.75) + bump(q, (0, 66.4, 4.8), 1.2, 0.5) + bump(q, (3.1, 63.2, 3.6), 1.2, 0.2 if dead else 0.75) - bump(q, (2.9, 61.6, 3.8), 1.2, 1.1 if dead else 0.25) + bump(q, (0, 59.6, 5.0), 1.3, 0.7) - bump(q, (0, 60.5, 5.2), 0.55, 0.25)
+            v.co.y -= z
+    parts = [bind(panel(skull, 180), "Head")]
+    face = []
+    if dead:  # the nose has gone, and so have the lips
+        face += [hull([(0, 64.3, 4.9), (-0.75, 62.7, 4.8), (0.75, 62.7, 4.8), (0, 63.4, 3.6)], "black")]
+        face += [chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((2.3, 62.0, 4.6), (2.0, 60.0, 5.0), (2.4, 62.0, 2.4), (2.2, 60.0, 2.4), (0.8, 62.2, 5.5), (0.8, 59.9, 5.6))], "gore"), 0.15, 1)]
+        for row, y in ((0, 61.65), (1, 60.5)):
+            face += [chamfer(box((x * 0.82, y, 5.72 - abs(x) * 0.34), (0.7, 0.95, 0.55), "enamel", rot=ry(x * 14), edge=0), 0.1, 1) for x in (-2, -1, 0, 1, 2)]
+    else:
+        n = nose
+        face += [panel(loft([[(math.cos(t) * w, y, z + math.sin(t) * d) for t in (math.tau * k / 10 for k in range(10))] for y, w, d, z in curve(((62.0, 0.5, 0.4, 5.1), (62.5, 1.25 * n, 1.2 * n, 5.3), (63.2, 1.15 * n, 1.35 * n, 5.35), (64.6, 0.62 * n, 0.85, 4.9), (66.2, 0.55, 0.5, 4.8)), 0.42)], skin, 0), 80)]
+        face += [panel(hull([(x * 0.45 * n, 62.3, 5.95), (x * 0.9 * n, 62.25, 5.5), (x * 0.55 * n, 62.2, 5.2)] + [(x * 0.6 * n, 62.5, 5.6)], "black"), 90) for x in (-1, 1)]
+        face += [chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((1.75, 61.15 - 0.2, 4.7), (0.0, 61.35, 5.55), (0.0, 61.05, 5.5), (1.6, 60.8, 4.6), (0, 61.2, 4.6))], "black"), 0.05, 1)]
+        face += [panel(tube([(-1.5, 60.8, 4.75), (-0.7, 60.68, 5.35), (0.7, 60.68, 5.35), (1.5, 60.8, 4.75)], [0.16, 0.36, 0.36, 0.16], "lips", up=(0, 1, 0), exact=6), 90)]
+    for x in (-1, 1):
+        if dead:
+            face += [blob((x * 1.95, 65.0, 3.7), (1.15, 0.95, 0.6), "black", 10), blob((x * 1.9, 65.0, 4.25), (0.66, 0.56, 0.4), "glow_eye", 8)]
+        else:
+            face += [blob((x * 1.9, 65.0, 3.75), (1.0, 0.78, 0.85), "eyewhite", 10), blob((x * 1.75, 64.95, 4.42), (0.4, 0.42, 0.24), "black", 8)]
+            lid = [panel(hull([(x * (1.9 + dx), 65.0 + dy + brow * 0.35 * dx, 3.95 + dz) for dx, dy, dz in ((-1.1, 0.2, 0.5), (1.15, 0.2, 0.2), (-1, 0.85, 0.75), (1.0, 0.85, 0.35), (0, 0.32, 0.92), (0, 0.95, 0.9))], skin), 70)]
+            face += lid
+            if hair:
+                face += [panel(tube([(x * 0.7, 66.15 - brow * 0.5, 5.5), (x * 1.9, 66.55, 5.35), (x * 3.4, 66.35 + brow * 0.2, 4.1)], [(0.42, 0.3), (0.5, 0.36), (0.24, 0.2)], hair, up=(0, 0, 1), exact=6), 80)]
+        face += [panel(hull([(x * (4.3 * wide + dx), 64.0 + dy, -0.2 + dz) for dx, dy, dz in ((0, 1.3, 0.5), (0, -1.2, 0.7), (0.9, 1.5, -0.6), (1.0, 0.4, -1.0), (0.5, -1.3, -0.2), (0, 1.0, -0.6), (0, -0.6, -0.6))], skin), 70)]
+    neck = trunk(((55, 3.2, 3.0, 3.2, -0.8), (57.5, 2.9, 2.7, 3.0, -0.5), (61, 2.9, 2.9, 3.4, -0.2)), skin, 12, 1.5)
+    return parts + bind(face, "Head") + [bind(neck, "Head")]
+
+
+def brim(keys, mat, front=0.0, side_=0.0, thick=0.5, n=22):
+    """A hat's brim. `keys`: (radius, height); `front` how far it dips, `side_` how far it curls up."""
+    verts = []
+    for r, y in keys:
+        k = ((r - keys[0][0]) / (keys[-1][0] - keys[0][0])) ** 1.5
+        verts += [V(math.sin(a) * r, y - front * k * max(0, math.cos(a)) ** 2 + side_ * k * math.sin(a) ** 2 - front * 0.25 * k * max(0, -math.cos(a)), math.cos(a) * r * 1.1 - 0.2) for a in (math.tau * i / n for i in range(n))]
+    faces = [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(len(keys) - 1) for i in range(n)]
+    obj = make("brim", verts, faces, mat)
+    if sum(p.normal.z for p in obj.data.polygons) < 0:
+        obj.data.flip_normals()
+    mod = obj.modifiers.new("thick", "SOLIDIFY")
+    mod.thickness = thick
+    activate(obj)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    return panel(obj, 60)
+
+
+def in_gun(at, along):
+    """Turns parts made pointing down z, at the origin, into place."""
+    side, up = frame(along)
+    turn_ = Matrix((side, up, along)).transposed()
+    return lambda o: moved(moved(o, rot=turn_), by=at)
+
+
+DRIED = (0.36, 0.05, 0.04)
+
+
+def capsule(shape, a, b, r):
+    """A soft-edged stroke, as a mask."""
+    h, w = shape
+    y, x = np.mgrid[0:h, 0:w]
+    a, b = np.array(a, float), np.array(b, float)
+    d = b - a
+    t = np.clip(((x - a[0]) * d[0] + (y - a[1]) * d[1]) / max(d @ d, 1e-6), 0, 1)
+    return np.clip(r - np.hypot(x - a[0] - d[0] * t, y - a[1] - d[1] * t) + 0.5, 0, 1)
+
+
+def handprint(seed):
+    """Somebody's hand, wiped off on cloth."""
+    rng = random.Random(seed)
+    m = capsule((64, 64), (26, 44), (38, 44), 10)
+    for k, (x, y) in enumerate(((17, 14), (27, 7), (37, 8), (47, 16))):
+        root = (24 + k * 5.4, 34)
+        for u, v in ((0.12, 0.45), (0.58, 1.0)):
+            m = np.maximum(m, capsule((64, 64), [lerp(p, q, u) for p, q in zip(root, (x, y))], [lerp(p, q, v) for p, q in zip(root, (x, y))], 3.6))
+    m = np.maximum(m, capsule((64, 64), (14, 44), (5, 33), 4))
+    for _ in range(4):
+        x = rng.uniform(22, 44)
+        m = np.maximum(m, capsule((64, 64), (x, 50), (x, rng.uniform(54, 62)), 1.6))
+    return m
+
+
+def wipe(seed):
+    """Four fingers dragged downwards."""
+    rng = random.Random(seed)
+    m = np.zeros((64, 64))
+    for k in range(4):
+        m = np.maximum(m, capsule((64, 64), (12 + k * 12, 6 + rng.uniform(0, 8)), (16 + k * 12, rng.uniform(38, 60)), 4.4 - 0.3 * k))
+    return m
 
 
 # ---- the zombie ----
 
-def coat_picture(name, front):
-    """44 x 40 pixels for a chest 25 wide, 23 high."""
-    base, dark = colour("coat", 1.25), colour("coat_dark")
-    c = Canvas(44, 40, base).fade(1.2, 0.8)
-    c.shade(0, 0, 5, 40, 0.68, True)
-    if front:
-        for k in range(13):  # lapels over the dark inside, then the overlap
-            c.rect(21 - k // 2, 26 - 2 * k, k + 1, 2, colour("black") * 1.5).rect(20 - k // 2 - 6, 26 - 2 * k, 6, 2, dark * 1.9, True).rect(20 - k // 2 - 7, 26 - 2 * k, 1, 2, dark * 0.6, True)
-        c.rect(21, 27, 1, 13, dark * 0.5).rect(22, 27, 1, 13, base * 1.5)
-        for y in (29, 36):
-            c.rect(14, y, 2, 2, dark * 0.5, True).rect(14, y, 1, 1, base * 2.2, True)
-        c.rect(5, 15, 7, 1, dark * 0.5, True).rect(5, 14, 7, 1, base * 1.5, True)
-    else:
-        c.rect(21, 8, 2, 32, dark * 0.7).rect(23, 8, 1, 32, base * 1.35).rect(4, 13, 36, 1, dark * 0.6).rect(4, 12, 36, 1, base * 1.35)
-    return picture(name, c.px, (0, 48.5), (25, 23))
-
-
 def zombie():
-    parts = legs("trousers", "leather", 0.9)
-    top = prism([((0, 37, 0), 9.4, 6.4, 0.3), ((0, 41, 0.1), 8.8, 6.0, 0.3), ((0, 49, 0.5), 11.0, 7.0, 0.3), ((0, 55, 0), 11.2, 6.0, 0.35), ((0, 59, -0.5), 5.4, 4.4, 0.3)], "coat")
-    facing(facing(top, coat_picture("coat_front", True), 1), coat_picture("coat_back", False), -1)
-    bind(top, torso_weights)
-    arms = limb((11, 54.6, 0), (14.4, 46.0, 1), (6.6, 43.6, 10.6), "coat", 2.9, "coat_dark") + limb((-11, 54.6, 0), (-13.0, 46.4, 10), (-4.6, 45.6, 20.6), "coat", 2.9, "coat_dark")
-    bind(arms, "Chest")
-    # The skirt: ten flat panels flaring to a torn hem, split front and back.
+    """A gunslinger seven days dead: coat, hat, and an open chest where his heart was, because he's holding it."""
+    parts = legs("slacks", "boot", 0.86)
+    keys = ((38, 8.3, 5.4, 5.6), (41.5, 7.7, 5.0, 5.2, 0.1), (47, 9.4, 5.8, 6.6), (52.5, 11.4, 5.9, 7.6, -0.2), (56, 10.6, 5.2, 7.4, -0.5), (58.4, 7.2, 4.2, 6.0, -0.6), (59.6, 5.4, 3.8, 5.0, -0.6))
+    opened = lambda y: 0.1 + 0.62 * smooth(39, 50, y)
+    coat = shell(keys, opened, "duster", 0.6, 24, 1.7, lambda y, a: 0.25 * math.sin(y * 0.9 + 3 * math.sin(a * 2)) * (0.4 + 0.6 * smooth(50, 42, y)))
+    bind(coat, torso_weights)
+    rows = smoothed(keys, 1.7)
+    lapels = []
+    for s in (-1, 1):  # folded back from the opening, wide at the chest, notched at the collar
+        verts, count = [], 0
+        for r in rows:
+            if 42 < r[0] < 58.5:
+                g = opened(r[0])
+                w = 0.42 * smooth(42, 53, r[0]) * (1 if r[0] < 55.5 else 0.72) + 0.06
+                for k, lift in ((0, 0.25), (0.5, 1.0), (1, 0.75)):
+                    verts.append(around(r, s * (g - 0.05 + w * k), lift))
+                count += 1
+        lapels.append(thicken(make("lapel", verts, [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(count - 1) for k in (0, 1)], "duster_dark"), 0.4))
+    bind(lapels, torso_weights)
+    # His chest: skin over a belly gone hollow, ribs, and a hole.
+    chest = trunk(((38, 7.4, 4.4, 4.6), (42, 6.4, 3.6, 4.4), (46, 7.6, 4.0, 5.2), (51, 9.6, 4.7, 6), (55, 8.6, 4.2, 5.4), (58.5, 4, 2.8, 3.8)), "rotskin", 16, 1.8)
+    ribs = [blob((-2.0, 49.8, 3.7), (3.6, 4.4, 1.6), "black", 12), blob((-2.0, 49.8, 3.3), (4.1, 4.9, 1.75), "gore", 12)]
+    ribs.append(chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((1.0, 54.6, 4.6), (0.7, 46.6, 4.7), (1.0, 54.6, 5.5), (0.6, 46.6, 5.5))], "bone"), 0.2, 1))
+    for k in range(4):
+        y = 53.2 - k * 2.05
+        for s in (-1, 1):
+            broken = s < 0 and k in (1, 2)
+            pts = [(s * 0.6, y, 5.2), (s * 2.6, y + 0.5, 5.7), (s * 4.8, y + 0.2, 5.1), (s * 6.8, y - 0.9, 3.4)]
+            ribs.append(panel(tube(pts[2:] if broken else pts, ([0.3, 0.62] if broken else [0.5, 0.62, 0.62, 0.5]), "bone", up=(0, 1, 0), exact=6), 70))
+    tie = [thicken(make("tie", [V(x * w + 0.9 + 0.12 * (57 - y), y, z) for y, w, z in ((57, 0.7, 4.8), (54, 1.1, 6.5), (49, 1.5, 7.0), (45, 1.9, 6.8), (43.2, 0.3, 6.6)) for x in (-1, 0, 1)], [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(4) for k in (0, 1)], "wool"), 0.35), blob((0.7, 57.2, 4.6), (1.2, 1.1, 0.9), "wool", 8)]
+    bind([chest, *ribs, *tie], torso_weights)
+    arms = limb((11, 54.4, -0.6), (14.8, 46.0, 0.6), (6.9, 43.7, 10.0), "duster", 3.0, "duster_dark", 1) + limb((-11, 54.4, -0.6), (-13.4, 46.4, 9), (-5.0, 45.6, 19.8), "duster", 3.0, "duster_dark", 2)
+    capes = [thicken(make("cape", [around((y, w, f, b, z), s * a, 0) for y, w, f, b, z in ((58.6, 7.0, 4.4, 6.4, -0.6), (55.4, 13.0, 6.2, 8.0, -0.6), (51.6, 14.4, 7.2, 9.2, -0.6)) for a in (0.95, 1.3, 1.65, 2.0, 2.35, 2.7, 3.0)], [(i * 7 + k, i * 7 + k + 1, i * 7 + k + 8, i * 7 + k + 7) for i in range(2) for k in range(6)], "duster"), 0.5) for s in (-1, 1)]
+    bind([*arms, *capes], "Chest")
+    # The skirt: one sheet, deep folds, split up the back, its hem in rags.
     rng = random.Random(3)
-    panels = []
-    n = 10
-    for k in range(n):
-        a, b = [2 * math.pi * (j + 0.0) / n + math.pi / 2 for j in (k, k + 1)]
-        verts = []
-        for r, y, z in ((9.6, 39.5, 0), (11.2, 28, -0.4), (13.8, 14, -1.2)):
-            for t in (a, b):
-                gap = 0.05 * (39.5 - y) / 25 * (1 if t == a else -1) if k in (0, n - 1, n // 2, n // 2 - 1) and abs(math.sin(t)) > 0.95 else 0
-                verts.append(V(math.cos(t + gap * 3) * r, y + (rng.uniform(-1.5, 2.5) if y < 20 else 0), math.sin(t + gap * 3) * r * 0.72 + z))
-        inner = [v * 0.96 + V(0, v.y * 0.04, 0) for v in verts]
-        faces = [(0, 1, 3, 2), (2, 3, 5, 4), (6, 8, 9, 7), (8, 10, 11, 9), (4, 5, 11, 10), (0, 2, 8, 6), (2, 4, 10, 8), (1, 7, 9, 3), (3, 9, 11, 5)]
-        panels.append(make("panel", verts + inner, faces, "coat"))
+    n, m = 41, 8
+    verts = []
+    tear = [rng.uniform(-1.4, 1.4) + (3.4 if k % 7 == 3 else 0) + (2.2 if k % 5 == 1 else 0) for k in range(n)]
+    for j in range(m):
+        t = j / (m - 1)
+        for k in range(n):
+            a = lerp(0.12 + 0.25 * t, math.tau - 0.12 - 0.25 * t, k / (n - 1))
+            fold = (0.25 + 1.5 * t) * math.sin(a * 7 + 0.6)
+            y = lerp(39.6, 12.5, t) + (tear[k] if j == m - 1 else 0)
+            verts.append(around((y, 8.8 + 6.4 * t ** 1.2, 5.9 + 4.6 * t, 6.2 + 7.6 * t ** 1.2, -1.2 * t), a, fold))
+    split = (n - 1) // 2
+    faces = [(j * n + k, j * n + k + 1, (j + 1) * n + k + 1, (j + 1) * n + k) for j in range(m - 1) for k in range(n - 1) if not (j > 2 and k == split)]
+    skirt = thicken(make("skirt", verts, faces, "duster"), 0.55)
 
     def skirt_weights(p):
-        w = smooth(36, 22, p.y)
+        w = smooth(37, 22, p.y)
         l, f = smooth(3, -3, p.x), smooth(-3, 3, p.z)
         return {"Hips": 1 - w, "TailFL": w * l * f, "TailFR": w * (1 - l) * f, "TailBL": w * l * (1 - f), "TailBR": w * (1 - l) * (1 - f)}
-    bind(panels, skirt_weights)
-    belt = [prism([((0, 37.4, 0), 10.0, 7.2, 0.3), ((0, 40.4, 0), 9.8, 7.0, 0.3)], "coat_dark"), box((0.6, 38.9, 7.2), (3.4, 3.4, 0.7), "brass"), box((0.6, 38.9, 7.45), (1.9, 1.9, 0.5), "coat_dark"),
-            moved(box((4.4, 35.2, 7.5), (2.2, 7.5, 0.4), "coat_dark"), rot=rz(-12), about=(3.5, 39, 7))]
+    bind(skirt, skirt_weights)
+    belt = [trunk(((37.6, 9.0, 6.2, 6.5), (38, 9.4, 6.5, 6.8), (40.2, 9.2, 6.3, 6.6), (40.6, 8.8, 6.0, 6.3)), "duster_dark", 20, 1), flat([(6.3, 41.1, 0.4), (7.2, 41.1, 0.4), (7.2, 36.9, 0.4), (6.3, 36.9, 0.4)], -2.1, 2.1, "gilt", 0.3), box((0, 39, 7.25), (2.3, 2.3, 0.3), "duster_dark", edge=0)]
+    belt += [panel(tube([(2.6, 38.6, 6.8), (4.4, 36.6, 7.6), (5.0, 33.0, 8.2), (5.6, 29.6, 8.6)], [(1.1, 0.3), (1.0, 0.3), (1.0, 0.3), (0.7, 0.25)], "duster_dark", up=(0, 0, 1), exact=6), 50)]
     bind(belt, "Hips")
-    # Turned-up collar: four slabs leaning out round the face.
-    collar = []
-    for a, b, high in ((200, 262, 66.2), (278, 340, 66.2), (150, 200, 64.6), (340, 390, 64.6)):
-        pts = []
-        for t in (math.radians(a), math.radians(b)):
-            x, z = math.cos(t), math.sin(t)
-            for r, y in ((5.2, 56), (7.6, high)):
-                pts += [(x * r, y, z * r * 0.95 - 0.4), (x * (r - 0.9), y, z * (r - 0.9) * 0.95 - 0.4)]
-        collar.append(hull(pts, "coat_dark"))
-    collar += [hull([(x * 9.0 + dx, 57.6 + dy, dz) for dx, dy in ((-3.2, 1.0), (3.4, -1.0)) for dz in (-1.9, 1.9)] + [(x * 9.0 + dx, 57.0 + dy, dz) for dx, dy in ((-3.2, 1.0), (3.4, -1.0)) for dz in (-1.9, 1.9)], "coat_dark") for x in (1,)]
-    collar += [hull([(-9.0 + dx, 57.6 + dy, dz) for dx, dy in ((-3.4, -1.0), (3.2, 1.0)) for dz in (-1.9, 1.9)] + [(-9.0 + dx, 57.0 + dy, dz) for dx, dy in ((-3.4, -1.0), (3.2, 1.0)) for dz in (-1.9, 1.9)], "coat_dark")]
+    collar = shell(((56.6, 6.6, 4.8, 5.6, -0.6), (59.5, 6.2, 5.2, 5.8, -0.6), (63.4, 7.4, 6.2, 7.0, -0.8), (66.6, 8.6, 7.0, 7.8, -1.0)), lambda y: 0.78 + 0.02 * (y - 57), "duster_dark", 0.6, 18, 1.6)
     bind(collar, "Chest")
-    # Black under the brim, and the eyes.
-    head = [prism([((0, 56.5, -0.2), 2.6, 2.6, 0.3), ((0, 59.2, 0.6), 2.8, 3.4, 0.3), ((0, 61.5, 0.4), 3.9, 4.3, 0.3), ((0, 68, 0), 4.2, 4.6, 0.3)], "black")]
-    head += [hull([(x * 0.9, 63.0, 4.7), (x * 2.9, 63.6, 4.5), (x * 2.9, 64.7, 4.5), (x * 0.9, 64.1, 4.7), (x * 0.9, 63.0, 4.3), (x * 2.9, 64.7, 4.1)], "glow_eye") for x in (-1, 1)]
-    head += [hull([(x * 2.2, 59.4, 3.6), (x * 0.2, 59.0, 4.5), (x * 2.2, 60.0, 3.6), (x * 0.2, 59.6, 4.5), (x * 1.2, 59.4, 3.2)], "skin") for x in (-1, 1)]
-    # Fedora: eight-sided brim dipped front and back, creased crown.
-    brim, faces = [], []
-    n = 10
-    for r, y in ((4.4, 67.4), (10.4, 67.0), (10.4, 67.6), (4.4, 68.2)):
-        for k in range(n):
-            t = 2 * math.pi * (k + 0.5) / n
-            brim.append(V(math.cos(t) * r, y + (1.3 * math.cos(t) ** 2 - 1.5 * max(0, math.sin(t)) if r > 6 else 0), math.sin(t) * r * 1.12))
-    faces = [(j * n + k, j * n + (k + 1) % n, (j + 1) * n + (k + 1) % n, (j + 1) * n + k) for j in range(3) for k in range(n)]
-    hat = [make("brim", brim, faces, "hat")]
-    hat.append(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((5.3, 67.4, -3.2), (5.3, 67.4, 3.2), (2.8, 67.4, 6.0), (2.8, 67.4, -6.0), (4.4, 73.6, -3.6), (3.4, 73.0, 2.6), (1.5, 72.0, 4.8), (2.4, 73.4, -5.0))], "hat"))
-    cut(hat[-1], hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((1.7, 75, 7), (1.7, 75, -4.4), (0.2, 71.6, 6), (0.2, 72.2, -3.4))], "coat_dark"))
-    hat.append(prism([((0, 67.6, 0), 5.55, 6.2, 0.45), ((0, 69.4, 0), 5.35, 6.0, 0.45)], "leather"))
+    skull = head("rotskin", 0.96, 0.9, dead=True)
+    # Fedora: pinched crown, a red band, the brim snapped down in front.
+    crown = loft([[around((y, w * (1 - pinch * max(0, math.cos(a)) ** 1.5 * 0.55), f, b, z), a) for a in (math.tau * k / 24 for k in range(24))] for y, w, f, b, z, pinch in curve(((67.2, 5.3, 5.9, 5.9, -0.1, 0), (70.5, 5.1, 5.7, 5.7, -0.1, 0.25), (74, 4.6, 5.2, 5.3, -0.2, 0.9), (75.6, 3.9, 4.6, 4.7, -0.3, 1.0), (76.2, 2.6, 3.4, 3.6, -0.3, 0.8)), 0.9)], "felt", 0)
+    for v in crown.data.vertices:  # the crease along the top
+        if v.co.z > 74.8 and abs(v.co.x) < 2.2:
+            v.co.z -= 1.5 * (1 - abs(v.co.x) / 2.2)
+    hat = [panel(crown, 60), brim(((5.0, 67.4), (7.0, 67.2), (9.2, 67.2), (11.4, 67.7)), "felt", 1.5, 1.9), trunk(((67.4, 5.55, 6.15, 6.15, -0.1), (69.6, 5.45, 6.05, 6.05, -0.1)), "wool", 24, 1.1)]
     for h in hat:
-        moved(h, rot=rx(9), about=(0, 67, 0))
-    bind([*head, *hat], "Head")
+        moved(moved(h, rot=rx(3) @ rz(-4), about=(0, 67, 0)), by=(0, 0.5, 0))
+    bind(hat, "Head")
     # The double barrel, held at the hip.
     grip, fore = V(5.4, 44.2, 12), V(-1.2, 47.2, 24)
     along = (fore - grip).normalized()
     side, over = frame(along)
-    gun = [cyl(grip + along * 1 + side * s * 0.95 + over * 0.6, fore + along * 17 + side * s * 0.95 + over * 0.6, 0.95, "gunmetal", 10) for s in (-1, 1)]
-    gun += [box(grip + along * 0.2, (3.6, 3.4, 6.5), "gunmetal", rot=V(0, 0, 1).rotation_difference(along).to_matrix()), prism([(grip + along * 6 - over * 0.7, 2.0, 1.1, 0.3), (fore + along * 3 - over * 0.7, 1.7, 0.9, 0.3)], "wood", up=over)]
-    gun += [prism([(grip - along * 2.5, 1.1, 1.3, 0.3), (grip - along * 7 - over * 1.6, 1.2, 1.7, 0.3), (grip - along * 14 - over * 3.6, 1.3, 2.8, 0.3)], "wood", up=over)]
-    hands = Hand(grip - along * 3.5 - over * 0.6, -along, side, -over, (1.1, 1.3), (6.6, 43.6, 10.0), (14.4, 46, 1), scale=1.25).build("zombie right", 0, None)
-    hands += Hand(fore - over * 0.6, -along, -over, side, (1.4, 1.7), (-4.4, 45.6, 21), (-13, 46, 10), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.25).build("zombie left", 0, None)
+    put = in_gun(grip, along)
+    gun = [put(o) for x in (-0.95, 0.95) for o in (turned((x, 0.6, 1), (x, 0.6, 31), [(0, 1.05), (4, 1.0), (28.4, 0.9), (28.5, 1.1), (30, 1.1), (30, 0.6), (28, 0.6)], "blued", 12), cyl((x, 0.6, 28.6), (x, 0.6, 28.7), 0.62, "black", 8), *hammer(x, 1.0, -2.2, 1.2))]
+    gun += [put(flat([(1.4, 1.5, 0.4), (1.4, -1.7, 0.4), (-4, -1.8, 0.6), (-5, 0.3, 0.8), (-2, 1.6, 0.8)], -1.8, 1.8, "blued", 0.3)), put(rod([(0, -0.8, 5.5, 1.7, 1.0), (0, -1.0, 11, 1.9, 1.3), (0, -0.5, 17, 1.4, 0.8)], "wood", 10, step=0.5)), put(rod([(0, -0.4, -4, 1.1, 1.3), (0, -1.6, -8, 1.1, 1.5), (0, -3.6, -15, 1.3, 2.9)], "wood", 10, step=0.5)), put(turned((0, 0.6, 25), (0, 0.6, 26), [(0, 2.0), (0.1, 2.1), (0.9, 2.1), (1, 2.0)], "chrome", 12))]
+    hands = Hand(grip - along * 3.5 - over * 0.6, -along, side, -over, (1.1, 1.3), (6.9, 43.7, 10.0), (14.8, 46, 0.6), scale=1.35).build("zombie right", 900, None)
+    hands += Hand(fore - over * 0.6, -along, -over, side, (1.5, 1.8), (-5.0, 45.6, 19.8), (-13.4, 46.4, 9), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.35).build("zombie left", 900, None)
     bind([*gun, *hands], "Chest")
-    assemble("Zombie", [top, *parts, *arms, *panels, *belt, *collar, *head, *hat, *gun, *hands])
+    assemble("Zombie", [coat, *lapels, chest, *ribs, *tie, *parts, *arms, *capes, skirt, *belt, collar, *skull, *hat, *gun, *hands])
 
 
-# ---- hunters ----
-
-def headgear(kind, mat):
-    if kind == "helmet":
-        parts = [prism([((0, 66.4, -0.3), 6.0, 6.6, 0.35), ((0, 69.4, -0.3), 5.7, 6.2, 0.38), ((0, 72.2, -0.5), 4.0, 4.4, 0.4), ((0, 73.3, -0.6), 1.8, 2.0, 0.4)], "helmet"),
-                 prism([((0, 65.7, -0.2), 6.7, 7.5, 0.35), ((0, 66.8, -0.2), 6.1, 6.7, 0.35)], "helmet"), prism([((0, 67.4, -0.3), 6.1, 6.65, 0.36), ((0, 68.5, -0.3), 5.95, 6.5, 0.37)], "webbing")]
-        return parts + [box((x * 2.1, 68.6, 6.2), (3.5, 2.6, 1.4), "leather") for x in (-1, 1)] + [box((x * 2.1, 68.6, 6.9), (2.6, 1.7, 0.3), "glass") for x in (-1, 1)]
-    if kind == "cap":
-        return [prism([((0, 66.8, -0.2), 5.0, 5.4, 0.35), ((0, 69.6, -0.3), 4.9, 5.2, 0.35), ((0, 71.6, -0.5), 3.2, 3.6, 0.4)], mat), box((0, 68.8, 5.05), (3.0, 2.2, 0.5), "yellow"),
-                hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((4.3, 67.2, 4.0), (3.6, 66.4, 9.0), (4.3, 67.9, 4.0), (3.6, 66.9, 9.0))], mat)]
-    if kind == "beanie":
-        return [prism([((0, 66.0, -0.2), 5.2, 5.6, 0.35), ((0, 68.3, -0.2), 5.2, 5.6, 0.35)], "coat_dark"), prism([((0, 68.0, -0.2), 4.8, 5.2, 0.35), ((0, 71.0, -0.6), 4.2, 4.6, 0.38), ((0, 73.0, -1.0), 1.8, 2.2, 0.4)], "jacket_navy")]
-    brim, n = [], 8
-    for r, y in ((4.4, 67.2), (8.6, 66.0), (8.6, 66.6), (4.4, 67.9)):
-        brim += [V(math.cos(t) * r, y + 0.9 * math.cos(2 * t) * (r > 6), math.sin(t) * r) for t in [2 * math.pi * (k + 0.5) / n for k in range(n)]]
-    return [make("brim", brim, [(j * n + k, j * n + (k + 1) % n, (j + 1) * n + (k + 1) % n, (j + 1) * n + k) for j in range(3) for k in range(n)], mat),
-            prism([((0, 67.2, -0.2), 4.9, 5.3, 0.35), ((0, 71.4, -0.4), 4.0, 4.4, 0.38)], mat), prism([((0, 67.5, -0.2), 5.1, 5.5, 0.35), ((0, 68.7, -0.2), 5.0, 5.4, 0.35)], "webbing")]
-
+# ---- hunters: the freight firm's collectors ----
 
 def rifle_parts():
-    """The hunters' semi-automatic rifle, from the shoulder to the muzzle at (-1, 52.5, 42)."""
+    """The hunters' rifle, from the shoulder to the muzzle at (-1, 52.5, 42)."""
     a, b = V(6.9, 53.2, -3.0), V(-1, 52.5, 42)
     along = (b - a).normalized()
     side, up = frame(along)
-    at = Matrix((side, up, along)).transposed()
     p = lambda z, y=0.0, x=0.0: a + along * z + up * y + side * x
+    put = in_gun(a, along)
+    parts = [flat([(2.6, 1.4, 0.5), (2.6, -4.4, 0.8), (5, -3.6, 1.5), (8.6, -1.7, 1.2), (12.5, -1.6), (12.5, 1.1), (7, 0.9, 1.5)], -1.05, 1.05, "wood", 0.35), flat([(2.5, 1.5, 0.3), (1.9, 1.5, 0.3), (1.9, -4.6, 0.3), (2.5, -4.6, 0.3)], -1.15, 1.15, "gilt", 0.15),
+             flat([(11.5, 1.5, 0.4), (22.5, 1.4, 0.3), (22.5, -1.6, 0.3), (11.5, -1.8, 0.4)], -1.25, 1.25, "blued", 0.3), flat([(11.2, -1.2), (13.6, -1.4), (11.7, -6.0, 0.8), (8.6, -5.8, 0.8)], -0.95, 0.95, "wood", 0.3),
+             flat([(15.2, -1.3), (18.8, -1.3), (20.4, -6.6, 0.5), (16.8, -7.4, 0.5)], -0.75, 0.75, "blued", 0.2), rod([(0, -0.3, 22, 1.25, 1.35), (0, -0.4, 28, 1.35, 1.5), (0, -0.2, 34.5, 1.1, 1.1)], "wood", 10, step=0.5),
+             turned((0, 0.2, 21), (0, 0.2, 45.4), [(0, 0.75), (13, 0.68), (13.2, 0.95), (14.2, 0.95), (14.3, 0.62), (20.8, 0.6), (20.9, 1.05), (24.2, 1.12), (24.4, 0.9)], "blued", 10), cyl((0, 0.2, 45.2), (0, 0.2, 45.9), 0.75, "glow_muzzle", 8),
+             turned((0, 2.8, 9.5), (0, 2.8, 23.5), [(0, 1.0), (0.1, 1.3), (2.2, 1.25), (3.2, 0.9), (9.8, 0.9), (11, 1.45), (13.9, 1.5), (14, 1.2), (13.6, 1.1)], "gilt", 12), cyl((0, 2.8, 23.0), (0, 2.8, 23.2), 1.15, "glass", 10), flat([(40, 0.6), (40.7, 2.6, 0.2), (41.6, 0.6)], -0.2, 0.2, "blued", 0.05)]
+    parts += [flat([(z - 0.6, 0.8), (z - 0.6, 2.4), (z + 0.6, 2.4), (z + 0.6, 0.8)], -0.5, 0.5, "blued", 0.1) for z in (13.2, 18.8)] + [panel(tube([(1.2, 0.8, 14.5), (2.4, 0.7, 14.4), (2.9, 0.2, 14.0)], [0.3, 0.3, 0.45], "chrome", exact=6), 60)]
+    return [put(o) for o in parts], p, along, side, up
 
-    def bit(obj):
-        return moved(moved(obj, rot=at), by=a)
-    parts = [plate([(-0.5, 1.2), (12, 1.0), (12, -1.4), (8, -1.5), (-0.5, -4.4)], -0.95, 0.95, "wood"), plate([(11.5, 1.2), (22.5, 1.2), (22.5, -1.4), (11.5, -1.6)], -1.05, 1.05, "gunmetal"),
-             plate([(11.2, -1.2), (13.4, -1.4), (11.6, -5.6), (8.8, -5.4)], -0.85, 0.85, "wood"), plate([(15.4, -1.3), (18.6, -1.3), (19.4, -6.0), (16.4, -6.6)], -0.7, 0.7, "darksteel"),
-             plate([(22.4, 0.9), (34, 0.6), (34, -1.2), (22.4, -1.7)], -1.1, 1.1, "wood"), cyl((0, 0.2, 21), (0, 0.2, 45), 0.6, "gunmetal", 6), cyl((0, 0.2, 42.4), (0, 0.2, 45.4), 0.95, "darksteel", 6), cyl((0, 0.2, 45.2), (0, 0.2, 45.9), 0.75, "glow_muzzle", 6),
-             cyl((0, 2.6, 10), (0, 2.6, 23), 0.95, "gunmetal", 12), cyl((0, 2.6, 20.6), (0, 2.6, 23.4), 1.35, "gunmetal", 12), box((0, 1.6, 13.4), (0.9, 1.4, 1.2), "darksteel"), box((0, 1.6, 19), (0.9, 1.4, 1.2), "darksteel"),
-             plate([(40, 0.6), (40.8, 2.3), (41.6, 0.6)], -0.16, 0.16, "gunmetal")]
-    return [bit(o) for o in parts], p, along, side, up
+
+def buttons(rows, zs, x=0.0, mat="gilt", r=0.6):
+    """Down the front of a body made from `rows`."""
+    out = []
+    for y in zs:
+        row = min(rows, key=lambda q: abs(q[0] - y))
+        a = math.atan2(x, row[2])
+        q = around(row, a, 0.1)
+        n = V(x * 0.05, 0, 1).normalized()
+        out.append(turned(q, q + n * 0.5, [(0, r), (0.3, r * 0.95), (0.5, r * 0.5)], mat, 8))
+    return out
 
 
-def hunter(name, jacket, skin, hair, gear, beard=False, pack=True, mood=True):
-    parts = legs("trousers", "leather", 1.0)
+def hunter(name, kind, skin, hair):
+    """`kind`: butcher, soldier, docker or fisher. One rig and one rifle, four different outlines."""
+    fat = {"butcher": 1.0, "soldier": 0.0, "docker": 0.35, "fisher": 0.1}[kind]
+    top = {"butcher": "moss", "soldier": "khaki", "docker": "peacoat", "fisher": "slicker"}[kind]
+    parts = legs({"butcher": "slacks", "soldier": "khaki", "docker": "slacks", "fisher": "peacoat"}[kind], "boot" if kind != "fisher" else "rubber", 1.0 + 0.16 * fat)
     gun, p, along, side, up = rifle_parts()
     grip, fore = p(10.6, -3.4), p(27, -0.5)
     rw, lw = grip - along * 2.8 + side * 2.2 - up * 1.2, fore - along * 2.0 - up * 3.6 - side * 1.0
-    coat = prism([((0, 33.4, 0), 9.6, 6.4, 0.3), ((0, 38.4, 0), 8.9, 5.8, 0.3), ((0, 46.5, 0.4), 10.4, 6.8, 0.3), ((0, 54, 0), 10.8, 5.8, 0.35), ((0, 58.6, -0.4), 5.0, 4.2, 0.3)], jacket)
-    facing(facing(coat, jacket_picture(name + "_front", jacket, True), 1), jacket_picture(name + "_back", jacket, False), -1)
-    bind(coat, torso_weights)
-    arms = limb((10.4, 54.2, 0), (14.8, 46.2, 1.5), rw, jacket, 2.75, "webbing") + limb((-10.4, 54.2, 0), (-11.4, 45.6, 12), lw, jacket, 2.75, "webbing")
-    bind(arms, "Chest")
-    kit = [prism([((0, 36.8, 0), 9.7, 6.7, 0.3), ((0, 39.6, 0), 9.6, 6.6, 0.3)], "webbing"), box((0, 38.2, 6.9), (3.0, 2.6, 0.6), "steel")]
-    for x, z, a in ((-5.6, 6.6, -14), (5.6, 6.6, 14), (-9.4, 1.6, -80), (9.4, 1.6, 80)):
-        kit += [box((x, 37.4, z), (3.8, 5.0, 2.6), "webbing", rot=ry(a)), box((x, 39.4, z), (4.1, 1.6, 3.0), "leather", rot=ry(a))]
-    bind(kit, "Hips")
-    chest = []
-    if pack:
-        chest += [box((0, 47.6, -9.6), (12.5, 13, 6), "canvas", taper=(0.9, 0.85)), box((0, 45, -13.1), (8.5, 6.5, 1.8), "canvas"), box((0, 48.8, -13.2), (9, 1.6, 2.0), "leather"), cyl((-8.6, 56, -9.2), (8.6, 56, -9.2), 2.4, "olive", 10)]
-        chest += [box((x * 5.0, 56, -9.2), (1.0, 5.2, 5.2), "leather") for x in (-1, 1)]
+    wide = {"butcher": 1.1, "soldier": 0.95, "docker": 1.16, "fisher": 0.95}[kind]
+    keys = ((34 if kind in ("docker", "soldier") else 37.5, 9.2 + 1.6 * fat, 5.6 + 2.8 * fat, 5.8), (39, 8.4 + 2.4 * fat, 5.2 + 4.6 * fat, 5.6), (44, 8.8 + 2.4 * fat, 5.6 + 4.8 * fat, 6.2), (49, 10.0 * wide, 6.2 + 2.6 * fat, 6.6), (53.5, 11.0 * wide, 5.8 + 0.6 * fat, 6.8, -0.1), (56.4, 9.4 * wide, 4.8, 6.0, -0.4), (59, 5.2, 3.8, 4.6, -0.5))
+    body = trunk(keys, top, 20, 1.6, 0.22, len(name))
+    rows = smoothed(keys, 1.6)
+    parts.append(bind(body, torso_weights))
+    thick = 2.9 + 0.5 * fat + 0.3 * (kind == "docker")
+    bare = skin if kind == "butcher" else None
+    arms = limb((10.2 * wide, 54.0, -0.2), (15.2, 46.2, 1.0), rw, top, thick, top if kind != "fisher" else "slicker", 1, bare) + limb((-10.2 * wide, 54.0, -0.2), (-12.2, 45.4, 11.4), lw, top, thick, top, 2, bare)
+    parts += bind(arms, "Chest")
+    low, high = [], []  # what hangs from the hips; what rides on the chest
+    headgear, marks = [], []
+    jaw, nose, brow = 1.0, 1.0, 0.4
+
+    if kind == "butcher":
+        jaw, nose, brow = 1.18, 1.25, 0.5
+        # A leather apron, bib to knee, that has seen a day's work.
+        bib = [r for r in rows if 38 < r[0] < 53]
+        verts, n = [], 9
+        for r in bib:
+            half = lerp(0.95, 0.5, smooth(43, 52.5, r[0]))
+            verts += [around(r, lerp(-half, half, k / (n - 1)), 0.55) for k in range(n)]
+        apron = thicken(make("bib", verts, [(i * n + k, i * n + k + 1, (i + 1) * n + k + 1, (i + 1) * n + k) for i in range(len(bib) - 1) for k in range(n - 1)], "shirt"), 0.45)
+        parts.append(bind(apron, torso_weights))
+        verts, m = [], 7
+        for j in range(m):
+            t = j / (m - 1)
+            verts += [V(lerp(-1, 1, k / (n - 1)) * (9.2 + 1.2 * t), lerp(39.2, 17.5, t) + (0.6 * math.sin(k * 2.2) if j == m - 1 else 0), (10.6 - 1.3 * t) * (1 - 0.42 * abs(k / (n - 1) * 2 - 1) ** 2.4) + 0.5 * t * math.sin(k * 2.4)) for k in range(n)]
+        lap = thicken(make("lap", verts, [(j * n + k, j * n + k + 1, (j + 1) * n + k + 1, (j + 1) * n + k) for j in range(m - 1) for k in range(n - 1)], "shirt"), 0.45)
+
+        def lap_weights(q):
+            w = 0.75 * smooth(36, 22, q.y)
+            l = smooth(5, -5, q.x)
+            return {"Hips": 1 - w, "ThighL": w * l, "ThighR": w * (1 - l)}
+        parts.append(bind(lap, lap_weights))
+        marks += [stamp(handprint(3), (-3.2, 45.5, 11), (-0.94, -0.34, 0), (-0.34, 0.94, 0), 7.5, DRIED, 6), stamp(handprint(5), (4.4, 30, 10), (-0.9, 0.43, 0), (0.43, 0.9, 0), 7.5, DRIED, 5), stamp(wipe(1), (-3.0, 31, 10), (-1, 0, 0), (0, 1, 0), 8, DRIED, 5)]
+        low += [trunk(((37.9, 11.2, 10.3, 6.4), (39.6, 11.2, 10.4, 6.4)), "leather", 20, 1)]
+        # Tools of the trade on the belt: a cleaver one side, a saw behind.
+        low += [moved(flat([(-2, 0, 0.3), (6, 0, 0.6), (6, -5, 0.6), (-1, -5, 0.6)], -0.22, 0.22, "chrome", 0.08), rot=ry(8) @ rx(78), by=(12.0, 35.5, 1.5)), rod([(12.0, 37.4, 3.0, 0.7), (12.0, 41.8, 2.2, 0.8)], "wood", 8, step=0.5)]
+        high += [panel(tube([around(row, s * a, 0.35) for row, a in ((min(rows, key=lambda q: abs(q[0] - y)), a) for y, a in ((51.5, 0.5), (54.6, 0.72), (57.0, 1.2), (57.4, 1.9), (54.6, 2.55), (49.0, 3.0), (43.0, 3.5), (39.5, 3.9)))], [(0.9, 0.28)] * 8, "leather", up=(0, 0, 1), exact=6), 60) for s in (-1, 1)]
+        # Flat cap, pulled forward.
+        headgear += [panel(loft([[around((y, w, f, b, z), math.tau * k / 20) for k in range(20)] for y, w, f, b, z in curve(((67.6, 4.9, 5.2, 5.6, -0.1), (68.8, 6.0, 6.6, 6.6, 0), (70.6, 6.1, 6.6, 6.6, -0.2), (72.2, 4.6, 5.0, 5.2, -0.8), (72.9, 2, 2.2, 2.4, -1.2)), 0.8)], "slacks", 0), 60),
+                     chamfer(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((4.6, 67.7, 3.6), (4.0, 66.6, 8.2), (1.6, 66.7, 9.6), (4.6, 68.6, 3.6), (4.0, 67.3, 8.2), (1.6, 67.5, 9.6))], "slacks"), 0.25, 1), blob((0, 73.0, -1.2), 0.6, "slacks", 7)]
+        # A beard like a shovel.
+        beard = [trunk(((54.6, 1.2, 6.2, -1.0), (56.4, 3.0, 6.6, 0.0), (59.0, 4.3, 6.0, 1.0), (61.0, 5.0, 5.0, 1.2), (63.6, 4.75, 2.4, 0.8)), hair, 18, 0.8), panel(tube([(-3.2, 60.6, 4.6), (-1.4, 61.9, 5.9), (0, 62.1, 6.2), (1.4, 61.9, 5.9), (3.2, 60.6, 4.6)], [0.4, 0.85, 0.7, 0.85, 0.4], hair, up=(0, 1, 0), exact=8), 80)]
+        headgear += beard
+    elif kind == "soldier":
+        jaw, nose, brow = 0.94, 1.0, 0.2
+        high += buttons(rows, (38, 42, 46, 50, 54), 0, "gilt", 0.55)
+        for s in (-1, 1):  # pockets that stand off the cloth
+            for y in (50.4, 41.4):
+                q = around(min(rows, key=lambda r: abs(r[0] - y)), s * 0.72, 0)
+                high += [chamfer(box(q, (4.4, 4.8, 1.4), top, rot=ry(s * 32), edge=0), 0.35, 1), chamfer(box(q + V(0, 2.0, 0), (4.8, 1.5, 1.9), top, rot=ry(s * 32), edge=0), 0.3, 1)]
+            high += [panel(tube([(s * 5.4, 40, 6.4), (s * 5.8, 48, 7.2), (s * 6.2, 54, 6.2), (s * 6.4, 57.6, 1), (s * 6, 55, -6.6), (s * 5, 46, -7.6)], [(1.1, 0.3)] * 6, "leather", up=(0, 0, 1), exact=6), 60)]
+        low += [trunk(((38.2, 9.3, 6.1, 6.4), (40.6, 9.2, 6.0, 6.3)), "leather", 20, 1), flat([(6.0, 40.9, 0.4), (6.9, 40.9, 0.4), (6.9, 37.9, 0.4), (6.0, 37.9, 0.4)], -1.8, 1.8, "gilt", 0.25)]
+        # On his back: an ice box, strapped shut, somebody's hand not quite inside.
+        high += [chamfer(box((0, 48, -10.6), (13, 13, 8), "paint_blue", edge=0), 0.6, 1), chamfer(box((0, 55.2, -10.6), (13.8, 2.2, 8.8), "enamel", rot=rx(-5), edge=0), 0.5, 1), *(chamfer(box((s * 3.8, 48.6, -10.6), (1.2, 14.4, 8.8), "leather", edge=0), 0.2, 1) for s in (-1, 1))]
+        high += limp_hand((1.2, 53.4, -14.2), (0.1, -1, -0.35), (0, -0.2, 1), 0.3, 0.72)
+        # A tin hat with a wide rim, and goggles pushed up on it.
+        headgear += [panel(loft([[around((y, w, f, b, z), math.tau * k / 24) for k in range(24)] for y, w, f, b, z in curve(((67.0, 5.7, 6.2, 6.3, -0.2), (69.5, 5.6, 6.0, 6.1, -0.2), (72.2, 4.5, 4.9, 5.0, -0.4), (73.7, 2.6, 2.9, 3.0, -0.5), (74.1, 0.8, 0.9, 0.9, -0.5)), 0.7)], "helmet", 0), 60), brim(((5.6, 67.2), (7.2, 66.7), (9.2, 66.2)), "helmet", 0.5, -0.3, 0.4)]
+        headgear += [trunk(((68.0, 5.95, 6.45, 6.45, -0.2), (69.3, 5.9, 6.4, 6.4, -0.2)), "leather", 20, 0.7)]
+        for s in (-1, 1):
+            headgear += [turned((s * 2.3, 69.0, 5.6), (s * 2.6, 69.4, 7.6), [(0, 1.9), (1.7, 1.85), (2, 1.55)], "gilt", 14), turned((s * 2.57, 69.36, 7.4), (s * 2.63, 69.44, 7.8), [(0, 1.62), (0.22, 1.6), (0.36, 1.2)], "glass", 14)]
+            headgear += [panel(tube([(s * 4.7, 67.4, 0.6), (s * 4.5, 63, 1.4), (s * 2.6, 59.2, 3.6), (0, 58.6, 4.4)], [(0.45, 0.2)] * 4, "leather", exact=6), 60)]
+        high += [panel(trunk(((56.6, 5.6, 5.4, 5.4, -0.2), (57.8, 5.9, 6.0, 5.8, 0), (59.2, 5.0, 5.2, 5.0, 0.1), (60.2, 4.2, 4.4, 4.2, 0.1)), "wool", 16, 0.8), 70)]
+    elif kind == "docker":
+        jaw, nose, brow = 1.12, 1.15, -0.2
+        for x in (-3.0, 3.0):
+            high += buttons(rows, (39, 43.6, 48.2), x, "gilt", 0.8)
+        # Peacoat: huge lapels, collar up round a roll-neck.
+        for s in (-1, 1):
+            verts, sel = [], [r for r in rows if 47.5 < r[0] < 58.4]
+            for r in sel:
+                w = 0.75 * smooth(47, 54.5, r[0]) * (1 if r[0] < 55.4 else 0.7) + 0.05
+                verts += [around(r, s * (0.02 + w * k), 0.3 + lift) for k, lift in ((0, 0.1), (0.5, 0.75), (1, 0.55))]
+            high.append(thicken(make("lapel", verts, [(i * 3 + k, i * 3 + k + 1, i * 3 + k + 4, i * 3 + k + 3) for i in range(len(sel) - 1) for k in (0, 1)], "peacoat"), 0.45))
+        high += [shell(((56.8, 6.8, 5.4, 5.8, -0.4), (60, 6.6, 5.6, 6.0, -0.5), (63.4, 7.6, 6.4, 6.9, -0.7)), lambda y: 0.8, "peacoat", 0.6, 16, 1.5), trunk(((56.4, 5.0, 5.0, 4.8), (57.6, 5.2, 5.3, 5.0), (59.4, 4.4, 4.7, 4.6), (60.4, 3.7, 4.0, 4.0)), "shirt", 14, 0.8)]
+        # A coil of rope over one shoulder and a meat hook on it.
+        for k in range(3):
+            pts = []
+            for t in (math.tau * q / 32 for q in range(33)):
+                y = 46.5 + k * 0.9 + 9.4 * math.sin(t)
+                pts.append(around(min(rows, key=lambda q: abs(q[0] - y)), t, 1.0) + V(0, y - min(rows, key=lambda q: abs(q[0] - y))[0], 0))
+            high.append(panel(tube(pts, 0.72, "canvas", exact=6), 80))
+        low += [circle((-10.6, 33.0, 4.6), 3.2, 0.42, "chrome", 180, 430, 14, 6), turned((-10.6, 36.0, 4.6), (-10.6, 41, 4.6), [(0, 0.5), (0.3, 1.0), (1.2, 0.8), (3.8, 0.8), (4.4, 1.0), (5, 0.7)], "wood", 10), trunk(((38.0, 10.6, 7.0, 6.5), (40.2, 10.6, 7.1, 6.5)), "leather", 20, 1)]
+        for r_, y0, y1, w0, mat in ((0, 66.4, 69.0, 5.35, "wool"),):
+            headgear += [panel(trunk(((66.2, 5.3, 5.8, 6.0, -0.2), (66.8, 5.7, 6.2, 6.4, -0.2), (69.0, 5.6, 6.1, 6.3, -0.2), (69.5, 5.2, 5.7, 5.9, -0.2)), "wool", 20, 0.6), 60), panel(trunk(((68.8, 5.1, 5.6, 5.8, -0.2), (71.5, 4.9, 5.2, 5.7, -0.4), (74.0, 3.4, 3.6, 4.4, -0.9), (75.4, 1.2, 1.3, 2.0, -1.6)), "wool", 20, 0.8), 60)]
+        headgear += [panel(tube([(1.2, 61.0, 5.4), (2.0, 60.6, 7.4), (2.4, 60.7, 8.8)], [0.32, 0.32, 0.3], "enamel", exact=7), 60), blob((2.42, 60.72, 9.0), 0.33, "glow_fire", 6)]
     else:
-        chest += [box((0, 49, -7.6), (9, 9, 3), "olive"), box((3, 57, -7.8), (0.5, 9, 0.5), "darksteel")]  # a field radio
-    scarf = "red" if gear == "cap" else "canvas" if gear == "boonie" else None
-    if scarf:
-        chest += [prism([((0, 57.2, -0.2), 5.0, 4.8, 0.3), ((0, 60.0, 0.1), 4.0, 4.2, 0.3)], scarf), hull([(-1.8, 58.6, 4.2), (1.8, 58.6, 4.2), (0, 53.6, 6.6), (0, 57, 5.8)], scarf)]
-    else:
-        chest += [prism([((0, 57.0, -0.4), 5.4, 5.0, 0.3), ((0, 60.0, -0.8), 4.6, 4.6, 0.3)], jacket)]
-    bind(chest, "Chest")
-    head = [prism([((0, 56.5, -0.6), 2.6, 2.6, 0.3), ((0, 60, -0.4), 2.6, 2.6, 0.3)], skin)]
-    skull = prism([((0, 58.2, 1.2), 2.5, 2.9, 0.3), ((0, 60.4, 0.9), 3.7, 4.0, 0.3), ((0, 64.2, 0.4), 4.3, 4.6, 0.28), ((0, 67.4, 0.1), 4.4, 4.7, 0.28), ((0, 70.4, -0.3), 3.2, 3.6, 0.35)], skin)
-    paint(skull, hair, lambda c: c.z < -0.6 and c.y > 60.5 or abs(c.x) > 3.4 and c.y > 65)
-    head.append(facing(skull, face_picture(name + "_face", skin, hair, beard, mood), 1))
-    head += [hull([(-0.7, 65.0, 4.6), (0.7, 65.0, 4.6), (-1.25, 62.4, 4.6), (1.25, 62.4, 4.6), (0, 62.5, 6.4), (0, 65.0, 5.1)], skin)] + [box((x * 4.45, 63.6, -0.2), (0.7, 2.4, 1.6), skin) for x in (-1, 1)]
-    if beard:
-        head.append(hull([(x * w, y, z) for x in (-1, 1) for w, y, z in ((3.6, 61.0, 2.8), (2.6, 60.2, 5.4), (2.2, 57.4, 4.8), (2.8, 57.8, 1.8))], hair))
-    bind(head, "Head")
-    hat = headgear(gear, jacket)
-    bind(hat, "Head")
-    flesh = dict(rotten=False, skin=skin, detail=False)
-    hands = Hand(grip, -up, -along + side * 0.4, side, (1.1, 0.95), rw, (14.8, 46, 1), sweep=(235, 245, 245, 235), start=60, scale=1.15, index=[grip + side * 1.2 + up * 1.5 + along * 0.3, grip + side * 1.2 + up * 1.7 + along * 1.8, grip + side * 0.6 + up * 1.5 + along * 2.9]).build(name + " right", 0, None, **flesh)
-    hands += Hand(fore, -along, -up, side, (1.4, 1.35), lw, (-11.4, 46, 12), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.15).build(name + " left", 0, None, **flesh)
+        jaw, nose, brow = 0.86, 1.3, 0.0
+        # An oilskin to the shins, buttoned wrong, and a sou'wester.
+        verts, n, m = [], 33, 7
+        for j in range(m):
+            t = j / (m - 1)
+            for k in range(n):
+                a = lerp(-0.1, math.tau - 0.02, k / (n - 1))
+                verts.append(around((lerp(41, 15.5, t) + (0.5 * math.sin(k * 1.9) if j == m - 1 else 0), 8.9 + 4.6 * t, 5.8 + 3.4 * t, 6.2 + 4.8 * t, -0.4 * t), a, (0.15 + 0.85 * t) * math.sin(a * 6)))
+        skirt = thicken(make("skirt", verts, [(j * n + k, j * n + k + 1, (j + 1) * n + k + 1, (j + 1) * n + k) for j in range(m - 1) for k in range(n - 1)], "slicker"), 0.5)
+
+        def tails(q):
+            w = 0.9 * smooth(37, 24, q.y)
+            l, f = smooth(3, -3, q.x), smooth(-3, 3, q.z)
+            return {"Hips": 1 - w, "TailFL": w * l * f, "TailFR": w * (1 - l) * f, "TailBL": w * l * (1 - f), "TailBR": w * (1 - l) * (1 - f)}
+        parts.append(bind(skirt, tails))
+        flap = [flat([(6.4, 57, 0.4), (7.4, 50, 0.8), (6.7, 41, 0.5), (6.0, 41, 0.3), (6.3, 50), (5.0, 57)], -1.1, 1.1, "slicker", 0.2)]
+        high += flap + [turned((x, y, 6.9 + z), (x, y, 7.6 + z), [(0, 0.75), (0.4, 0.7), (0.7, 0.4)], "gunmetal", 8) for x, y, z in ((0, 53, 0.2), (0, 48, 0.4), (0, 43, 0.0))]
+        high += [shell(((56.8, 6.6, 5.2, 5.6, -0.4), (59.4, 6.0, 5.0, 5.6, -0.4), (62.2, 6.8, 5.6, 6.4, -0.6)), lambda y: 0.6, "slicker", 0.55, 16, 1.4)]
+        # A line strung across him with today's catch: ears and fingers on fish hooks.
+        line = [(-9.4, 55.6, 5.0), (-5, 51.6, 7.8), (0, 48.4, 8.6), (5, 45.6, 7.8), (9.2, 43.4, 4.8)]
+        high.append(panel(tube(line, 0.24, "black", exact=5), 80))
+        for (x, y, z), what in zip(((-6.4, 52.7, 7.2), (-2.6, 50.0, 8.4), (2.2, 47.2, 8.6), (6.0, 45.0, 7.4)), "feff"):
+            high.append(circle((x, y - 0.8, z), 0.7, 0.13, "chrome", 0, 300, 8, 5))
+            if what == "f":
+                high += [panel(tube([(x, y - 1.2, z + 0.5), (x, y - 2.8, z + 0.55), (x + 0.1, y - 4.2, z + 0.5), (x + 0.15, y - 4.9, z + 0.45)], [0.62, 0.62, 0.52, 0.2], "deadskin", exact=8), 80), blob((x, y - 1.1, z + 0.5), (0.6, 0.35, 0.6), "gore", 7)]
+            else:
+                high += [panel(hull([(x + dx, y - 1 + dy, z + dz) for dx, dy, dz in ((-1.1, -0.2, 0.2), (0.9, -0.1, 0.3), (1.2, -1.6, 0.4), (-0.7, -2.2, 0.4), (0.2, -3.0, 0.4), (-0.9, -0.9, 0.9), (0.9, -1.2, 0.9))], "deadskin"), 70)]
+        headgear += [panel(loft([[around((y, w, f, b, z), math.tau * k / 24) for k in range(24)] for y, w, f, b, z in curve(((67.0, 5.2, 5.6, 5.8, -0.2), (70, 5.0, 5.4, 5.7, -0.3), (73, 3.9, 4.2, 4.6, -0.6), (74.4, 1.6, 1.8, 2.0, -0.8)), 0.8)], "slicker", 0), 60)]
+        rim = []
+        for r, y in ((5.0, 67.3), (6.8, 66.6), (8.8, 65.6)):  # short in front, long down the neck
+            k = (r - 5) / 3.8
+            rim += [V(math.sin(a) * r, y - 2.6 * k * max(0, -math.cos(a)) + 0.9 * k * max(0, math.cos(a)), math.cos(a) * (r + (3.2 * k if math.cos(a) < 0 else -0.6 * k)) - 0.2) for a in (math.tau * i / 22 for i in range(22))]
+        hat = make("rim", rim, [(j * 22 + i, j * 22 + (i + 1) % 22, (j + 1) * 22 + (i + 1) % 22, (j + 1) * 22 + i) for j in range(2) for i in range(22)], "slicker")
+        if sum(q.normal.z for q in hat.data.polygons) < 0:
+            hat.data.flip_normals()
+        mod = hat.modifiers.new("thick", "SOLIDIFY")
+        mod.thickness = 0.45
+        activate(hat)
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        headgear += [panel(hat, 60), panel(tube([(-4.0, 60.0, 3.9), (-2.2, 61.6, 5.4), (0, 62.0, 6.3), (2.2, 61.6, 5.4), (4.0, 60.0, 3.9)], [0.3, 0.8, 0.8, 0.8, 0.3], hair, up=(0, 1, 0), exact=8), 80)]
+    parts += bind(low, "Hips") + bind(high, "Chest") + bind(headgear, "Head")
+    face = head(skin, 1.0 + 0.08 * fat, jaw, nose, brow, hair=hair)
+    if kind != "butcher":  # hair showing under the hat
+        parts += [bind(shell(((62.4, 4.55, 4.6, 4.9, -0.1), (65, 4.9, 4.9, 5.4, -0.1), (68.4, 4.9, 4.9, 5.6, -0.1)), lambda y: 1.62 if y > 64 else 1.9, hair, 0.5, 14, 1.2), "Head")]
+    flesh = dict(rotten=False, skin=skin)
+    hands = Hand(grip, -up, -along + side * 0.4, side, (1.1, 0.95), rw, (15.2, 46, 1), sweep=(235, 245, 245, 235), start=60, scale=1.3, index=[grip + side * 1.2 + up * 1.5 + along * 0.3, grip + side * 1.2 + up * 1.7 + along * 1.8, grip + side * 0.6 + up * 1.5 + along * 2.9]).build(name + " right", 800, None, **flesh)
+    hands += Hand(fore, -along, -up, side, (1.5, 1.45), lw, (-12.2, 45.4, 11.4), sweep=(150, 155, 155, 150), start=42, thumb=(-60, -128), scale=1.3).build(name + " left", 800, None, **flesh)
     bind([*gun, *hands], "Chest")
-    assemble(name, [coat, *parts, *arms, *kit, *chest, *head, *hat, *hands, *gun])
+    assemble(name, [*parts, *face, *hands, *gun], decals=marks)
 
 
 # ---- dummy and gibs ----
 
 def dummy():
-    sack = fuse([tube([(0, 26, 0), (0, 32, 0), (0, 46, 0), (0, 58, 0), (0, 62, 0)], [(8, 6), (10.5, 8), (10, 7.5), (12, 8), (6, 5)], "canvas", 16, up=(0, 0, 1)), ball((0, 71, 0), (6.4, 7.4, 6.4), "canvas"),
-                 tube([(-22, 54, 0), (-12, 55, 0), (12, 55, 0), (22, 54, 0)], [3.2, 4.2, 4.2, 3.2], "canvas", 10)], "sack", 0.7, 1400, 2, "canvas", displace=0.9)
-    parts = [sack, box((0, 14, 0), (4, 28, 4), "wood", edge=0.4), box((0, 1.5, 0), (34, 3, 6), "wood", edge=0.4), box((0, 1.5, 0), (6, 3, 34), "wood", edge=0.4)]
-    parts += [box((0, 9, z), (3, 18, 3), "wood", rot=rx(40 * (1 if z < 0 else -1)), edge=0.3) for z in (-7, 7)]
-    parts += [tube([(0, y, 0), (0, y + 1.6, 0)], [(r, r * 0.76)] * 2, "leather", 16, up=(0, 0, 1)) for y, r in ((28, 9.6), (62, 6.4))]
-    for r, mat in ((6.8, "red"), (4.6, "canvas"), (2.4, "red")):
-        parts.append(cyl((0, 47, 7.4 + (6.8 - r) * 0.12), (0, 47, 8.1 + (6.8 - r) * 0.12), r, mat, 20))
-    parts += [moved(box((x, 72.5, 6.2), (3.2, 0.8, 0.8), "black"), rot=rz(a), about=(x, 72.5, 6.2)) for x in (-2.6, 2.6) for a in (45, -45)]
-    parts += [box((0, 67.6, 6.0), (4.6, 0.8, 0.8), "black")]
-    body = join(parts, "Dummy")
-    bake([body], os.path.join(MODELS, "Dummy"), 256, 0.3, 6)
-    preview("Dummy", [body], ((-0.5, 0.15, 1), (1, 0.2, 0.25)))
+    """A practice target: a dead man's shirt stuffed with straw, with his heart painted where it ought to be."""
+    parts = [chamfer(box((0, 20, -0.5), (4.4, 40, 4.4), "wood", edge=0), 0.5, 1), chamfer(box((0, 1.6, 0), (36, 3.2, 6), "wood", edge=0), 0.5, 1), chamfer(box((0, 1.4, 0), (6, 2.8, 36), "wood", edge=0), 0.5, 1), chamfer(box((0, 54.5, -1), (52, 3.4, 3.4), "wood", rot=rz(-3), edge=0), 0.45, 1)]
+    parts += [chamfer(box((0, 9, z), (3.2, 19, 3.2), "wood", rot=rx(40 * (1 if z < 0 else -1)), edge=0), 0.4, 1) for z in (-7, 7)]
+    shirt = trunk(((25, 8.6, 6.4, 6.0), (29, 11.6, 8.4, 7.2), (36, 11.2, 8.8, 7.4), (46, 11.8, 8.4, 7.4), (54, 12.6, 7.2, 6.8), (58, 9.0, 5.4, 5.4), (60.5, 4.4, 3.8, 3.8)), "shirt", 20, 2, 0.4, 2)
+    parts += [shirt, trunk(((26.6, 10.4, 7.6, 7.0), (27.8, 10.8, 7.9, 7.3), (28.8, 11.2, 8.2, 7.3)), "canvas", 14, 0.8)]
+    rng = random.Random(4)
+
+    def straw(at, way, n, long):
+        out = []
+        for _ in range(n):
+            d = (V(*way) + V(rng.uniform(-0.6, 0.6), rng.uniform(-0.5, 0.5), rng.uniform(-0.6, 0.6))).normalized()
+            q = V(*at) + V(rng.uniform(-1.6, 1.6), rng.uniform(-1, 1), rng.uniform(-1.6, 1.6))
+            out.append(tube([q, q + d * long * rng.uniform(0.6, 1.1)], [0.42, 0.16], "crate", exact=4))
+        return out
+    for s_ in (-1, 1):
+        d = -3 * math.radians(1) * s_ * 17
+        parts += [sleeve([(s_ * 8, 55.5, -0.5), (s_ * 13, 54.9 + d * 0.8, -0.8), (s_ * 18, 54.0 + d, -1.0), (s_ * 22.5, 53.6 + d * 1.2, -1.0)], [4.6, 4.8, 4.2, 3.4], "shirt", 12, 0.5, s_), panel(tube([(s_ * 21.4, 53.7 + d * 1.2, -1), (s_ * 22.6, 53.6 + d * 1.2, -1)], [3.9, 3.8], "canvas", exact=10), 60)]
+        parts += straw((s_ * 23, 53.4 + d * 1.2, -1), (s_ * 1, -0.5, 0), 11, 5.5)
+    parts += straw((0, 26, 0), (0, -1, 0), 16, 6)
+    # A flour-sack head on a crooked neck: button eye, crossed-out eye, sewn mouth.
+    sack = trunk(((58.5, 5.4, 4.8, 4.8), (60.4, 3.6, 3.4, 3.4), (62.2, 5.4, 5.2, 5.0), (67, 7.2, 6.8, 6.6), (72.5, 6.6, 6.2, 6.4), (76.0, 3.6, 3.4, 3.6), (77.4, 1.8, 1.6, 1.8), (80.5, 3.0, 2.0, 2.2)), "canvas", 18, 1.1, 0.25, 1)
+    face = [sack, panel(tube([around((60.6, 3.7, 3.5, 3.5), math.tau * k / 14, 0.15) for k in range(15)], 0.55, "crate", exact=6), 80), panel(tube([around((77.2, 1.9, 1.7, 1.9), math.tau * k / 10, 0.15) for k in range(11)], 0.4, "crate", exact=6), 80)]
+    face += [turned((2.8, 69.4, 5.8), (3.0, 69.5, 7.2), [(0, 1.5), (0.9, 1.45), (1.1, 1.1), (0.8, 0.7)], "black", 12)] + [panel(tube([(-2.8 + u * 1.3, 69.4 + v * 1.3, 6.5), (-2.8, 69.4, 7.0), (-2.8 - u * 1.3, 69.4 - v * 1.3, 6.4)], 0.28, "black", exact=5), 80) for u, v in ((1, 1), (1, -1))]
+    face += [panel(tube([(x, 65.6 - 0.06 * x * x * -1 - 0.6, 7.0 - 0.07 * x * x) for x in (-3.6, -1.8, 0, 1.8, 3.6)], 0.2, "black", exact=5), 80)] + [tube([(x, 65.9 + 0.06 * x * x, 7.05 - 0.07 * x * x), (x + 0.2, 64.2 + 0.06 * x * x, 7.05 - 0.07 * x * x)], 0.17, "black", exact=5) for x in (-3, -1.5, 0, 1.5, 3)]
+    for o in face:
+        moved(o, rot=rz(-9), about=(0, 60, 0))
+    body = join(parts + face, "Dummy")
+    h, w = 96, 96
+    y, x = np.mgrid[0:h, 0:w]
+    u, v = (x - 47.5) / 25, (52 - y) / 25
+    heart_ = np.clip(-((u * u + v * v - 1) ** 3 - u * u * v ** 3) * 30, 0, 1)
+    ring_ = np.clip(3.0 - np.abs(np.hypot(x - 47.5, y - 47.5) - 43), 0, 1)
+    bake([body], os.path.join(MODELS, "Dummy"), 512, 0.35, 6, [stamp(np.maximum(heart_, ring_), (0, 44, 8), (-1, 0, 0), (0, 1, 0), 15, (0.55, 0.06, 0.05), 5)])
+    preview("Dummy", [body], ((-0.5, 0.15, 1), (1, 0.2, 0.25), (0.4, 0.2, -1)), 640, 1.0, ground=True)
     export([body], "Dummy")
     save_blend("Dummy")
 
 
 def gibs():
+    """What's left: lumps with a bone through them, a rack of ribs, a boot with the foot in, an arm."""
     rng = random.Random(9)
 
     def meat(name, size, bones=1):
-        lumps = [ball((rng.uniform(-1, 1) * size * 0.5, rng.uniform(-1, 1) * size * 0.4, rng.uniform(-1, 1) * size * 0.5), size * rng.uniform(0.45, 0.75), "wound", 10, 8) for _ in range(4)]
-        body = fuse(lumps, name, size * 0.12, 160, 1, "wound", displace=size * 0.18)
-        extras = []
+        lumps = [blob((rng.uniform(-1, 1) * size * 0.45, rng.uniform(-1, 1) * size * 0.35, rng.uniform(-1, 1) * size * 0.45), size * rng.uniform(0.5, 0.75), "wound", 8, k, 0.12) for k in range(4)]
+        body = panel(fuse(lumps, name, size * 0.1, 260, 3, "wound", displace=size * 0.12), 180)
+        extras = [blob(V(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)).normalized() * size * 0.62, size * 0.26, "fat", 7) for _ in range(2)]
         for _ in range(bones):
             d = V(rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)).normalized()
-            extras += [cyl(d * size * 0.2, d * size * 1.25, size * 0.14, "bone", 7), ball(d * size * 1.25, size * 0.2, "bone", 7, 5)]
+            extras += bone(d * -size * 0.3, d * size * 1.35, size * 0.17)
         return join([body, *extras], name)
     pieces = {f"Meat{i}": meat(f"Meat{i}", s, b) for i, (s, b) in enumerate(((3.0, 0), (4.2, 1), (5.2, 2), (2.2, 0)))}
-    ribs = [fuse([ball((0, 0, 0), (3.6, 5.4, 2.6), "wound")], "torso", 0.6, 120, 1, "wound", displace=0.9)]
+    ribs = [panel(fuse([blob((0, y, -0.8), (3.4 - 0.1 * y, 2.2, 2.4), "wound", 8) for y in (-3.4, -1, 1.4, 3.6)], "torso", 0.6, 300, 3, "wound", displace=0.7), 180)]
+    ribs += [turned((0, y + 0.8, -3.0), (0, y - 0.8, -3.0), [(0, 0.7), (0.15, 0.95), (0.8, 0.7), (1.45, 0.95), (1.6, 0.7)], "bone", 7) for y in (4.6, 2.7, 0.8, -1.1, -3.0, -4.9)]
     for k in range(4):
         for x in (-1, 1):
-            y = 3.6 - k * 2.3
-            ribs.append(tube([(0, y, -2.4), (x * 4.4, y - 0.4, -1.0), (x * 4.6, y - 1.0, 2.4), (x * 1.8, y - 1.6, 4.0)], [0.55, 0.6, 0.55, 0.35], "bone", 6))
+            y, short = 3.8 - k * 2.3, 0.55 if (k, x) in ((1, 1), (3, -1)) else 1
+            pts = [V(0, y, -3.0), V(x * 3.2, y + 0.3, -2.4), V(x * 4.9, y - 0.4, 0.2), V(x * 3.9, y - 1.3, 3.0), V(x * 1.4, y - 1.8, 4.2)]
+            ribs.append(panel(tube(pts[:3] if short < 1 else pts, [(0.42, 0.62)] * (2 if short < 1 else 4) + [(0.12, 0.2) if short < 1 else (0.36, 0.5)], "bone", exact=6), 75))
     pieces["Ribs"] = join(ribs, "Ribs")
-    boot = [tube([(0, 6, -0.7), (0, 2.9, -0.6), (0, 1.9, 0.2)], [(3.0, 3.3), (3.0, 3.4), (3.0, 4.0)], "leather", 10, up=(0, 0, 1)), tube([(0, 2.6, -2.8), (0, 2.5, 0.5), (0, 1.9, 4), (0, 1.55, 6.8)], [(2.3, 2.2), (2.7, 2.4), (2.9, 1.8), (2.1, 1.3)], "leather", 10)]
-    boot = [fuse(boot, "boot", 0.45, 220, 2, "leather"), box((0, 0.35, 1.6), (5.4, 0.75, 11), "rubber", edge=0.25), tube([(0, 5.6, -0.7), (0, 9.5, -0.8)], [2.7, 2.3], "trousers", 9), ball((0, 9.6, -0.8), (2.0, 0.8, 2.0), "wound", 8, 5), cyl((0, 9, -0.8), (0, 11.4, -0.6), 0.7, "bone", 7)]
-    pieces["Boot"] = moved(join(boot, "Boot"), by=(0, -5, 0))
-    glove = Hand((0, 0, 0), (1, 0, 0), (0, -0.4, -1), (0, 1, 0), (1.4, 1.4), (0, -1, -4), (0, -1, -9), sweep=(120, 130, 125, 115), start=40).build("gib hand", 420, None, rotten=False, skin="human_a", detail=False)
-    glove += [cyl((0, -1.0, -4.8), (0, -1.0, -9.5), 1.7, "jacket_olive", 9), ball((0, -1.0, -9.6), (1.4, 1.4, 0.7), "wound", 8, 5), cyl((0, -1, -9), (0, -1, -11.4), 0.5, "bone", 7)]
+    shaft, foot, laces = boot(0)
+    stump = [trunk(((9.6, 2.9, 3.0, 3.0, -0.7), (12.2, 2.6, 2.7, 2.7, -0.7), (13.0, 2.0, 2.1, 2.1, -0.7), (13.3, 1.0, 1.0, 1.0, -0.7)), "wound", 10, 0.9, 0.2), *bone((0, 9, -0.8), (0, 16.2, -0.3), 0.75), blob((1.3, 13.1, -1.4), 0.7, "fat", 7)]
+    pieces["Boot"] = moved(join([*shaft, *foot, *laces, *stump], "Boot"), by=(0, -5, 0))
+    glove = Hand((0, 0, 0), (1, 0, 0), (0, -0.4, -1), (0, 1, 0), (1.4, 1.4), (0, -1, -4), (0, -1, -9), sweep=(120, 130, 125, 115), start=40).build("gib hand", 700, None, rotten=False, skin="human_a")
+    glove += [panel(tube([(0, -1, -4.6), (0, -1, -6), (0, -1, -9.6)], [1.9, 2.1, 2.3], "moss", exact=10), 60), panel(tube([(0, -1, -9.3), (0, -1, -10.4), (0, -1, -10.8)], [2.0, 1.7, 0.8], "wound", exact=9), 75), *bone((0, -1, -9), (0.2, -0.8, -13.4), 0.5)]
     pieces["Arm"] = moved(join(glove, "Arm"), by=(0, 0, 5))
     objs = list(pieces.values())
-    bake(objs, os.path.join(MODELS, "Gibs"), 256, 0.15, 2)
     for i, o in enumerate(objs):
-        o.location.x = i * 14
-    preview("Gibs", objs, ((0, 0.5, -1),))
+        o.location.x = i * 15
+    bake(objs, os.path.join(MODELS, "Gibs"), 512, 0.15, 2, [], 0.3, dusty=False)
+    preview("Gibs", objs[:4], ((0, 0.5, -1),))
+    preview("GibsB", objs[4:], ((0, 0.5, -1), (0.4, 0.4, 1)))
     for o in objs:
         o.location.x = 0
     export(objs, "Gibs")
@@ -427,9 +664,9 @@ def gibs():
 
 ALL = {
     "zombie": zombie,
-    "hunter_a": lambda: hunter("HunterA", "jacket_olive", "human_a", "hair_dark", "cap", beard=True),
-    "hunter_b": lambda: hunter("HunterB", "jacket_tan", "human_b", "hair_dark", "helmet", pack=False),
-    "hunter_c": lambda: hunter("HunterC", "jacket_navy", "human_c", "hair_dark", "beanie", pack=True, mood=False),
-    "hunter_d": lambda: hunter("HunterD", "jacket_grey", "human_a", "hair_blond", "boonie", beard=False),
+    "hunter_a": lambda: hunter("HunterA", "butcher", "human_a", "hair_brown"),
+    "hunter_b": lambda: hunter("HunterB", "soldier", "human_b", "hair_dark"),
+    "hunter_c": lambda: hunter("HunterC", "docker", "human_c", "hair_dark"),
+    "hunter_d": lambda: hunter("HunterD", "fisher", "human_a", "hair_blond"),
     "dummy": dummy, "gibs": gibs,
 }

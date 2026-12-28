@@ -113,6 +113,22 @@ MATERIALS = {
     "paint_car_ochre": ((0.42, 0.3, 0.13), None, 1, 0, 0.6, None, 0),
     "chrome": ((0.5, 0.48, 0.45), None, 1, 1, 0.8, None, 0),
     "primer": ((0.2, 0.19, 0.175), None, 0.07, 0.1, 0.2, (0.26, 0.11, 0.05), 0.9),
+    "rotskin": ((0.2, 0.235, 0.135), None, 1, 0, 0.35, None, 0),
+    "rotskin_b": ((0.3, 0.17, 0.145), None, 1, 0, 0.35, None, 0),
+    "wet": ((0.3, 0.006, 0.008), None, 1, 0, 0.9, None, 0),
+    "duster": ((0.115, 0.066, 0.036), None, 1, 0, 0.3, None, 0),
+    "duster_dark": ((0.055, 0.032, 0.02), None, 1, 0, 0.3, None, 0),
+    "blued": ((0.07, 0.08, 0.1), None, 1, 0.4, 0.7, None, 0),
+    "gilt": ((0.55, 0.33, 0.08), None, 1, 0.4, 0.75, None, 0),
+    "felt": ((0.05, 0.043, 0.047), None, 1, 0, 0.2, None, 0),
+    "shirt": ((0.42, 0.39, 0.32), None, 1, 0, 0.15, None, 0),
+    "slicker": ((0.55, 0.33, 0.03), None, 1, 0, 0.7, None, 0),
+    "peacoat": ((0.035, 0.055, 0.115), None, 1, 0, 0.15, None, 0),
+    "khaki": ((0.27, 0.19, 0.085), None, 1, 0, 0.15, None, 0),
+    "moss": ((0.12, 0.15, 0.05), None, 1, 0, 0.15, None, 0),
+    "wool": ((0.3, 0.05, 0.035), None, 1, 0, 0.1, None, 0),
+    "slacks": ((0.075, 0.065, 0.06), None, 1, 0, 0.12, None, 0),
+    "boot": ((0.09, 0.045, 0.022), None, 1, 0, 0.5, None, 0),
     "deadskin": ((0.47, 0.52, 0.4), None, 1, 0, 0.3, None, 0),
     "denim": ((0.04, 0.075, 0.17), None, 1, 0, 0.1, None, 0),
     "lid": ((0.19, 0.23, 0.2), None, 1, 0, 0.35, None, 0),
@@ -361,6 +377,49 @@ def panel(obj, angle=38):
     obj.data.shade_smooth()
     obj.data.set_sharp_from_angle(angle=math.radians(angle))
     return obj
+
+
+def _round(at, r, mat):
+    """A ball smooth enough to melt into skin."""
+    rings = [[V(*at) + V(math.cos(t) * math.sin(a), math.cos(a), math.sin(t) * math.sin(a)) * r for t in (math.tau * i / 8 for i in range(8))] for a in (math.pi * (k + 0.5) / 5 for k in range(5))]
+    return loft(rings, mat, 0)
+
+
+def rounded(points, n=4):
+    """A (z, y, radius) outline with its corners turned as arcs."""
+    out, count = [], len(points)
+    for i, (z, y, *r) in enumerate(points):
+        p, r = Vector((z, y)), r[0] if r else 0
+        a, b = Vector(points[i - 1][:2]) - p, Vector(points[(i + 1) % count][:2]) - p
+        if not r:
+            out.append((z, y))
+            continue
+        a, b = p + a.normalized() * min(r, a.length * 0.49), p + b.normalized() * min(r, b.length * 0.49)
+        out += [tuple(a * (1 - t) ** 2 + p * 2 * t * (1 - t) + b * t * t) for t in (k / n for k in range(n + 1))]
+    return out
+
+
+def chamfer(obj, width, segments=2, angle=32):
+    """Real rounded edges however small, for things held right up to the eye."""
+    def fn(bm):
+        sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(angle)]
+        bmesh.ops.bevel(bm, geom=sharp, offset=width, segments=segments, profile=0.6, affect="EDGES", clamp_overlap=True)
+    return panel(edit(obj, fn), 40)
+
+
+def slab(points, x0, x1, mat, edge=0.12, inset=None):
+    """A machined part: a `rounded` side view given thickness, its edges broken."""
+    return chamfer(plate(rounded(points), x0, x1, mat, inset=inset), edge)
+
+
+def turned(a, b, profile, mat, sides=20, angle=40):
+    return panel(lathe(a, b, profile, mat, exact=sides), angle)
+
+
+def rod(keys, mat, sides=12, up=(0, 0, 1), step=0.25, angle=60):
+    """A limb or handle through (x, y, z, half width[, half depth]) keys, smoothly."""
+    rows = curve([(i, *k[:4], k[-1]) for i, k in enumerate(keys)], step)
+    return panel(tube([r[1:4] for r in rows], [(r[4], r[5]) for r in rows], mat, up=up, exact=sides), angle)
 
 
 def hand(palm, fingers, thumb, mat="deadskin", thick=1.5):
@@ -650,36 +709,63 @@ class Hand:
         out.append((pts, [0.74 * s, 0.56 * s, 0.6 * s, 0.4 * s]))
         return out
 
-    def build(self, name, tris=0, sleeve="coat", rotten=True, skin="skin", detail=True):
-        """[hand, extras...]: a cut-cornered palm, square fingers bent at the joints, claws, a square cuff."""
+    def build(self, name, tris=2600, sleeve="duster", rotten=True, skin="rotskin", sewn=None, bare=2):
+        """[hand, extras...]: one skin over knuckles, tendons and joints, with nails. The dead one has a finger
+        (`bare`) worn to the bone, and `sewn`, another skin, makes it somebody else's hand stitched on."""
         s = self.scale
-        back = [self.at(d, out * s, along * s) for d, thick in ((-58, 0.9), (0, 1.35), (56, 0.8)) for out, wide in ((0.0, 2.05), (thick, 1.75)) for along in (-wide, wide * 0.92)]
-        heel = self.at(-24, 0.95 * s, 0.4 * s)
-        shapes = [hull(back, skin)]
-        shapes.append(prism([(self.at(-12, 0.7 * s, 0), 1.7 * s, 1.0 * s, 0.25), (heel.lerp(self.wrist, 0.55), 1.4 * s, 1.05 * s, 0.25), (self.wrist, 1.15 * s, 1.0 * s, 0.25),
-                             (self.wrist.lerp(self.elbow, 0.3), 1.45 * s, 1.3 * s, 0.25)], skin, up=self.a))
         digits = self.digits()
-        for pts, radii in digits:
-            shapes.append(tube(pts, [r * 1.12 for r in radii], skin, 4, up=self.a))
+        lumps = [hull([self.at(d, out * s, along * s) for d, thick in ((-58, 0.8), (-20, 1.15), (20, 1.15), (54, 0.72)) for out, wide in ((0.05, 1.95), (thick, 1.55)) for along in (-wide, wide * 0.92)], skin)]
+        heel = self.at(-24, 0.75 * s, 0.3 * s)
+        d = self.elbow - self.wrist
+        lumps.append(tube([self.at(0, 0.6 * s, 0), heel.lerp(self.wrist, 0.45), self.wrist, self.wrist + d * 0.12, self.wrist + d * 0.4], [(1.6 * s, 0.85 * s), (1.3 * s, 0.95 * s), (1.08 * s, 0.9 * s), (1.2 * s, 1.0 * s), (1.5 * s, 1.35 * s)], skin, up=self.e1, exact=12))
+        for i, (pts, radii) in enumerate(digits):
+            if rotten and i == bare:
+                pts, radii = pts[:3], radii[:3]
+            rows, rs = [], []
+            for k in range(len(pts) - 1):  # thick at the joints, thin between
+                rows += [pts[k], pts[k].lerp(pts[k + 1], 0.5)]
+                rs += [radii[k] * 1.1, (radii[k] + radii[k + 1]) * 0.47]
+            lumps.append(tube(rows + [pts[-1]], rs + [radii[-1]], skin, exact=8))
+            if len(pts) > 3:
+                lumps.append(_round(pts[-1], radii[-1] * 0.98, skin))
+            if i < 4:
+                lumps += [_round(pts[0], radii[0] * 1.2, skin), tube([pts[0], self.at(8, 1.12 * s, (pts[0] - self.c).dot(self.a) * 0.75), self.at(-34, 0.95 * s, (pts[0] - self.c).dot(self.a) * 0.4)], [radii[0] * 0.75, 0.26 * s, 0.2 * s], skin, exact=6)]
+        hand = fuse(lumps, name, 0.1 * s, tris or 700, 3, skin)
+        panel(hand, 180)
         extras = []
-        if detail:
-            for i, (pts, radii) in enumerate(digits):
-                tip, before = pts[-1], pts[-2]
-                ahead = (tip - before).normalized()
-                r = radii[-1] * (1.1 if rotten else 0.95)
-                extras.append(tube([tip - ahead * 0.12 * s, tip + ahead * (0.75 if rotten else 0.12) * s], [r, r * (0.25 if rotten else 0.8)], "nail" if rotten else "bone", 4, up=self.a))
-            if rotten:
-                rng = random.Random(name)
-                pts, radii = digits[rng.randrange(1, 4)]
-                away = (pts[2] - self.c).normalized()
-                extras.append(ball(pts[2] + away * radii[2] * 0.75, radii[2] * 0.95, "bone"))
-        hand = join(shapes, name)
-        if rotten:
-            rng = random.Random(name)
-            sore = self.at(rng.uniform(-30, 30), 1.2 * s, rng.uniform(-1, 1) * s)
-            paint(hand, "wound", lambda c: (c - sore).length < 1.1 * s)
+        for i, (pts, radii) in enumerate(digits):
+            tip, before = pts[-1], pts[-2]
+            ahead, r = (tip - before).normalized(), radii[-1]
+            out = tip - self.c
+            out = (out - self.a * out.dot(self.a) - ahead * (out - self.a * out.dot(self.a)).dot(ahead)).normalized()
+            if rotten and i == bare:
+                a = pts[2]
+                for q, e in ((pts[2], pts[3]), (pts[3], pts[4])) if len(pts) > 4 else ((pts[2], pts[3]),):
+                    extras.append(panel(tube([q.lerp(e, -0.12), q.lerp(e, 0.25), q.lerp(e, 0.7), q.lerp(e, 0.97)], [r * 1.0, r * 0.6, r * 0.55, r * 0.95], "bone", exact=8), 70))
+                extras.append(panel(tube([a.lerp(pts[1], 0.16), a.lerp(pts[3], 0.1)], [radii[2] * 1.06, radii[2] * 0.72], "gore", exact=8), 70))
+                continue
+            w, long = r * 0.8, r * (2.0 if rotten else 0.9)
+            across = ahead.cross(out)
+            base = tip - ahead * r * 0.5 + out * r * 0.62
+            extras.append(panel(hull([base + across * w * u + out * r * (0.34 - 0.3 * u * u) for u in (-1, -0.4, 0.4, 1)] + [base + across * w * u - out * r * 0.25 for u in (-1, 1)] + [base + ahead * long + across * w * u * (0.25 if rotten else 0.85) + out * r * 0.02 for u in (-1, 1)], "nail" if rotten else "bone"), 50))
+        if sewn:
+            on = self.wrist + d * 0.05
+            along = d.normalized()
+            paint(hand, sewn, lambda c: (c - on).dot(along) > 0)
+            bvh = BVHTree.FromObject(hand, bpy.context.evaluated_depsgraph_get())
+            u, v = frame(along)
+
+            def skin_at(t, shift):
+                out = u * math.cos(t) + v * math.sin(t)
+                hit = bvh.ray_cast(B(on + along * shift + out * 2 * s), B(-out))[0]
+                return V(-hit.x, hit.z, -hit.y) + out * 0.03 * s if hit else on + along * shift + out * s
+            n = 11
+            extras.append(tube([skin_at(math.tau * k / 22, 0) for k in range(23)], 0.06 * s, "gore", exact=5))
+            for k in range(n):
+                t = math.tau * (k + 0.3) / n
+                extras.append(tube([skin_at(t - 0.05, -0.36 * s), skin_at(t, 0) + (skin_at(t, 0) - on).normalized() * 0.07 * s, skin_at(t + 0.05, 0.36 * s)], 0.065 * s, "black", exact=5))
         if sleeve:
-            extras += self.sleeve(sleeve, rotten, name)
+            extras += self.sleeve(sleeve)
         return [hand, *extras]
 
     def shape_key(self, obj, name, closed, opened):
@@ -700,13 +786,25 @@ class Hand:
                         shift = (b[k].lerp(b[k + 1], t) - a[k].lerp(a[k + 1], t)) * fade
             key.data[i].co = vert.co + B(shift)
 
-    def sleeve(self, mat, ragged, name):
+    def sleeve(self, mat):
+        """A coat sleeve with folds bunching towards a turned-back cuff."""
         s = self.scale
         d = self.elbow - self.wrist
-        at = lambda t: self.wrist + d * t
-        arm = prism([(at(0.12), 1.95 * s, 1.85 * s, 0.28), (at(0.4), 2.35 * s, 2.15 * s, 0.28), (at(0.62), 2.45 * s, 2.5 * s, 0.28), (at(1), 3.2 * s, 3.0 * s, 0.28)], mat, up=self.a)
-        cuff = prism([(at(0.1), 2.3 * s, 2.2 * s, 0.28), (at(0.1) + d.normalized() * 1.7 * s, 2.4 * s, 2.3 * s, 0.28)], mat + "_dark" if mat + "_dark" in MATERIALS else mat, up=self.a)
-        return [arm, cuff]
+        long = d.length
+        u, v = frame(d, self.e1)
+        rows = []
+        for k in range(26):
+            t = k / 25
+            r = lerp(1.95, 3.0, t) * s + 0.13 * s * math.sin(t * long * 1.9 / s + 2.2 * math.sin(t * 5)) * (1.2 - 0.9 * t)
+            mid = self.wrist + d * lerp(0.24, 1.05, t)
+            rows.append([mid + u * math.cos(a) * r * (1 + 0.05 * math.sin(3 * a + t * 9)) + v * math.sin(a) * r * 0.94 for a in (math.tau * i / 18 for i in range(18))])
+        arm = panel(loft(rows, mat, 0), 60)
+        a, b = self.wrist + d * 0.2, self.wrist + d * 0.2 + d.normalized() * 3.2 * s
+        n = d.normalized()
+        cuff = panel(lathe(a, b, [(0.5 * s, 1.5 * s), (0.02, 1.75 * s), (0, 1.95 * s), (0.1 * s, 2.1 * s), (3.0 * s, 2.9 * s), (3.2 * s, 2.75 * s), (3.0 * s, 2.0 * s)], mat + "_dark" if mat + "_dark" in MATERIALS else mat, caps=False, exact=18), 45)
+        hole = lathe(a, b, [(0.45 * s, 0.01), (0.45 * s, 1.75 * s)], "black", caps=False, exact=12)
+        buttons = [panel(lathe(a + n * z * s + self.e1 * (2.0 + z * 0.26) * s, a + n * z * s + self.e1 * (2.45 + z * 0.26) * s, [(0, 0.3 * s), (0.4 * s, 0.24 * s)], "brass", exact=8), 50) for z in (0.8, 2.0)]
+        return [arm, cuff, hole, *buttons]
 
 
 # ---- texture baking ----
@@ -721,7 +819,7 @@ def paint_over(rgb, name):
     return np.clip(rgb / np.maximum(light, 1e-3) * stepped, 0, 1)
 
 
-def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0):
+def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0, dusty=True):
     """Unwrap `objs` together and bake their materials into one colour texture and one metal/smoothness
     texture, then leave them with a single material named after the file. Glowing materials stay.
     With `decals` (a list, even an empty one) the surfaces are painted by weather.py instead."""
@@ -846,7 +944,7 @@ def bake(objs, path, size=256, wear=0.12, ao=2.5, decals=None, scale=1.0):
         import weather
         names = sorted(used)
         table = {**MATERIALS, **{g: (c, None, 1, 0, 0) for g, c in GLOWS.items()}}
-        rgb, metal_map, smooth_map = weather.paint(survey(), names, table, decals, scale, len(name))
+        rgb, metal_map, smooth_map = weather.paint(survey(), names, table, decals, scale, len(name), dusty)
     colour = shoot("_c", "sRGB") if decals is None else None
     # Second pass: metal and smoothness as flat colours.
     saved = {}
@@ -951,7 +1049,7 @@ def save_blend(name):
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(SOURCES, name + ".blend"), compress=True)
 
 
-def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, pad=1.1, ground=False):
+def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, pad=1.1, ground=False, target=None):
     """Renders of `objs` from a few directions (game axes, from the target towards the eye)."""
     scene = bpy.context.scene
     for engine in ("BLENDER_EEVEE", "BLENDER_EEVEE_NEXT"):
@@ -1028,8 +1126,8 @@ def preview(name, objs, views=((0.9, 0.5, -1.2), (-1.4, 0.35, 0.3)), size=520, p
                 close = view[3]
             cam.data.angle = math.radians(35)
             d = B(view[:3]).normalized()
-            target = B((0, 0, 0)) if len(view) == 4 else centre
-            cam.location = target + d * radius * close / math.sin(cam.data.angle / 2)
+            aim = B(target or (0, 0, 0)) if len(view) == 4 else centre
+            cam.location = aim + d * radius * close / math.sin(cam.data.angle / 2)
             cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
         path = os.path.join(PREVIEWS, f"_{name}_{i}.png")
         scene.render.filepath = path
