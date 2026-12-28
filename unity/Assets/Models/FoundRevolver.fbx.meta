@@ -3,7 +3,12 @@ guid: 55a0acb6413600141bfd420d020f5e1f
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Revolver
+    second: {fileID: 2100000, guid: de1e77a77343cc24e9780b2f34a8d255, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -219,7 +219,7 @@ namespace PumpDump
                     Put(weapon, a.pieces[i].name, Vector3.Lerp(At(a.pieces[i].at), At(b.pieces[i].at), f), Quaternion.Slerp(Turn(a.pieces[i].at), Turn(b.pieces[i].at), f), a.pieces[i].gone);
             }
             else
-                foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0);
+                foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0 || (part == "Rocket" && state.Gun.loaded == 0));
 
             at += aside;
             if (game.Heart.held && !centred) Wring(game.Heart, ref at, ref turn);

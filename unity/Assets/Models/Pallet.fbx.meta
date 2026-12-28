@@ -3,7 +3,12 @@ guid: 2e2ace7ba30e27c4b817ad3088c3d45f
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Pallet
+    second: {fileID: 2100000, guid: 3668ceb5fe46956498a69e024932f630, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

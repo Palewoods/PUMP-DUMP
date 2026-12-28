@@ -3,7 +3,12 @@ guid: 22ca32df227246044a8337fc1154aa71
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Crane
+    second: {fileID: 2100000, guid: fbf9c0d07b36cce4cabbeb3898ebd4a9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

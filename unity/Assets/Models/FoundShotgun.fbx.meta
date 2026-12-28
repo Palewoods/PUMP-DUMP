@@ -3,7 +3,12 @@ guid: bffa998491746144eaea730a62368a9a
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Shotgun
+    second: {fileID: 2100000, guid: 984c5299e1df9034b8f42a3ac11c549d, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

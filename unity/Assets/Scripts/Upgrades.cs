@@ -91,13 +91,13 @@ namespace PumpDump
         {
             (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "Only comes out for board meetings. Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
-            (WeaponKind.Revolver, 1) => ("FAN THE HAMMER", "Hold the trigger to empty it, nearly twice as fast."),
+            (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),
             (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),
             (WeaponKind.Shotgun, 1) => ("QUAD BARREL", "Four barrels: four shots before a reload."),
             (WeaponKind.Shotgun, _) => ("BOOMSTICK", "Harder-hitting shells, and every shot throws you backwards. Shoot the floor to fly."),
             (WeaponKind.Rifle, 1) => ("TAPED MAGAZINES", "Two magazines taped together: 100 rounds."),
             (WeaponKind.Rifle, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
-            (_, 1) => ("QUAD LAUNCHER", "Four barrels: every shot fires four rockets at once."),
+            (_, 1) => ("M202", "A box with four barrels: one squeeze fires all four rockets."),
             _ => ("HOMING ROCKETS", "Rockets lock on to whoever's in front of them and chase them down."),
         };
 

@@ -45,9 +45,9 @@ MonoBehaviour:
     damage: 12
     range: 7000
   launcher:
-    magazine: 4
-    interval: 0.85
-    reloadTime: 2.2
+    magazine: 1
+    interval: 0.2
+    reloadTime: 1.1
     rocketSpeed: 2200
     directDamage: 100
     splashDamage: 90

@@ -3,7 +3,12 @@ guid: 5cc76d96034d63946828c27fbbbb1b96
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Launcher
+    second: {fileID: 2100000, guid: 0c2b4beda774fb94c8313c976096b6bf, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

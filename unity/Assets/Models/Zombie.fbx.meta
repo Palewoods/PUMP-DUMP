@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Zombie
+    second: {fileID: 2100000, guid: 2605e8ba28f3b294c966231eda06f1cf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_eye
     second: {fileID: 2100000, guid: 6aaa4364fbb77ae4fa57805064ad59f0, type: 2}
   materials:

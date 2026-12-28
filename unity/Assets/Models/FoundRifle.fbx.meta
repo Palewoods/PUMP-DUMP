@@ -3,7 +3,12 @@ guid: 6de632610feb1ba4d88b68be83d1cd65
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Rifle
+    second: {fileID: 2100000, guid: a2c08fb88fe18d04b9ee5be9eb634db0, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

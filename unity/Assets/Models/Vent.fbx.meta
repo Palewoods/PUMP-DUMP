@@ -3,7 +3,12 @@ guid: d096a26b20f454642808b424bce7bf58
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Vent
+    second: {fileID: 2100000, guid: 3c070034359722143a557433d3f64515, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

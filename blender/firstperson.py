@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from weapons import BREAK, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, TIPPED
+from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
 MODELS_OUT = os.path.join(ROOT, "unity", "Assets", "Models")
@@ -130,7 +130,7 @@ def clips(name, objs, pose):
 # Every reload is the same three efforts at the same three moments, so they feel like one man's hands: he flicks it
 # open, slams the load in, and snaps it shut. In between it never stops: each effort swings the gun into the next.
 OPEN, LOAD, SHUT = 0.15, 0.5, 0.8
-DOWN = 0.2  # when the revolver, lifted first, comes down
+DOWN = 0.2  # when the revolver, lifted first, is flicked open
 PULLED = 0.74  # when the rifle's handle hits the back of its slot
 
 
@@ -239,7 +239,7 @@ def found(name):
     for n, o in objs.items():
         tag = o.data.attributes.get("hand")
         hands = {i for i, d in enumerate(tag.data) if d.value > 0.5} if tag else set()
-        if n.endswith("Hand") or n in ("Loader", "Shells", "Rocket") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
+        if n.endswith("Hand") or n in ("Loader", "Shells") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
             continue
         edit(o, lambda bm: bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in hands], context="VERTS"))
         keep.append(o)
@@ -276,33 +276,38 @@ def shotgun(name="Shotgun"):
 
 def revolver():
     base = held(2.9, -3.5, 12.6, 2, -2)
-    over = place((0.8, -1.2, 16.5), turn(16, -14, 12) @ turn(4, -17, 9))
+    over = place((1.4, 0.2, 16.0), TIPPED)
     back = TIPPED.transposed()
     spent = [f"Spent{k}" for k in range(6)]
+    middle = V(*CYLINDER)
 
     def reload_pose(t):
-        front = place((0, 0, 0), rx(66 * whip(t, DOWN - 0.045, DOWN, 0.35) * (1 - whip(t, SHUT - 0.05, SHUT, 0.1))), BREAK)
-        # The empties are jerked out by the blow, all at once, and tumble.
+        open_ = whip(t, DOWN - 0.045, DOWN, 0.2) * (1 - whip(t, SHUT - 0.05, SHUT, 0.1))
+        front = place((0, 0, 0), rz(SWUNG * open_), CRANE)
+        # The empties are jerked out backwards by the blow, all at once, and tumble.
         u = max(0, (t - DOWN) / 0.2)
         flung = {}
         for k in range(6):
             a = math.radians(60 * k + 30)
-            fall = back @ V((k - 2.5) * 3.4 * u + 2 * u, (21 + 2 * (k % 3)) * u - 38 * u * u, -5 * u)
-            flung[spent[k]] = front @ place(V(0, 0, -3 * min(1, 3 * u)) + fall, rx((260 + 80 * k) * u), (math.cos(a) * 0.98, 0.1 + math.sin(a) * 0.98, 0.1))
+            fall = V((k - 2.5) * 1.6 * u - 5 * u, (7 + 2 * (k % 3)) * u - 26 * u * u, -9 * u)
+            flung[spent[k]] = front @ place(V(0, 0, -3 * min(1, 3 * u)) + fall, rx((260 + 80 * k) * u), (math.cos(a) * 0.76, 0.1 + math.sin(a) * 0.76, 0.1))
         push, come, leave = 1 - whip(t, 0.42, LOAD, 0), 1 - span(t, 0.24, 0.42), span(t, LOAD + 0.03, 0.7)
         bow = math.sin(math.pi * come)
-        loader = front @ place(V(0, 0, -2.8 * push) + back @ V(-7 * come - 3 * bow, -13 * come + 3 * bow, -3 * come), back @ rx(-80 * span(come, 0, 0.6)) @ rz(30 * come) @ TIPPED, CYLINDER)  # noses up as it comes, so you see what it is
+        # To wherever the cylinder has swung, but not turned with it, or the arm would come from the wrong side.
+        out = Matrix.Translation(front @ middle - middle)
+        loader = out @ place(V(0, 0, -2.8 * push) + back @ V(-7 * come - 3 * bow, -13 * come + 3 * bow, -3 * come), back @ rx(-80 * span(come, 0, 0.6)) @ rz(30 * come) @ TIPPED, CYLINDER)  # noses up as it comes, so you see what it is
         gone = set(spent) if u >= 1 or t < DOWN - 0.045 else set()
         if not 0.24 < t < 0.68:
             gone.add("Loader")
         if DOWN - 0.045 <= t < 0.24:
             gone.add("Rounds")
-        return {"Barrels": front, "Cylinder": front, "Rounds": loader if 0.24 <= t < LOAD else front, "Loader": loader @ place(V(0, 0, -1.5 * min(1, 3 * leave)) + back @ V(-9 * leave, -15 * leave, -3 * leave)), **flung}, gone, {"Loader": max(span(come, 0.1, 0.7), span(leave, 0.1, 0.7)), "Rounds": span(come, 0.1, 0.7) if 0.24 <= t < LOAD else 0}
-    # Hoisted right up past your eye, slammed down across you so hard it breaks open, rolled over to be loaded, swung
-    # out low to the right and flung up so hard it shuts.
-    weapon("Revolver", base, 1.4, [(0.11, held(2.0, 2.6, 10.5, 48, 8, -22)), (0.2, held(-1.6, -5.4, 15.5, -34, -16, 18)), (0.33, held(-3.0, -0.6, 14.5, 28, -34, 34)), (0.47, over), (0.57, held(0.8, -4.2, 15.5, 0, -24, 16)),
-                                   (0.69, held(6.0, -7.0, 12.5, -34, 2, -10)), (0.8, held(3.6, 1.8, 10.5, 50, 6, -30))], reload_pose, (0, 1.02, 16),
-           [(DOWN, (-10, -90, 30, -520, -60, 200)), (LOAD, (10, -50, 60, -330, 0, 130)), (SHUT, (-10, 90, -50, 620, 60, -300))], over, ("Loader", *spent), kick=(24, 1.5, 2.6), scale=0.92, flash=11, opens=DOWN, knocks=(-1.9, -1.0, 1.9))
+        seat = front if t >= LOAD or t < 0.24 else loader @ place((0, 0, 0), rz(SWUNG), CYLINDER)
+        return {"Crane": front, "Cylinder": front, "Rounds": seat, "Loader": loader @ place(V(0, 0, -1.5 * min(1, 3 * leave)) + back @ V(-9 * leave, -15 * leave, -3 * leave)), **flung}, gone, {"Loader": max(span(come, 0.1, 0.7), span(leave, 0.1, 0.7)), "Rounds": span(come, 0.1, 0.7) if 0.24 <= t < LOAD else 0}
+    # Hoisted up past your eye, rolled left so hard the cylinder flies out and the brass with it, nosed down to be loaded,
+    # swung out low to the right and flicked over so hard it shuts.
+    weapon("Revolver", base, 1.4, [(0.1, held(3.0, -4.6, 11.5, -10, 6, 24)), (0.2, held(1.2, 0.6, 12.5, 44, -14, -38)), (0.33, held(-0.6, 0.2, 14.5, -8, -30, -10)), (0.47, over), (0.57, held(1.6, -3.2, 15.5, -10, -22, 10)),
+                                   (0.69, held(5.4, -6.4, 12.5, -20, 4, -34)), (0.8, held(3.6, -0.6, 11.0, 26, 4, 30))], reload_pose, (0, 0.86, 13),
+           [(DOWN, (-40, 60, -20, 260, -160, -460)), (LOAD, (10, -50, 60, -330, 0, 130)), (SHUT, (50, 70, -30, 380, 120, 520))], over, ("Loader", *spent), kick=(24, 1.5, 2.6), scale=0.92, flash=11, opens=DOWN, knocks=(-1.9, -1.0, 1.9))
 
 
 def rifle(name="Rifle"):
@@ -337,21 +342,39 @@ def rifle(name="Rifle"):
            more=((PULLED, -0.8, "Pull"),))
 
 
-def launcher(name="Launcher"):
-    base = held(5.6, -4.4, 14, 2, -1.5)
+def launcher():
+    base = held(4.4, -3.9, 17, 3, -5)
+    over = place((4.4, -4.6, 14.5), ACROSS)
+
+    def reload_pose(t):
+        away = span(t, 0.0, 0.16) * (1 - span(t, 0.62, SHUT - 0.02))
+        out, leave = 1 - whip(t, 0.24, LOAD, 0), span(t, LOAD + 0.08, 0.74)
+        # Shoved in down the barrel, then given a turn until it catches.
+        rocket = place((0, 0, 13 * out), rz(-50 * (1 - span(t, LOAD - 0.02, LOAD + 0.07))), (0, 1.5, 0))
+        hand = place(V(0, 0, 13 * out) + WARHEAD_ARM.normalized() * 20 * leave)
+        gone = [n for n, seen in (("Rocket", t > 0.22), ("RocketHand", 0.22 < t < 0.72)) if not seen]
+        return {"Rocket": rocket, "RocketHand": hand, "ForeHand": arc((-4, -17, -6), away, (-4, 0, -2), (-12, 0, -25))}, gone, {"ForeHand": span(away, 0.1, 0.8), "RocketHand": span(leave, 0.1, 0.8)}
+    # Heaved off the shoulder and swung across you with its nose up, then thrown back up there.
+    weapon("Launcher", base, 1.1, [(0.12, held(5.4, -5.6, 12.5, -8, 4, 10)), (0.28, place((3.4, -5.6, 14), turn(12, -34, 4))), (0.47, over), (0.6, place((4.6, -6.0, 14), turn(14, -40, 12))),
+                                    (0.7, held(5.8, -7.0, 13, -14, -6, 14)), (0.8, held(5.0, -2.2, 12, 12, -3, -10))], reload_pose, (0, 1.5, 13),
+           [(OPEN, (0, -40, -20, -160, 0, 90)), (LOAD, (60, -30, -90, -120, 160, 60)), (SHUT, (0, -60, -30, -190, 0, 110))], over, ("RocketHand",), scale=0.8, kick=(10, 1.0, 6), flash=20)
+
+
+def flash():
+    base = held(5.4, -4.4, 16.5, 2, -3)
     over = held(0.6, -1.4, 23, 22, 13, -6)
 
     def reload_pose(t):
         away = span(t, 0.0, 0.16) * (1 - span(t, 0.6, SHUT - 0.02))
         back, leave = 26 * (1 - whip(t, 0.24, LOAD, 0)), span(t, LOAD + 0.02, 0.7)
-        # The hand shoves it as far as the rim and lets it run home.
-        hand = place(ROCKET_ARM.normalized() * 18 * leave + V(0, 0, -max(back, 5.5)))
-        gone = [n for n, seen in (("Rocket", 0.22 < t < LOAD + 0.05), ("RocketHand", 0.22 < t < 0.67)) if not seen]
+        # The hand shoves the clip as far as the rim and lets it run home.
+        hand = place(ROCKET_ARM.normalized() * 18 * leave + V(0, 0, -max(back, 1.5)))
+        gone = [n for n, seen in (("Rocket", t > 0.22), ("RocketHand", 0.22 < t < 0.67)) if not seen]
         return {"Rocket": place((0, 0, -back)), "RocketHand": hand, "ForeHand": arc((-4, -17, -6), away, (-4, 0, -2), (-12, 0, -25))}, gone, {"ForeHand": span(away, 0.1, 0.8), "RocketHand": span(leave, 0.1, 0.8)}
     # Heaved off the shoulder and swung across you with its mouth in the air, then hoisted back up there.
-    weapon(name, base, 2.2, [(0.08, held(6.2, -2.4, 11.5, 14, 2, -10)), (0.19, held(2.6, -5.6, 18, -8, 6, 12)), (0.32, held(-1.2, -0.6, 22.5, 28, 16, -10)), (0.47, over), (0.57, held(1.0, -4.0, 24, 10, 10, 4)),
-                             (0.69, held(6.0, -8.2, 15.5, -20, 0, 14)), (0.8, held(6.4, -2.2, 11.5, 17, -4, -14))], reload_pose, (0, 1.5, 22.5),
-           [(OPEN, (0, 40, -20, 160, 0, -90)), (LOAD, (0, 20, 110, 160, 0, 50)), (SHUT, (0, -60, -30, -190, 0, 110))], over, ("Rocket", "RocketHand"), scale=0.62, kick=(10, 1.0, 6), flash=20)
+    weapon("LauncherQuad", base, 1.1, [(0.08, held(6.2, -2.4, 11.5, 14, 2, -10)), (0.19, held(2.6, -5.6, 18, -8, 6, 12)), (0.32, held(-1.2, -0.6, 22.5, 28, 16, -10)), (0.47, over), (0.57, held(1.0, -4.0, 24, 10, 10, 4)),
+                                       (0.69, held(6.0, -8.2, 15.5, -20, 0, 14)), (0.8, held(6.4, -2.2, 11.5, 17, -4, -14))], reload_pose, (0, 1.5, 15.5),
+           [(OPEN, (0, 40, -20, 160, 0, -90)), (LOAD, (0, 20, 110, 160, 0, 50)), (SHUT, (0, -60, -30, -190, 0, 110))], over, ("RocketHand",), scale=0.5, kick=(10, 1.0, 6), flash=20)
 
 
 def bladed(at, tip, edge):
@@ -387,5 +410,5 @@ def heart():
 ALL = {
     **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": lambda: launcher("LauncherQuad"), "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart,
 }

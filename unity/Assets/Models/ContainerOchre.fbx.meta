@@ -3,7 +3,12 @@ guid: 73c23a1431782f544bc2ad20a7e21770
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ContainerOchre
+    second: {fileID: 2100000, guid: c95946680b8512d479b29ad8f8714cfe, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

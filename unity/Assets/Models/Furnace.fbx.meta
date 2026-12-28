@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Furnace
+    second: {fileID: 2100000, guid: 6837df42e311c3c43b07ee2662c93e20, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: 16f502a31d60e4d47b671bdc5ad706c3, type: 2}
   materials:

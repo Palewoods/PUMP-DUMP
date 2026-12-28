@@ -3,7 +3,12 @@ guid: 4738de7d4f631cd4ca15ed8973757b6d
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Boxcar
+    second: {fileID: 2100000, guid: d03fbe50b208d53408fb69106fbad219, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

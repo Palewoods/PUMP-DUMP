@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Lamp
+    second: {fileID: 2100000, guid: 0dcfe12edd91d3c48a124f6f3465718e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 0872db69a07f4a646bb271ce74e09934, type: 2}
   materials:

@@ -92,7 +92,7 @@ namespace PumpDump
             for (var i = 0; i < shown; i++) Paint.Cut("Rounds", x + 8 + i * step, y - 3, new RectInt(i < full ? cell * 16 : 0, 0, 16, 44));
             Paint.Drums(loaded, 3, x + 124, y + 15, loaded == 0);
             Paint.Art("Plate", x + 50, y - 17);
-            Paint.Text(Weapons.Name(weapons.current), x + 108, y - 12, "Body", new Color32(24, 10, 6, 255), 0.5f, new Color32(236, 170, 80, 255));
+            Paint.Text(Weapons.Name(weapons.current, game.Upgrades), x + 108, y - 12, "Body", new Color32(24, 10, 6, 255), 0.5f, new Color32(236, 170, 80, 255));
         }
 
         static void Left(Game game)

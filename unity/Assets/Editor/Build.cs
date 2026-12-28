@@ -199,12 +199,12 @@ namespace PumpDump.EditorTools
                 var name = Path.GetFileNameWithoutExtension(path);
                 if (name.StartsWith("Found")) name = name[5..]; // the same gun without hands, so the same paint
                 var importer = (ModelImporter)AssetImporter.GetAtPath(path);
-                var known = importer.GetExternalObjectMap();
                 var changed = false;
                 // By now they're either our own materials or the ones Unity made up from the file.
-                var names = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Where(m => m).Select(m => m.name).Distinct();
-                foreach (var full in names)
+                var looks = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponentsInChildren<Renderer>().SelectMany(r => r.sharedMaterials).Where(m => m).Distinct();
+                foreach (var look in looks)
                 {
+                    var full = look.name;
                     var glow = full.IndexOf("glow_", StringComparison.Ordinal);
                     var cut = full.IndexOf("cut_", StringComparison.Ordinal);
                     var ours = cut >= 0 ? Leaves(full[(cut + 4)..].Split('.')[0]) : glow < 0 ? Paint(name, name) : full[glow..] switch
@@ -215,9 +215,9 @@ namespace PumpDump.EditorTools
                         "glow_muzzle" => Glowing($"{name}_glow_muzzle", name, new Color(1.5f, 0.5f, 0.1f)),
                         _ => Glowing($"{name}_glow_fire", name, new Color(4.5f, 1.8f, 0.5f)),
                     };
-                    var id = new AssetImporter.SourceAssetIdentifier(typeof(Material), full);
-                    if (full == ours.name || (known.TryGetValue(id, out var was) && was == ours)) continue;
-                    importer.AddRemap(id, ours);
+                    // Not by name: the file's own is often called the same, and has no shine map.
+                    if (look == ours) continue;
+                    importer.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), full), ours);
                     changed = true;
                 }
                 if (changed) importer.SaveAndReimport();

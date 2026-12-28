@@ -3,7 +3,12 @@ guid: a0b12a3ded8b9fd43b6604f43cef1fc1
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnifeGrand
+    second: {fileID: 2100000, guid: dc596c2548fcee6459eb99605afb6062, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

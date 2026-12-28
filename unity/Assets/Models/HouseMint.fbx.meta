@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: HouseMint
+    second: {fileID: 2100000, guid: 6db4a72a6dd82d547a6891ace3782f5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: cut_Hedge
     second: {fileID: 2100000, guid: 143f3f78f6840bb4382066b4546ca6e5, type: 2}
   - first:

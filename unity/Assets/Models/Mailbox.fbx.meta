@@ -3,7 +3,12 @@ guid: 44f1a014011eefb48ac217e375a4eca8
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mailbox
+    second: {fileID: 2100000, guid: ef6afd73b4ea1484fabb809c8fa584c9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -62,9 +62,9 @@ namespace PumpDump
         public Gun Gun => guns[(int)current];
         bool Swinging => sinceSwing < SwingTime;
 
-        public static string Name(WeaponKind kind) => kind switch
+        public static string Name(WeaponKind kind, Upgrades upgrades = null) => kind switch
         {
-            WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "REVOLVER", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.Rifle => "GALIL", _ => "ROCKETS",
+            WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         };
 
         /// Which model shows it.

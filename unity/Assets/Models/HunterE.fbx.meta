@@ -7,6 +7,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: HunterE
+    second: {fileID: 2100000, guid: a51b6686686b4c84295a789c69acb087, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_muzzle
     second: {fileID: 2100000, guid: cd13730235fcd614a8b05a5e7e83ec7b, type: 2}
   materials:

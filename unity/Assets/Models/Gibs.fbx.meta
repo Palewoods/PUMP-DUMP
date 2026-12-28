@@ -3,7 +3,12 @@ guid: 6cfd5d366866faf4a943ec7641bb9e0e
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Gibs
+    second: {fileID: 2100000, guid: 78ecf6da964bb6a43a25fb8c2df20b25, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

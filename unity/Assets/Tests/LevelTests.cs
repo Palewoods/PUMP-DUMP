@@ -129,6 +129,24 @@ namespace PumpDump
             Assert.That(high, Is.InRange(60, 85), "top of the head");
         }
 
+        /// A model that kept the material from its own file looks nearly right, only half shiny all over, like plastic.
+        [Test]
+        public void Every_model_wears_its_own_shine()
+        {
+            var models = new System.Collections.Generic.List<GameObject> { Kit.I.zombie, Kit.I.dummy, Kit.I.gibs, Kit.I.rocket, Kit.I.bits };
+            models.AddRange(Kit.I.hunters);
+            models.AddRange(Kit.I.props);
+            models.AddRange(System.Array.ConvertAll(Kit.I.held, h => h.model));
+            foreach (var model in models)
+                foreach (var look in model.GetComponentsInChildren<Renderer>(true))
+                    foreach (var paint in look.sharedMaterials)
+                    {
+                        Assert.IsTrue(paint, $"{model.name}: no material");
+                        if (paint.name.Contains("glow_") || paint.shader.name != "Universal Render Pipeline/Lit" || paint.IsKeywordEnabled("_ALPHATEST_ON")) continue;
+                        Assert.IsTrue(paint.GetTexture("_MetallicGlossMap") && paint.IsKeywordEnabled("_METALLICSPECGLOSSMAP"), $"{model.name}: {paint.name} has no shine map");
+                    }
+        }
+
         /// The poses are written by Blender and the pieces are named there, so the two can drift apart.
         [Test]
         public void Every_weapon_has_the_pieces_its_poses_move()

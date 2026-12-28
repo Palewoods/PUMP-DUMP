@@ -3,7 +3,12 @@ guid: 934dcf6873b5ee840ad1081d1e765395
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RocketShot
+    second: {fileID: 2100000, guid: d5636f0aa30a11544a87852133c63271, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

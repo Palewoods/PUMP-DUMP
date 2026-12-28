@@ -92,7 +92,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
         rgb[here] = srgb(colours[n][0])
         shine(here, FINISH.get("paint" if n.startswith("paint_") else n, (colours[n][3], colours[n][4])))
         painted |= here & n.startswith(PAINTED)
-        wooden |= here & (n in ("wood", "crate", "stave"))
+        wooden |= here & (n in ("wood", "woodup", "crate", "stave"))
         chrome |= here & (n in ("steel", "darksteel", "iron", "brass"))
     # A soft fall of light from top to bottom, as if brushed in: it shapes big plain panels.
     rgb *= (0.9 + 0.12 * step(0, height.max(), height) + 0.07 * (broad - 0.5))[..., None]
@@ -153,9 +153,9 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
 # What each material is made of underneath: (kind, colour in linear light). The brightness and hue here are what
 # the thing really has; nothing is painted to look lit.
 REAL = {
-    "blued": ("steel", (0.055, 0.058, 0.065)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
+    "blued": ("steel", (0.055, 0.058, 0.065)), "deepblue": ("steel", (0.02, 0.022, 0.028)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
     "steel": ("steel", (0.3, 0.29, 0.28)), "darksteel": ("steel", (0.12, 0.12, 0.12)), "iron": ("steel", (0.1, 0.09, 0.085)), "gilt": ("brass", (0.3, 0.19, 0.075)), "usedsteel": ("used", (0.15, 0.147, 0.14)), "usededge": ("used", (0.27, 0.265, 0.25)), "usediron": ("used", (0.035, 0.034, 0.034)), "brass": ("brass", (0.3, 0.19, 0.075)),
-    "wood": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
+    "wood": ("wood", (0.11, 0.052, 0.024)), "woodup": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
     "rotskin": ("flesh", (0.19, 0.178, 0.1)), "nail": ("horn", (0.075, 0.058, 0.032)), "bone": ("horn", (0.33, 0.27, 0.17)), "enamel": ("horn", (0.33, 0.27, 0.15)),
     "gore": ("wet", (0.05, 0.007, 0.006)), "wet": ("wet", (0.09, 0.008, 0.007)), "red": ("paper", (0.1, 0.014, 0.011)),
     "duster": ("cloth", (0.05, 0.034, 0.022)), "duster_dark": ("cloth", (0.032, 0.022, 0.015)), "felt": ("cloth", (0.026, 0.022, 0.02)), "wool": ("cloth", (0.09, 0.016, 0.014)), "slacks": ("cloth", (0.034, 0.03, 0.027)),
@@ -231,7 +231,7 @@ def real(maps, names, seed=1, spills=()):
             c = mix(c, np.array((0.42, 0.41, 0.39)) if kind == "steel" else np.array((0.5, 0.35, 0.15)), outer * step(0.22, 0.5, mid) + 0.12 * step(0.72, 0.85, hair))
             scratch = ridge(p, (1.1, 1.1, 0.5), seed + 14, 70) * step(0.5, 0.62, fbm(p, 0.7, seed + 15, 2))
             c = mix(c, np.array(base) * 2.4 + 0.05, 0.6 * scratch)
-            old = step(0.46, 0.66, fbm(p, (0.5, 0.5, 0.25), seed + 16, 4))  # the blue gone brown where hands and rain have been
+            old = step(0.46, 0.66, fbm(p, (0.5, 0.5, 0.25), seed + 16, 4)) * (0.3 if n == "deepblue" else 1)  # the blue gone brown where hands and rain have been
             c = mix(c, (0.075, 0.048, 0.033) if kind == "steel" else (0.12, 0.085, 0.035), 0.5 * old * (1 - outer))
             spots = step(0.6, 0.72, fbm(p, 1.7, seed + 12, 3)) * (0.25 + 0.75 * deep)
             grime = np.clip(deep * 0.75 + spots * 0.55, 0, 1)
@@ -250,6 +250,7 @@ def real(maps, names, seed=1, spills=()):
             m, g = 0.9 * (1 - 0.35 * old) * (1 - 0.85 * np.clip(pits + deep, 0, 1)), 0.5 - 0.24 * old - 0.12 * hair - 0.2 * pits
             h = -0.012 * pits - 0.003 * step(0.75, 0.9, cross) - 0.003 * hair + 0.012 * mid * (n == "usediron")
         elif kind == "wood":
+            p = p[..., [0, 2, 1]] if n == "woodup" else p  # a grip: its grain stands up
             warp = p + 0.7 * np.stack([fbm(p, (0.5, 0.5, 0.12), seed + k, 2) - 0.5 for k in (1, 2, 3)], -1)
             rings = 0.5 + 0.5 * np.sin(fbm(warp, (0.9, 0.9, 0.05), seed + 4, 2) * 42)
             pores = step(0.62, 0.8, value(p, (11, 11, 0.6), seed + 5))
@@ -296,7 +297,7 @@ def real(maps, names, seed=1, spills=()):
             g, h = 0.66 - 0.3 * fine - 0.12 * grain, (0.012 if muscle else 0.009) * grain + 0.006 * web
         elif kind == "paint":  # brushed on over iron: chipped where it knocks, with rust under it
             c *= (0.75 + 0.4 * mid)[..., None]
-            chip = np.clip(outer * step(0.35, 0.6, mid) * 1.3 + step(0.66, 0.7, fbm(p, 1.1, seed + 80, 3)) * 0.9, 0, 1)
+            chip = np.clip(outer * step(0.35, 0.6, mid) * 1.3 + step(0.7, 0.73, fbm(p, 2.0, seed + 80, 3)) * 0.8, 0, 1)
             c = mix(c, (0.1, 0.045, 0.02), chip)
             c = mix(c, (0.22, 0.21, 0.2), step(0.75, 1, chip * (0.5 + mid)))
             c = mix(c, (0.022, 0.017, 0.012), 0.75 * deep + 0.4 * step(0.55, 0.75, big))
@@ -325,8 +326,8 @@ def real(maps, names, seed=1, spills=()):
                 c *= (0.58 + 0.5 * fbm(p, (2.6, 1.1, 2.6), seed + 106, 4) + 0.34 * fine)[..., None]
                 c = mix(c, np.array(base) * 0.3, 0.6 * step(0.52, 0.66, fbm(p, (0.5, 0.17, 0.5), seed + 108, 5)))
                 h = h + 0.035 * fbm(p, 2.6, seed + 110, 3)
-                # Under a low sun the least shine on something this dark outshines its colour, and he turns to bronze.
-                c = mix(c, c.mean(-1, keepdims=True), 0.42) * 3
+                # Faded and grey, or a warm sun turns a brown coat to bronze.
+                c = mix(c, c.mean(-1, keepdims=True), 0.8) * (2.5, 2.65, 2.85)
                 g = 0.02
             if kind == "hide":  # nobody has polished it
                 c, g = c * 0.45, g * 0.55

@@ -30,7 +30,7 @@ namespace PumpDump
     [Serializable]
     public class LauncherTuning
     {
-        public int magazine = 4;
+        public int magazine = 1;
         public float interval, reloadTime, rocketSpeed, directDamage, splashDamage, splashRadius;
         [Tooltip("How hard the blast shoves you, units/s")] public float knockback;
 
@@ -45,6 +45,6 @@ namespace PumpDump
         public GunTuning revolver = new() { magazine = 6, interval = 0.3f, reloadTime = 1.4f, damage = 65, range = 9000 };
         public GunTuning shotgun = new() { magazine = 2, interval = 0.22f, reloadTime = 1.15f, pellets = 12, spread = 5.5f, damage = 12, range = 6000 };
         public GunTuning rifle = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 2.2f, damage = 12, range = 7000 };
-        public LauncherTuning launcher = new() { interval = 0.85f, reloadTime = 2.2f, rocketSpeed = 2200, directDamage = 100, splashDamage = 90, splashRadius = 260, knockback = 1500 };
+        public LauncherTuning launcher = new() { interval = 0.2f, reloadTime = 1.1f, rocketSpeed = 2200, directDamage = 100, splashDamage = 90, splashRadius = 260, knockback = 1500 };
     }
 }
