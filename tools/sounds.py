@@ -92,7 +92,7 @@ def whoosh(seconds, bright, power=3):
 def main():
     save("Shotgun", gunshot(0.9, 0.6, 1.0, 62, 6.5, 0.45))
     save("Revolver", gunshot(0.6, 1.0, 0.45, 105, 9, 0.35))
-    save("Tommy", gunshot(0.2, 0.8, 0.4, 135, 24, 0.12), 0.7)
+    save("Lewis", gunshot(0.22, 0.75, 0.55, 110, 21, 0.14), 0.72)
     save("Boom", gunshot(1.6, 0.5, 1.2, 40, 3.2, 0.5))
     save("Launch", whoosh(0.5, 0.5, 1.5) + np.pad(gunshot(0.3, 0.2, 0.6, 70, 12, 0), (0, max(0, int(0.5 * RATE) - len(gunshot(0.3, 0.2, 0.6, 70, 12, 0)))))[:int(0.5 * RATE)])
     save("Open", pause((0, click(0.08, 1700), 0.7), (0.05, click(0.1, 620), 0.8)), 0.55)

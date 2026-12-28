@@ -66,7 +66,7 @@ namespace PumpDump
         /// A bullet gun's numbers with this run's upgrades. Null for the machete and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.TommyGun => t.tommyGun, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.LewisGun => t.lewisGun, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -75,7 +75,7 @@ namespace PumpDump
                 gun.interval *= 0.55f;
             }
             else gun.magazine *= 2;
-            if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.TommyGun => 1.2f, _ => 1 };
+            if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.LewisGun => 1.2f, _ => 1 };
             return gun;
         }
 
@@ -94,8 +94,8 @@ namespace PumpDump
             (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),
             (WeaponKind.Shotgun, 1) => ("QUAD BARREL", "Four barrels: four shots before a reload."),
             (WeaponKind.Shotgun, _) => ("BOOMSTICK", "Harder-hitting shells, and every shot throws you backwards. Shoot the floor to fly."),
-            (WeaponKind.TommyGun, 1) => ("BIG DRUM", "A 100-round drum."),
-            (WeaponKind.TommyGun, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
+            (WeaponKind.LewisGun, 1) => ("DOUBLE PAN", "A 100-round pan."),
+            (WeaponKind.LewisGun, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),
             (_, 1) => ("QUAD LAUNCHER", "Four barrels: every shot fires four rockets at once."),
             _ => ("HOMING ROCKETS", "Rockets lock on to whoever's in front of them and chase them down."),
         };

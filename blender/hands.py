@@ -5,6 +5,7 @@ remembers where it goes. Everything is shot twice: held to the right, and (_mid)
 import json
 
 from lib import *
+from weapons import BREAK, CYLINDER, HINGE, PAN, RAISED, ROCKET, TIPPED
 
 SCREEN = (640, 360)
 OUT = os.path.join(ROOT, "unity", "Assets", "Sprites")
@@ -19,9 +20,6 @@ def smooth(a, b, x):
 def open_model(name):
     bpy.ops.wm.open_mainfile(filepath=os.path.join(SOURCES, name + ".blend"))
     return {o.name: o for o in bpy.context.scene.objects}
-
-
-HINGE, CYLINDER, DRUM, BOLT, ROCKET, FORE = (0, -1, 0.6), (0, 0.1, 0.8), (0, -3.6, 2), (0, 1.65, 2), (0, 1.5, -5), (0, -2.8, 8)
 
 
 def shrink(px, k):
@@ -264,17 +262,17 @@ def gun(name, at, aim, muzzle, fire, reload_frames, reload_pose, hidden=(), scal
     """`aim`: (pitch, yaw, roll) degrees. `fire`: [(kick 0..1, flash 0..1)]. `reload_pose(t)`: (whole weapon's extra pose, pieces, hidden)."""
     objs = open_model(name)
     rig, star = Rig(objs), Flash(flash)
-    frames = [("idle", 0, 0)] + [("fire", *f) for f in fire] + [("reload", (k + 0.5) / reload_frames, 0) for k in range(reload_frames)]
+    frames = [("idle", 0, 0)] + [("fire", *f, (k + 1) / len(fire)) for k, f in enumerate(fire)] + [("reload", (k + 0.5) / reload_frames, 0) for k in range(reload_frames)]
 
     def setup(f, mid):
-        kind, a, b = f
+        kind, a, b, *done = f
         extra, pieces, gone = Matrix.Identity(4), {}, hidden
         # Held in the middle, it still comes over to the usual side to be reloaded.
         side = held(a, 0.14, 0.86) if mid and kind == "reload" else 0 if mid else 1
         base = place((at[0] * side, at[1] - sink * (1 - side), at[2]), turn(aim[0], aim[1] * side, aim[2] * side), scale=scale)
         if kind == "fire":
             extra = place((0, kick[1] * a, -kick[2] * a), turn(kick[0] * a, 0, -2 * a), pivot=(at[0] * side, at[1], at[2] - 6))
-            pieces = {"Bolt": place((0, 0, -2.6 * a))}
+            pieces = {"Bolt": place((0, 0, -2.6 * a)), "Drum": place((0, 0, 0), ry(30 * done[0]), PAN)}  # one rib on: the last looks like the first
         elif kind == "reload":
             extra, pieces, gone = reload_pose(a)
         whole = extra @ base
@@ -286,18 +284,33 @@ def gun(name, at, aim, muzzle, fire, reload_frames, reload_pose, hidden=(), scal
 
 def revolver():
     at = (5.0, -2.3, 15)
+    back = TIPPED.transposed()
 
     def reload_pose(t):
-        h = held(t, 0.14, 0.88)
-        extra = place((-4.2 * h, 1.7 * h, 1.0 * h), turn(26 * h + 10 * bump(t, 0.86, 1), -30 * h, 34 * h), pivot=at)
-        out = span(t, 0.04, 0.17) * (1 - span(t, 0.84, 0.93))
-        crane = (-1.2, -1.2, 0.8)
-        spin = 720 * span(t, 0.66, 0.84) + 60 * bump(t, 0.4, 0.56)
-        cylinder = place((0, 0, 0), rz(78 * out), crane) @ place((0, 0, 0), rz(spin), CYLINDER)
-        come = 1 - span(t, 0.2, 0.42) + span(t, 0.54, 0.68)
-        loader = place((0, 0, 0), rz(78 * out), crane) @ place((-4 * come, -5.5 * come, -7 * come - 0.4), rz(-78 * out * come))
-        return extra, {"Cylinder": cylinder, "Loader": loader}, () if 0.18 < t < 0.68 else ("Loader",)
-    gun("Revolver", at, (4, -17, 9), (0, 0.72, 13.8), [(0.55, 1), (1, 0.45), (0.7, 0), (0.35, 0), (0.12, 0)], 20, reload_pose, ("Loader",), kick=(17, 1.2, 1.6), flash=3.4, scale=1.12)
+        h = held(t, 0.14, 0.9)
+        snap = bump(t, 0.84, 0.98)
+        extra = place((-4.0 * h, 1.2 * h + 0.5 * snap, 0.5 * h), turn(16 * h + 9 * snap, -14 * h, 12 * h), pivot=at)
+        front = place((0, 0, 0), rx(58 * span(t, 0.03, 0.15) * (1 - span(t, 0.8, 0.89))), BREAK)
+        # The empties jump out together and fall apart.
+        u = max(0, (t - 0.13) / 0.2)
+        flung = {}
+        for k in range(6):
+            a = math.radians(60 * k + 30)
+            fall = back @ V((k - 2.5) * 1.5 * u, 7 * u - 24 * u * u, -2 * u)
+            flung[f"Spent{k}"] = front @ place(V(0, 0, -3 * min(1, 2.5 * u)) + fall, rx((150 + 60 * k) * u), (math.cos(a) * 0.98, 0.1 + math.sin(a) * 0.98, 0.1))
+        push = 1 - span(t, 0.46, 0.56)
+        come = 1 - span(t, 0.28, 0.46)
+        loader = front @ place(V(0, 0, -2.6 * push) + back @ V(-7 * come, -13 * come, -3 * come), back @ rx(-80 * (1 - span(t, 0.34, 0.5))) @ TIPPED, CYLINDER)  # noses up as it comes, so you see what it is
+        leave = span(t, 0.6, 0.76)
+        gone = {f"Spent{k}" for k in range(6)} if u == 0 or u >= 1 else set()
+        if not 0.28 < t < 0.76:
+            gone.add("Loader")
+        if 0.03 < t < 0.28:
+            gone.add("Rounds")
+            if u == 0:
+                gone -= {f"Spent{k}" for k in range(6)}
+        return extra, {"Barrels": front, "Cylinder": front, "Rounds": loader if 0.28 < t < 0.57 else front, "Loader": loader @ place(V(0, 0, -1.5 * min(1, 3 * leave)) + back @ V(-9 * leave, -15 * leave, -3 * leave)), **flung}, gone
+    gun("Revolver", at, (4, -17, 9), (0, 1.02, 16), [(0.55, 1), (1, 0.45), (0.7, 0), (0.35, 0), (0.12, 0)], 20, reload_pose, ("Loader", *(f"Spent{k}" for k in range(6))), kick=(17, 1.2, 1.6), flash=3.4, scale=1.12)
 
 
 def shotgun(name="Shotgun"):
@@ -315,25 +328,28 @@ def shotgun(name="Shotgun"):
         away = span(t, 0.02, 0.16) * (1 - span(t, 0.8, 0.94))
         hand = place((-6 * away, -24 * away, -5 * away))
         return extra, {"Barrels": barrels, "Shells": shells, "ForeHand": hand}, () if 0.22 < t < 0.7 else ("Shells",)
-    gun(name, at, (3, -15, 7), (0, 0.2, 22), [(0.6, 1), (1, 0.55), (0.85, 0), (0.5, 0), (0.25, 0), (0.08, 0)], 20, reload_pose, ("Shells",), flash=6.0, kick=(11, 1.0, 3.4))
+    gun(name, at, (3, -15, 7), (0, 0.1, 31), [(0.6, 1), (1, 0.55), (0.85, 0), (0.5, 0), (0.25, 0), (0.08, 0)], 20, reload_pose, ("Shells",), flash=6.0, kick=(11, 1.0, 3.4))
 
 
-def tommy(name="Tommy"):
-    at = (5.4, -2.8, 14.5)
+def lewis(name="Lewis"):
+    at = (5.4, -3.6, 15)
+    back = RAISED.transposed()
 
     def reload_pose(t):
         h = held(t, 0.13, 0.9)
-        pull = bump(t, 0.8, 0.94)
-        extra = place((-4.4 * h, 3.4 * h, (3.4 * h - 1.6 * pull)), turn(12 * h - 4 * pull, -22 * h, -24 * h), pivot=at)
-        if t < 0.34:
-            out, drop = span(t, 0.05, 0.18), span(t, 0.18, 0.32) ** 2
-            drum = place((-4.5 * out - 2 * drop, -15 * drop, 0), rz(40 * drop), DRUM)
+        slam = bump(t, 0.84, 0.96)
+        extra = place((-3.6 * h, 2.0 * h, 3.0 * h - 1.2 * slam), turn(10 * h - 3 * slam, -10 * h, -18 * h), pivot=at)
+        fore = span(t, 0.0, 0.1) * (1 - span(t, 0.76, 0.92))
+        if t < 0.41:  # the old pan is lifted off its post and carried away
+            up, far = span(t, 0.2, 0.28), span(t, 0.25, 0.41)
         else:
-            away = 1 - span(t, 0.36, 0.54)
-            drum = place((-6 * away, -13 * away, 0), rz(25 * away), DRUM)
-        bolt = place((0, 0, -3 * span(t, 0.79, 0.86) * (1 - span(t, 0.88, 0.93))))
-        return extra, {"Drum": drum, "Bolt": bolt}, ("Drum",) if 0.31 < t < 0.36 else ()
-    gun(name, at, (3, -15, 5), (0, 0.35, 20), [(0.7, 1), (0.35, 0.5), (0.1, 0)], 22, reload_pose, flash=4.2, kick=(3.5, 0.4, 1.8))
+            up, far = 1 - span(t, 0.56, 0.64), 1 - span(t, 0.42, 0.58)
+        pan = place(V(0, 1.6 * up, 0) + back @ V(-15 * far, -17 * far, -2 * far), rz(-14 * far), PAN)
+        reach = 1 - span(t, 0.08, 0.19) + span(t, 0.67, 0.78)
+        # It fires from an open bolt: the handle stays back until the new pan is on, then slams home.
+        bolt = place((0, 0, -2.6 * span(t, 0, 0.08) * (1 - span(t, 0.82, 0.87))))
+        return extra, {"Drum": pan, "PanHand": pan @ place(back @ V(-9 * reach, -14 * reach, -4 * reach)), "ForeHand": place((-7 * fore, -22 * fore, -6 * fore)), "Bolt": bolt}, () if 0.08 < t < 0.78 else ("PanHand",)
+    gun(name, at, (3, -15, 5), (0, 0.1, 25), [(0.7, 1), (0.35, 0.5), (0.1, 0)], 22, reload_pose, ("PanHand",), flash=4.6, kick=(3.5, 0.4, 1.8))
 
 
 def launcher(name="Launcher"):
@@ -356,7 +372,7 @@ def machete(name="Machete"):
     def setup(f, mid):
         kind, t = f
         if kind == "idle":
-            rig.set(place((1.8, -2.6, 12), turn(50, -40, 6)) if mid else place((5.2, -2.6, 12), turn(42, -34, -6)))
+            rig.set(place((1.8, -2.6, 12), turn(46, -42, 8)) if mid else place((5.4, -2.7, 12), turn(38, -36, -4)))
             return
         e = smooth(0, 1, t) ** 0.8
         rig.set(place((lerp(7.5, -8, e), lerp(1.5, -5.0, e), lerp(10, 10.5, e) + 2 * math.sin(e * math.pi)), turn(lerp(42, -12, e), lerp(34, -72, e), lerp(-18, 62, e))))
@@ -453,6 +469,6 @@ def icons():
 
 
 ALL = {
-    "s_revolver": revolver, "s_shotgun": shotgun, "s_shotgun_quad": lambda: shotgun("ShotgunQuad"), "s_tommy": tommy, "s_tommy_big": lambda: tommy("TommyBig"),
+    "s_revolver": revolver, "s_shotgun": shotgun, "s_shotgun_quad": lambda: shotgun("ShotgunQuad"), "s_lewis": lewis, "s_lewis_big": lambda: lewis("LewisBig"),
     "s_launcher": launcher, "s_launcher_quad": lambda: launcher("LauncherQuad"), "s_machete": machete, "s_cleaver": lambda: machete("Cleaver"), "s_heart": heart, "s_icons": icons,
 }

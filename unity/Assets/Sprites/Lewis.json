@@ -1,9 +1,9 @@
 {
- "width": 506,
- "height": 246,
- "x": 134,
- "y": 114,
- "columns": 4,
+ "width": 640,
+ "height": 255,
+ "x": 0,
+ "y": 105,
+ "columns": 3,
  "count": 26,
  "anims": [
   {

@@ -59,7 +59,7 @@ def drip(at, length, width=1.2):
 
 
 # (metal, smoothness) by material: far enough apart that light alone tells them apart.
-FINISH = {"paint": (0, 0.62), "bare": (1, 0.72), "rust": (0, 0.06), "chrome": (0.55, 0.82), "blued": (0.3, 0.72), "gilt": (0.3, 0.75), "steel": (1, 0.8), "darksteel": (0.9, 0.42), "iron": (0.6, 0.25), "brass": (1, 0.78), "wood": (0, 0.16), "stave": (0, 0.16), "crate": (0, 0.12),
+FINISH = {"paint": (0, 0.62), "bare": (1, 0.72), "rust": (0, 0.06), "chrome": (0.55, 0.82), "honed": (0.2, 0.6), "blued": (0.3, 0.72), "gilt": (0.3, 0.75), "steel": (1, 0.8), "darksteel": (0.9, 0.42), "iron": (0.6, 0.25), "brass": (1, 0.78), "wood": (0, 0.16), "stave": (0, 0.16), "crate": (0, 0.12),
           "glass": (0, 0.96), "rubber": (0, 0.2), "primer": (0, 0.1), "canvas": (0, 0.05), "leather": (0, 0.4), "bag": (0, 0.7), "clockface": (0, 0.9), "red": (0, 0.88), "bone": (0, 0.35), "gore": (0, 0.93), "enamel": (0, 0.55), "skin": (0, 0.3), "deadskin": (0, 0.3), "rotskin": (0, 0.42), "rotskin_b": (0, 0.42), "wet": (0, 0.93), "heart": (0, 0.85), "artery": (0, 0.85), "vein": (0, 0.85), "fat": (0, 0.7), "wound": (0, 0.85), "slicker": (0, 0.7), "wool": (0, 0.06), "boot": (0, 0.5), "duster": (0, 0.34), "duster_dark": (0, 0.34), "nail": (0, 0.6), "denim": (0, 0.08), "lid": (0, 0.38), "bag_grey": (0, 0.66), "bag_pink": (0, 0.66), "black": (0, 0.05), "concrete": (0, 0.08)}
 
 
