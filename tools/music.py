@@ -676,6 +676,56 @@ def title():
     return master(mix, -16)
 
 
+# Somebody from accounts, on the big drum, at every ceremony. (floor tom, low tom, high tom)
+CEREMONY = ("X.....x...x.....", "....x.......x.x.", "..............ox")
+
+
+def forest_calm():
+    """They've stopped the ceremony, but nobody has told the drummer, or the ones still humming in the trees."""
+    s = Song(116, 32, 61, down=5)
+    d = s.track()
+    s.hits(d, KIT.heart, range(0, 32, 2), "X...............X...............", 0.9, loose=0)
+    for tom, pattern, pan in zip(reversed(KIT.toms), CEREMONY, (0.0, 0.35, -0.35)):
+        s.hits(d, tom, range(4, 32), pattern.lower().replace("x", "o"), 0.9, pan, 0.008)
+    s.hits(d, KIT.rim, range(3, 32, 4), "......o..o......", 0.3, 0.6)
+    s.hits(d, KIT.shaker, range(16, 32), "..o...o...o...o.", 0.3, -0.5)
+    # Four notes that don't settle: the second is one step too low to be friendly.
+    hands = (("c#3", "g#3", "d4", "c#4"), ("c#3", "g#3", "e4", "d4"), ("b2", "f#3", "d4", "c#4"), ("d3", "a3", "f4", "e4"))
+    clean = s.pluckies([(bar * 4 + i, 3.5, note(n), 0.8 if i == 0 else 0.55) for bar in range(32) for i, n in enumerate(hands[bar // 2 % 4])], "soft", -0.25, 0.5)
+    low = s.bass(s.riff(note("c#2") + 12, (8, 24), "0s . . . . . . . . . . . . . . .", "0s . . . . . . . . . 3s . . . 1s .", "-2s . . . . . . . . . . . . . . .", "1s . . . . . . . . . . . -2s . . ."), 4)
+    # "To-mor-row", hummed at half the speed by people who have been told to go home.
+    men = s.choir([(b, n, [m - 24, m - 12]) for b, n, m in tune(note("c#5"), at=32, stretch=2) + tune(note("c#5"), at=96, stretch=2)] + [(64 + 8 * i, 8, [note(n) for n in c.split()]) for i, c in enumerate(("c#2 g#2 c#3", "c#2 g2 d3", "b1 f#2 d3", "d2 a2 f3"))])
+    clean = eq(clean, ("peak", 260, -4, 0.8), ("high", 1100, 7, 0.7))
+    clean = clean + echo(clean, s.beat * 1.5, 0.45) * 0.45
+    dry = d * 0.8 + low * 0.35 + clean * 1.0
+    mix = dry + men * 0.5 + s.drone(note("c#2"), 0.6, 4) * 1.1 + space(d * 0.5 + clean * 0.8 + men * 0.3, 3.8, 2600, 63) * 0.6
+    return master(mix, -20)
+
+
+def forest_fight():
+    """The same drummer, with a band behind him, going home through the trees over whoever's in the way."""
+    s = Song(116, 32, 62, down=5)  # B standard, played two steps up so there's somewhere to fall
+    root = note("c#2")
+    a = ("0 . 0m 0m 3s . 0m 0m 5s . 0m 0m 6s 5s 3s 1s", "0 . 0m 0m 3s . 0m 0m -2 . . . 1 . -1 .")
+    c = ("0 . . . . . . . . . . . 3s . 1s .", "-2 . . . . . . . 6s . 5s . 3s . 1s .")
+    parts = s.riff(root, (0, 16), *a) + s.riff(root, (16, 8), *c) + chug(s, root, 24, (0, 0, 3, 1, 0, 0, 6, 5), "0 . 0s 0 . 0s 0 . 0 . 0s 0 . 0s 3s .")
+    g, b = s.guitars(parts, 32, 0, s.fuzz), s.bass(parts, 10)
+    # On the drums and not the cymbals, until the second half.
+    d1, k1 = beat(s, range(0, 16), "X..xX...X..xX.x.", "....X.......X...", "", "", (0, 8), fills=(7, 15))
+    for tom, pattern, pan in zip(reversed(KIT.toms), CEREMONY, (0.0, 0.5, -0.5)):
+        s.hits(d1, tom, [b for b in range(16) if b % 8 != 7], pattern, 1.1, pan)
+    d2, k2 = beat(s, range(16, 24), "X.....x...x.....", "........X.......", "", "x...x...x...x...", (16, 18, 20, 22), fills=(23,))
+    d3, k3 = beat(s, range(24, 32), "X.xX..x.X.xX..x.", "....X..o....X..o", "", "", (24, 26, 28, 30), "X.x.X.x.X.x.X.x.", (31,))
+    k = k1 + k2 + k3
+    choir = s.choir([(64 + 4 * i, 4, [note(n) for n in c.split()]) for i, c in enumerate(("c#3 g#3 c#4 e4", "b2 f#3 b3 d4", "c#3 g3 c#4 e4", "b2 f#3 d4 f#4") * 2)], True, 1)
+    wail = [(96 + x, n, note(m)) for x, n, m in ((0, 1.5, "c#5"), (1.5, 0.5, "e5"), (2, 2, "f#5"), (4, 0.75, "g5"), (4.75, 0.75, "f#5"), (5.5, 0.5, "e5"), (6, 2, "c#5"), (8, 3, "g#5"), (11, 1, "b5"), (12, 1.5, "g#5"), (13.5, 0.5, "g5"), (14, 2, "e5"),
+                                                   (16, 1.5, "c#5"), (17.5, 0.5, "d5"), (18, 2, "e5"), (20, 0.5, "g5"), (20.5, 0.5, "f#5"), (21, 0.5, "e5"), (21.5, 0.5, "d5"), (22, 2, "c#5"), (24, 2, "g5"), (26, 2, "g#5"), (28, 4, "c#5"))]
+    lead = s.lead(tune(note("c#5"), at=32) + tune(note("c#5"), at=48) + wail, 26, 0.35, foot=32)
+    band = squeeze(g, -30, 2, 0.004, 0.1, k) * 0.68 + squeeze(b, -30, 2.5, 0.004, 0.11, k) * 0.95 + lead * 0.38
+    mix = drums(d1 + d2 + d3, k, 0.45, 1.8) * 1.3 + band + space(band, 2.2, 2400, 67) * 0.16 + choir * 0.75
+    return master(mix, -14)
+
+
 def suburbs_calm():
     """What plays in the lift at head office, on a tape that should have been thrown away."""
     s = Song(104, 32, 21, key=-2)
@@ -892,7 +942,7 @@ def foundry_fight():
     return master(eq(drums(d, k * 0.7, 0.3, 3), ("low", 70, -4, 0.7)) * 0.75 + band + alarm, -14)
 
 
-PIECES = {"Title": title, "SuburbsCalm": suburbs_calm, "SuburbsFight": suburbs_fight, "YardCalm": yard_calm, "YardFight": yard_fight,
+PIECES = {"Title": title, "ForestCalm": forest_calm, "ForestFight": forest_fight, "SuburbsCalm": suburbs_calm, "SuburbsFight": suburbs_fight, "YardCalm": yard_calm, "YardFight": yard_fight,
           "RooftopsCalm": rooftops_calm, "RooftopsFight": rooftops_fight, "FoundryCalm": foundry_calm, "FoundryFight": foundry_fight}
 
 
