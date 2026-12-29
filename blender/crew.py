@@ -1,5 +1,5 @@
 """The crew of the Good Morrow: a sailor in a pea coat with a carbine, a deckhand in oilskins and a life vest with a
-pump gun, and the ship's doctor with a syringe as long as your arm. Made the way ritual.py makes its people: sculpted, dressed and draped in the pose they stand in."""
+pump gun, and the ship's doctor with a dart gun from the zoo. Made the way ritual.py makes its people: sculpted, dressed and draped in the pose they stand in."""
 import zombie as body
 from characters import Shape, assemble, bind, fixed, in_gun, neckwear, reach, smooth
 from flesh import *

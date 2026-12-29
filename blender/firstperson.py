@@ -252,7 +252,8 @@ def found(name):
 
 
 def shotgun(name="Shotgun"):
-    hinge, base, muzzle = (HINGE, held(3.7, -4.6, 12.2, 2.5, -1.5), 31) if name == "Shotgun" else (QUAD_HINGE, held(3.9, -3.7, 15, 2.5, -1.5), 16.5)
+    double = name == "Shotgun"
+    hinge, base, muzzle = (HINGE, held(3.7, -4.6, 12.2, 2.5, -1.5), 31) if double else (QUAD_HINGE, held(3.9, -3.7, 15, 2.5, -1.5), 16.5)
     over = place((0.6, -1.4, 19.5), turn(6, -24, 27) @ turn(3, -15, 7))
     back = (over.to_3x3() @ rx(44)).transposed()
 
@@ -263,12 +264,14 @@ def shotgun(name="Shotgun"):
         # the shells don't.
         come, push, leave = 1 - span(t, 0.2, 0.42), 1 - whip(t, 0.4, LOAD, 0), span(t, LOAD + 0.02, 0.72)
         # Up from below and to the left, never back past your eye: the elbow drops as it reaches.
-        coming = arc(back @ V(-9, -17, 1), come, back @ V(-2, 5, 6)) @ (back @ turn(38 * bump(come, 0, 1)) @ back.transposed()).to_4x4()
+        coming = arc(back @ V(-9, -17, 1), come, back @ (V(-2, 5, 6) if double else V(-1, 9, 10))) @ (back @ turn(38 * bump(come, 0, 1)) @ back.transposed()).to_4x4()
         shells = barrels @ place(V(0, 0.8 * min(1, push * 3), -4.6 * push)) @ coming
         hand = barrels @ place(V(-1, 1.6, 0) * bump(leave, 0, 0.6) + V(0, 0.8 * min(1, push * 3) + 0.5 * (1 - push), -max(4.6 * push, 2.1))) @ coming @ arc(back @ V(-12, -20, 2), leave, back @ V(-3, 2, 0))
-        away = span(t, 0.0, 0.2) * (1 - span(t, 0.6, SHUT - 0.02))
+        # Off a fore-end sideways; off an upright grip straight down over its end, and not back on until the barrels are shut.
+        away = span(t, 0.0, 0.2) * (1 - (span(t, 0.6, SHUT - 0.02) if double else span(t, 0.66, SHUT + 0.08)))
+        fore = arc((-7, -24, -6), away, (-5, 0, -2), (-15, 0, -35)) if double else arc((-3, -26, -9), away, (2, 0, 0))
         gone = [n for n, seen in (("Shells", 0.24 < t < SHUT), ("ShellHand", 0.24 < t < 0.67)) if not seen]
-        return {"Barrels": barrels, "Shells": shells, "ShellHand": hand, "ForeHand": arc((-7, -24, -6), away, (-5, 0, -2), (-15, 0, -35))}, gone, {"Shells": span(come, 0.1, 0.7), "ShellHand": max(span(come, 0.1, 0.7), span(leave, 0.0, 0.3)), "ForeHand": span(away, 0.1, 0.8)}
+        return {"Barrels": barrels, "Shells": shells, "ShellHand": hand, "ForeHand": fore}, gone, {"Shells": span(come, 0.1, 0.7), "ShellHand": max(span(come, 0.1, 0.7), span(leave, 0.0, 0.3)), "ForeHand": span(away, 0.1, 0.8)}
     # Tossed up, cracked over a wrist and swung across to the left; dropped low to the right, and thrown shut on the way up.
     weapon(name, base, 1.15, [(0.07, held(4.6, -2.0, 11, 20, 4, -14)), (0.17, held(0.6, -5.0, 14.5, -16, -16, 22)), (0.31, held(-1.8, -0.4, 18, 20, -38, 44)), (0.46, over), (0.57, held(1.2, -4.0, 18, -2, -30, 20)),
                               (0.7, held(5.0, -7.2, 12.5, -26, -4, -16)), (0.8, held(3.6, -1.0, 11.5, 24, 3, -24))], reload_pose, (0, 0.1, muzzle),

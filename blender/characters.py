@@ -485,7 +485,8 @@ def soaked(seed, size=(150, 110), spots=()):
 
 # ---- hunters: the freight firm's collectors ----
 
-# Where each gun ends. Hunter.cs has the same numbers: the slug and its light start here.
+# Where each gun points, and ends unless it's a short or a long one. Hunter.cs has the real ends, printed below as MUZZLE:
+# the slug and its light start there.
 MUZZLE = {"robe": (0.5, 56, 38), "grill": (3.5, 47, 36), "nightie": (0.5, 53, 38), "hoa": (0.5, 56, 42), "butcher": (3.5, 48, 38), "soldier": (0.5, 56, 42), "docker": (0.5, 58, 41), "fisher": (0.5, 55, 42)}
 
 

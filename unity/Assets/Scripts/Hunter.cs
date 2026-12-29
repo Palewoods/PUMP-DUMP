@@ -21,12 +21,12 @@ namespace PumpDump
         /// One shot this hard, or any blast that kills, and they come apart.
         const float GibDamage = 110;
         static readonly Vector3 Eye = new(0, 64, 0);
-        /// Butcher, soldier, docker, fisherman: where his gun ends (as in blender/characters.py), and how he stands.
+        /// Butcher, soldier, docker, fisherman: where his gun ends (the MUZZLE line blender/characters.py prints), and how he stands.
         static readonly (Vector3 muzzle, float crouch, float spread)[] Builds =
         {
-            (new(3.5f, 48, 38), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
+            (new(5.9f, 46.2f, 26), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
             // Dressing gown, cook, nightdress; the association.
-            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(0.5f, 53, 38), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
+            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(-0.2f, 53.4f, 43.2f), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
             // Head office, in robes: one with a knife, one with a clipboard. No guns: it was a nice evening out.
             (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
             // The ship's crew: a sailor with a carbine, a deckhand with a pump gun.
@@ -294,8 +294,8 @@ namespace PumpDump
 
             previous = state.position;
             state = Movement.Step(state, new MoveInput { wish = wish, yaw = yaw, jump = jump }, Slowed(), dt);
-            walked = state.onGround ? walked + Movement.Flat(state.velocity).magnitude * dt : walked;
-            if (walked > 85)
+            walked = state.onGround ? walked + Actor.Cadence(Movement.Flat(state.velocity).magnitude) * dt : walked;
+            if (walked > 1)
             {
                 walked = 0;
                 if (distance < 1200) Sfx.At("Step", state.position, 0.8f, 0.12f);

@@ -144,6 +144,30 @@ included, and nobody shoots straight. Tom Morrow is on the loudspeakers througho
 lifeboat. There was one lifeboat: the other's hooks are empty, under a sign that says RESERVED FOR MR T. MORROW.
 Nobody is at the wheel when you get there, though somebody's hand still is.
 
+## Level 5: The City (a plan, nothing built yet)
+
+Off the ship, through the docks, across the city, and by metro to the foot of Tom Morrow's tower. It takes the place of the
+Rooftops. Night, after the storm: wet streets, steam, lit windows, and one tower visible from everywhere, with the top floor on.
+
+1. **The landing.** You steered her straight into the pier. The bow is through a warehouse, and you walk off over the wreck.
+2. **The dock.** Cranes, a fish market and a customs shed. ANYTHING TO DECLARE. The last of the dockers.
+3. **The high street.** Every shop is a Morrow shop. People with umbrellas run from you and needn't die. The company's own
+   police come the other way. Fire escapes lead to a second way over the roofs.
+4. **The theatre.** The street is shut, so it's in at the stage door and out through the front, in the middle of the staff awards.
+5. **The square.** A statue of Tom Morrow, not quite finished. An armoured car blocks the way out, and the rocket launcher is
+   in the police van beside it.
+6. **The station.** Turnstiles, a tiled hall, a long escalator down. Hold the platform until the train comes.
+7. **The train.** On at the last carriage, and forward: commuters, the buffet, the post (people in canvas, on shelves), and the
+   guards' own carriage. Halfway, a locked door sends you over the roof, sliding under signals, while a second train draws level and
+   shoots across. The driver has left. There's a dead man's handle, and you're the man for it. It doesn't stop in time.
+8. **Head Office.** A marble station, up into the plaza, a last stand in front of the tower, and the doors.
+
+**How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
+
+**New people:** the company police, one kind with a gun and one behind a riot shield, who has to be got round, knocked over or blown
+up; and ticket inspectors on the train. **Secret odd one:** a flare gun in lost property, standing in for the shotgun: one
+burning shot that sets people alight.
+
 ## The other levels
 
 These are getting new maps, one at a time.

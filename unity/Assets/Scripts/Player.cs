@@ -19,8 +19,10 @@ namespace PumpDump
         public bool SeesSelf => thirdPerson;
         /// Camera easing: hidden steps, lean, widening, slide, dash; and how hard it's shaken and kicked.
         float step, roll, wide, drop, dash, shake, kick;
-        /// Since the last footstep, and how fast you were going up last tick.
-        float walked, falling;
+        /// How fast you were going up last tick.
+        float falling;
+        /// Steps taken: a foot comes down at each whole one. What you hold dips with them, see Held.
+        public float Steps { get; private set; }
         bool wasDashing, wasSlamming;
         MovementTuning tuning;
         Camera view;
@@ -99,16 +101,8 @@ namespace PumpDump
             if (GameInput.Pressed(Act.View)) thirdPerson = !thirdPerson;
 
             bool dashing = state.dash != null, slamming = state.slam != null;
-            var pace = Movement.Flat(state.velocity).magnitude;
             if (!grounded && state.onGround && falling < -260 && state.slam == null && !wasSlamming) Sfx.Play("Land", Mathf.Clamp(-falling / 900, 0.4f, 1));
             falling = state.velocity.y;
-            // Feet: on the floor or along a wall, but not while sliding.
-            if (state.wall != null || (state.onGround && !state.sliding)) walked += pace * dt;
-            if (walked > 165)
-            {
-                walked = 0;
-                Sfx.Play("Step", state.wall != null ? 0.9f : 0.65f, 0.12f);
-            }
             if (dashing && !wasDashing) Sfx.Play("Whoosh");
             if (wasSlamming && !slamming)
             {
@@ -149,6 +143,13 @@ namespace PumpDump
             var lean = state.wall is { kind: WallKind.Run } wall ? -Vector3.Dot(wall.plane.normal, right) * WallLean * Mathf.Clamp01(3 * (1 - wall.time / tuning.wallRunMaxTime)) : 0; // upright again as you slip
             roll += (lean - roll) * ease;
             var speed = Movement.Flat(state.velocity).magnitude;
+            // Feet: on the floor or along a wall, but not while sliding.
+            if (Game.I.Playing && (state.wall != null || (state.onGround && !state.sliding)))
+            {
+                var before = Mathf.Floor(Steps);
+                Steps += Actor.Cadence(speed) * dt;
+                if (Mathf.Floor(Steps) > before) Sfx.Play("Step", state.wall != null ? 0.9f : 0.65f, 0.12f);
+            }
             var fast = Mathf.Sqrt(Mathf.Clamp01((speed - tuning.walkSpeed) / (tuning.maxSpeed - tuning.walkSpeed)));
             wide += (fast * SpeedView - wide) * ease;
             drop += ((state.sliding ? SlideDrop : 0) - drop) * ease;

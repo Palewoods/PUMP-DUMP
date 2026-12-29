@@ -81,8 +81,7 @@ namespace PumpDump
         void LateUpdate()
         {
             var dt = Time.deltaTime;
-            // About one stride per 105 units travelled.
-            phase += dt * speed / 105 * 2 * Mathf.PI;
+            phase += dt * Cadence(speed) * Mathf.PI;
             shift = Vector3.zero;
             if (dead >= 0) Fall(Mathf.Clamp01(dead / 0.75f));
             else if (!grounded) Air();
@@ -109,6 +108,10 @@ namespace PumpDump
             bones[0].transform.position = transform.TransformPoint(hips + shownShift);
         }
 
+        /// Steps a second at this speed. Going faster is mostly longer steps, as in life: 2.6 at a hunter's run, 3.3 at yours,
+        /// never as many as 4.2.
+        public static float Cadence(float speed) => 4.2f * speed / (speed + 170);
+
         void Stand()
         {
             var b = Mathf.Sin(Time.time * 2.2f + transform.position.x);
@@ -131,17 +134,17 @@ namespace PumpDump
 
         void Run()
         {
-            var reach = Mathf.Lerp(16, 42, speed / 500);
+            var reach = Mathf.Lerp(14, 46, speed / 420);
             var lean = Mathf.Lerp(3, 13, speed / 600);
             float s = Mathf.Sin(phase), c = Mathf.Cos(phase);
             Set(J.Hips, lean * 0.3f, 5 * s);
             Set(J.Spine, lean * 0.5f, -4 * s);
-            Set(J.Chest, lean * 0.4f, -5 * s);
-            Set(J.Head, -lean * 0.9f, 4 * s);
+            Set(J.Chest, lean * 0.4f, -3 * s);
+            Set(J.Head, -lean * 0.9f, 2 * s);
             Leg(J.ThighL, s, c, reach);
             Leg(J.ThighR, -s, -c, reach);
             Tails(speed * 0.05f + 6 * Mathf.Sin(phase * 2), 14 * s);
-            shift.y = 1.7f * Mathf.Abs(c) - 1.7f;
+            shift.y = 1.3f * c * c - 1.6f;
         }
 
         void Leg(J thigh, float s, float c, float reach)

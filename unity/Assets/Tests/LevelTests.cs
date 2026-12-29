@@ -26,6 +26,10 @@ namespace PumpDump
 
         static bool Fits(Vector3 feet) => World.PushOut(16, 72, feet + Vector3.up * 2, 0.1f).magnitude < 2;
 
+        /// They used to patter along at five to ten steps a second, and everything shook with it.
+        [Test]
+        public void Nobody_shuffles([Values(154, 280, 600, 1200)] float speed) => Assert.That(Actor.Cadence(speed), Is.InRange(1.8f, 3.8f));
+
         /// The game asks for sounds by name, so a missing one would only be noticed when it's wanted.
         [Test]
         public void Every_sound_a_reload_asks_for_is_there([Values("Revolver", "Shotgun", "Rifle", "Launcher")] string gun)

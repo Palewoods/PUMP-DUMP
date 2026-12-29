@@ -77,7 +77,7 @@ namespace PumpDump
         Transform flash;
         Light lamp;
         Material fire;
-        float stride, swayed, lastYaw, lastPitch, falling;
+        float swayed, lastYaw, lastPitch, falling;
         /// It has weight: where it's got to and how it's turned (pitch, yaw, roll), and how fast each is changing.
         Vector3 drift, drifting, lean, leaning;
 
@@ -338,7 +338,6 @@ namespace PumpDump
             var player = game.Player;
             var state = player.State;
             var running = state.onGround && !state.sliding ? Movement.Flat(state.velocity).magnitude : 0;
-            stride += dt * running / 62;
             swayed = Mathf.MoveTowards(swayed, Mathf.Clamp01(running / 300), dt * 6);
             var pitch = player.Eye.eulerAngles.x;
             var yawed = dt > 0 ? Mathf.Clamp(way * Mathf.DeltaAngle(lastYaw, player.Yaw * Mathf.Rad2Deg) / dt / 400, -1, 1) : 0;
@@ -380,10 +379,11 @@ namespace PumpDump
                 lean += leaning * h;
             }
 
-            var step = stride * Mathf.PI;
+            // A dip as each foot comes down, and over towards that foot.
+            var step = player.Steps * Mathf.PI;
             var breath = Mathf.Sin(Time.time * 1.7f) * 0.15f;
-            at += drift * loose + loose * swayed * new Vector3(Mathf.Sin(step) * 0.65f, Mathf.Sin(2 * step + 0.6f) * 0.32f, Mathf.Sin(2 * step) * 0.25f) + loose * new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.13f, breath, 0);
-            turn = Quaternion.Euler(Settings.Sway.Value * (lean + new Vector3(Mathf.Sin(2 * step - 0.4f) * 1.6f, Mathf.Sin(step - 0.7f) * 1.8f, Mathf.Sin(step - 0.9f) * -2.6f) * swayed + new Vector3(Mathf.Sin(Time.time * 1.7f - 0.8f) * 1.1f, Mathf.Sin(Time.time * 0.9f - 0.6f) * 0.9f, Mathf.Sin(Time.time * 1.3f) * 1.2f))) * turn;
+            at += drift * loose + loose * swayed * new Vector3(Mathf.Cos(step) * 0.6f, Mathf.Cos(2 * step) * -0.2f, Mathf.Sin(2 * step) * 0.15f) + loose * new Vector3(Mathf.Sin(Time.time * 0.9f) * 0.13f, breath, 0);
+            turn = Quaternion.Euler(Settings.Sway.Value * (lean + new Vector3(Mathf.Cos(2 * step - 0.5f) * 0.9f, Mathf.Cos(step - 0.7f) * 1.5f, Mathf.Cos(step - 0.9f) * -2) * swayed + new Vector3(Mathf.Sin(Time.time * 1.7f - 0.8f) * 1.1f, Mathf.Sin(Time.time * 0.9f - 0.6f) * 0.9f, Mathf.Sin(Time.time * 1.3f) * 1.2f))) * turn;
         }
     }
 }
