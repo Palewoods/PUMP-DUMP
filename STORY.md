@@ -162,6 +162,21 @@ Rooftops. Night, after the storm: wet streets, steam, lit windows, and one tower
    shoots across. The driver has left. There's a dead man's handle, and you're the man for it. It doesn't stop in time.
 8. **Head Office.** A marble station, up into the plaza, a last stand in front of the tower, and the doors.
 
+**The white house (secret).** A nod to the first episode of a web series, following it from start to end. Everything here is
+drawn and recorded by us: none of its pictures or sound.
+
+- Up an alley behind the theatre, between two brick buildings, stands a small house that is white all over: walls, roof, door,
+  step. No sign, no enemies. The music and the street noise fade as you come near, and the door opens by itself as you pass.
+- Inside, everything is white with wobbly black pen lines for edges, as if you'd walked into a drawing. Your hands are empty.
+  Handwriting on the walls praises small victories, one a room: a bed and an alarm clock, a treadmill, a desk with a
+  half-finished black scribble of somebody. All that's left to hear is your own heart, and something moving downstairs.
+- The door behind you is gone. The only way on is the stairs down, where the writing tells you to ignore the noises.
+- The basement is white and empty, except for a thin black figure with a wide, flat, horned head, standing in the corner. The picture
+  tears, and the white turns to grey film grain. It turns round. It's nearer. Then it's all you can see: a black shape and two small eyes.
+- It whispers its questions, slowly, with long gaps: whether you know what day it is, when you last went outside, when you last saw
+  your friends, and your family. You can't answer. You've been dead for some of that.
+- Black. You're thrown out on the pavement, the house is a brick wall, and a secret weapon lies where the step was (still to be chosen).
+
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 
 **New people:** the company police, one kind with a gun and one behind a riot shield, who has to be got round, knocked over or blown
