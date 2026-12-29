@@ -56,6 +56,8 @@ namespace PumpDump
         }
         /// You've seen it, this run.
         public bool Woken { get; set; }
+        /// Your heart's been in hyper, this run. It won't do it twice.
+        public bool Hyped { get; set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
 
         /// The run's choices, kept for retries and the next level.
@@ -65,6 +67,8 @@ namespace PumpDump
 
         public Level Level => Levels.All[LevelIndex];
         public Tier Tier => Kit.I.heart.tiers[TierIndex];
+        /// How your heart's going right now.
+        public Tier Rate => Heart.hyper ? Kit.I.heart.hyper : Tier;
         public int Hunters { get; private set; }
         public int Left { get; private set; }
         public int Kills { get; private set; }
@@ -357,9 +361,14 @@ namespace PumpDump
                 Weapons.drawnFor = 0;
                 Sfx.Play("Rip");
             }
-            Heart.Drain(dt, Tier.lasts);
+            Heart.sinceHyper += dt;
+            // Practice doesn't count.
+            if (GameInput.Pressed(Act.Hyper) && Heart.held && !Hyped && !Heart.hyper && !Ritual) Hyper(true);
+            Heart.Drain(dt, Rate.lasts);
+            if (Heart.hyper && Heart.Flatlined) Hyper(false);
             Heart.sinceSqueeze += dt;
             Heart.sincePulse += dt;
+            Heart.sinceTended += dt;
             if (Heart.held && Weapons.drawnFor > 0.15f && GameInput.Pressed(Act.Fire))
             {
                 var needed = Heart.Squeeze(tuning.squeeze);
@@ -369,12 +378,25 @@ namespace PumpDump
                 if (Perk == Perk.Pulse && needed && !Ritual && Heart.sincePulse >= Upgrades.PulseCooldown(tuning)) Pulse();
             }
             // A heart running low saps your boosts.
-            Boosts = Boosts.Of(Tier, Power);
+            Boosts = Boosts.Of(Rate, Power);
             if (Heart.Flatlined && !Ritual)
             {
                 Health.Bleed(tuning.flatlineDamage * dt);
                 Cause = "HEART STOPPED";
             }
+        }
+
+        /// Off it goes, full, and back in your chest; or that was that.
+        void Hyper(bool on)
+        {
+            (Heart.hyper, Heart.sinceHyper, Heart.bpm) = (on, 0, (on ? Kit.I.heart.hyper : Tier).bpm);
+            Player.Shake(0.8f);
+            Sfx.Play(on ? "Squelch" : "Hurt");
+            if (!on) return;
+            Hyped = LevelIndex != Levels.Training;
+            Heart.Add(1);
+            Heart.held = false;
+            Weapons.drawnFor = untilBeat = 0;
         }
 
         void Pulse()
@@ -400,19 +422,23 @@ namespace PumpDump
             foreach (var hunter in hunters) hunter.Stagger(push);
         }
 
+        /// As many clamps on your heart as there are medics alive who've been at it.
+        public void Tend() => Heart.Clamp(hunters.FindAll(h => h.Operated && h.Alive).Count);
+
         public void HunterDied()
         {
             Kills++;
             Player.Refill();
+            Tend();
             if (Perk != Perk.Bloodlust) return;
             Health.Heal(Upgrades.BloodlustHeal(Kit.I.heart));
-            if (Upgrades.Level(Perk) >= 2) Heart.blood = Mathf.Min(Heart.blood + Upgrades.FrenzyBlood, 1);
+            if (Upgrades.Level(Perk) >= 2) Heart.Add(Upgrades.FrenzyBlood);
         }
 
         public void HurtPlayer(float damage, string cause = "GUNSHOT")
         {
             if (!Playing || Dev.Safe) return;
-            Health.Hit(damage);
+            Health.Hit(damage * (Heart.hyper ? Kit.I.heart.hyperHurt : 1));
             Cause = cause;
             Player.Shake(0.45f);
             Sfx.Play("Hurt");

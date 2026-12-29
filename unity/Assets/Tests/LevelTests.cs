@@ -200,13 +200,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 13)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 14)] int who)
         {
-            root = Object.Instantiate(who < 12 ? Kit.I.hunters[who] : who == 12 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < 13 ? Kit.I.hunters[who] : who == 13 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who >= 12 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who >= 13 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -298,11 +298,38 @@ namespace PumpDump
 
         /// The pipeline drops lights on layers without a name, and then guns and hands go black at night.
         [Test]
+        public void Hyper_beats_every_heart_rate_and_lasts_less_than_any()
+        {
+            var heart = Kit.I.heart;
+            foreach (var tier in heart.tiers)
+            {
+                Assert.AreEqual(1, tier.attack, $"{tier.name} shoots faster");
+                Assert.IsTrue(heart.hyper.bpm > tier.bpm && heart.hyper.attack > tier.attack && heart.hyper.speed > tier.speed && heart.hyper.reload < tier.reload && heart.hyper.damage >= tier.damage && heart.hyper.lasts < tier.lasts, tier.name);
+            }
+            Assert.Greater(heart.hyperHurt, 1);
+            Assert.AreEqual(1, Boosts.Of(heart.hyper, 0).attack, "an empty heart shoots faster");
+        }
+
+        [Test]
+        public void A_clamped_heart_holds_less_until_the_clamps_come_off()
+        {
+            var heart = new HeartRules();
+            heart.Clamp(1);
+            Assert.AreEqual(0.75f, heart.blood);
+            heart.Clamp(5);
+            Assert.AreEqual(0.5f, heart.room, "however many doctors, you've half a heart");
+            Assert.IsFalse(heart.Squeeze(1), "it's already as full as it goes");
+            heart.Clamp(0);
+            Assert.IsTrue(heart.Squeeze(1));
+            Assert.AreEqual(1, heart.blood);
+        }
+
+        [Test]
         public void What_you_hold_has_a_light_of_its_own() => Assert.AreEqual("Held", RenderingLayerMask.RenderingLayerToName(1));
 
         /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
         [Test]
-        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Foremast")] string name)
+        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Medic", "Foremast")] string name)
         {
             var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/{name}.fbx");
             var picture = new Texture2D(2, 2);

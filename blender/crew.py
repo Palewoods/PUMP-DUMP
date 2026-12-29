@@ -1,5 +1,5 @@
-"""The crew of the Good Morrow: a sailor in a pea coat with a carbine, and a deckhand in oilskins and a life vest with a
-pump gun. Made the way ritual.py makes its people: sculpted, dressed and draped in the pose they stand in."""
+"""The crew of the Good Morrow: a sailor in a pea coat with a carbine, a deckhand in oilskins and a life vest with a
+pump gun, and the ship's doctor with a syringe as long as your arm. Made the way ritual.py makes its people: sculpted, dressed and draped in the pose they stand in."""
 import zombie as body
 from characters import Shape, assemble, bind, fixed, in_gun, neckwear, reach, smooth
 from flesh import *
@@ -41,6 +41,45 @@ def pump():
     parts += [slab([(17.6, 0.3), (18.4, 0.3), (18.4, -1.3), (17.6, -1.3)], -0.34, 0.34, "blued", 0.05), blob((0, 0.72, 21.4), 0.15, "gilt", 10)]
     parts += [turned((0, -1.15, 6.6), (0, -1.15, 13.2), [(0, 0.75)] + [(0.5 + 0.7 * k + d, r) for k in range(8) for d, r in ((0, 1.0), (0.4, 1.0), (0.5, 0.9))] + [(6.6, 0.75)], "wood", 18)]
     return parts + [moved(muzzle(22, 0.56), by=(0, 0.1, 0))], 22.2
+
+
+def syringe():
+    """For horses, by the look of it: a glass barrel in a steel cage, half full, on a frame with two grips."""
+    y = 1.35
+    parts = [turned((0, y, 0.6), (0, y, 8.2), [(0, 1.18), (7.6, 1.18)], "wet", 24), turned((0, y, 8.2), (0, y, 13), [(0, 1.18), (4.8, 1.18)], "sheet", 24)]
+    parts += [turned((0, y, z), (0, y, z + 0.9), [(0, 1.2), (0.05, 1.5), (0.75, 1.5), (0.9, 1.25)], "steel", 24) for z in (-0.3, 6.2, 12.6)]
+    parts += [turned((1.36 * math.cos(a), y + 1.36 * math.sin(a), 0), (1.36 * math.cos(a), y + 1.36 * math.sin(a), 13), [(0, 0.14), (13, 0.14)], "steel", 8) for a in (0.79, 2.36, 3.93, 5.5)]
+    parts += [turned((0, y, 13.4), (0, y, 27.6), [(0, 1.2), (0.7, 0.75), (1.0, 0.5), (2.2, 0.42), (2.3, 0.2), (13.2, 0.17), (14.2, 0.03)], "steel", 14)]
+    # The rod, drawn right back, and the ring a thumb goes through.
+    parts += [turned((0, y, -13), (0, y, 0.6), [(0, 0.3), (13, 0.3), (13.05, 1.1), (13.6, 1.1)], "steel", 12), circle((0, y, -14.1), 1.1, (0.26, 0.26), "steel", 0, 360)]
+    # What it's held by.
+    parts += [slab([(-5.2, 0.55, 0.3), (12.6, 0.3, 0.3), (12.6, -0.3, 0.2), (-3.2, -0.5, 0.4), (-5.6, -0.3, 0.3)], -0.34, 0.34, "darksteel", 0.1)]
+    parts += [panel(rod([(0, y_, z, w, d) for y_, z, w, d in ((-0.1, -4.2, 0.7, 0.75), (-1.35, -7.2, 0.78, 0.9), (-2.2, -10.4, 0.86, 1.05), (-2.5, -11.4, 0.7, 0.8))], "wood", 16, (0, 1, 0)), 60)]
+    parts += [turned((0, -1.0, 5.2), (0, -1.0, 11.8), [(0, 0.6), (0.3, 0.95), (3.3, 1.0), (6.3, 0.95), (6.6, 0.6)], "wood", 16), circle((0, -2.05, -3.1), 1.15, (0.24, 0.12), "blued", 172, 376), trigger(-1.4, -3.0, 1.0)]
+    return parts + [moved(muzzle(27.2, 0.2), by=(0, y, 0))], 27.4
+
+
+def scrubbed(skull):
+    """A cotton cap and a mask, both used before, and on the forehead the mirror they've all got."""
+    line = lambda p: np.interp(p[:, 2], (-4.5, -0.6, 1.5, 3.4), (64.0, 65.4, 66.6, 67.3))
+    hat = Lump().add(lambda p: skull(p) - 0.22).mesh((-5, 63, -6.4), (5, 72, 5.6), 0.12, "scrubs")
+    p = spots(hat)
+    way = p - np.array((0, 65, -0.6))
+    loose = 0.6 * ease(66.6, 69.4, p[:, 1]) + 0.12 * np.sin(np.arctan2(way[:, 0], way[:, 2]) * 15 + p[:, 1]) * ease(69.6, 66.5, p[:, 1])
+    put_back(hat, p + way / np.linalg.norm(way, axis=1, keepdims=True) * loose[:, None])
+    out = [sewn(snip(hat, lambda p: p[:, 1] - line(p)), 0.12, 2600)]
+    mask = Lump().add(lambda p: skull(p) - 0.2).mesh((-4.4, 58, -5.6), (4.4, 66, 6), 0.11, "scrubs")
+    p = spots(mask)
+    way = p - np.array((0, 62, 0))
+    puff = 0.25 * ease(1.4, 2.6, p[:, 2]) + 0.07 * np.sin(p[:, 1] * 6.5) * ease(1, 2.4, p[:, 2])  # three pleats, and breath
+    put_back(mask, p + way / np.linalg.norm(way, axis=1, keepdims=True) * puff[:, None])
+    top, tie = lambda p: np.interp(np.abs(p[:, 0]), (0, 0.7, 1.8, 3.2), (64.1, 63.7, 63.0, 62.6)), lambda p: 62.9 + 0.35 * (1.6 - p[:, 2]) * 0.6
+    out.append(sewn(snip(mask, lambda p: np.maximum(np.minimum.reduce([top(p) - p[:, 1], p[:, 1] - 59.4, p[:, 2] - 1.0]), 0.14 - np.abs(p[:, 1] - tie(p)) - 9 * (p[:, 2] > 1.4))), 0.08, 2600))
+    band = Lump().add(lambda p: skull(p) - 0.62).mesh((-5, 65, -6.4), (5, 70, 5.8), 0.13, "leather")
+    out.append(sewn(snip(band, lambda p: 0.3 - np.abs(p[:, 1] - 67.6 - 0.12 * p[:, 2])), 0.1, 900))
+    at, facing = V(-0.5, 68.4, 4.0), V(-0.1, 0.22, 1).normalized()
+    out += [turned(at, at + facing * 0.9, [(0, 0.35), (0.3, 0.35), (0.35, 1.0), (0.75, 1.55), (0.85, 1.6), (0.7, 1.42), (0.45, 0.85), (0.42, 0.24)], "steel", 28), turned(at + facing * 0.35, at + facing * 0.5, [(0, 0.24), (0.1, 0.24)], "black", 12)]
+    return bind(out, "Head")
 
 
 def cap(skull):
@@ -91,7 +130,7 @@ def hard_hat():
     return bind([moved(o, rot=rx(3) @ rz(4), about=(0, 67, 0), by=(0, -0.7, 0)) for o in (hat, *straps)], "Head")
 
 
-def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
+def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
     """`coat`: what the jacket is made of. `hem`: how low it comes. `hold`: (where the grip is, which way it points), or None
     to have it at the shoulder with an eye behind it."""
     body.use(shape)
@@ -126,7 +165,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
     held = bind(fixed([place_(o) for o in (*parts, *hands)]), "Chest")
 
     # What it all hangs on, then the jacket: closed up the front.
-    vest = coat == "oilskin"
+    vest, doctor = coat == "oilskin", coat == "whitecoat"
     chest = trunk(belly)
     under = chest.mesh(LO, HI, 0.34, "living", grow=0.3)
     limbs, sleeves = Lump(), Lump()
@@ -152,7 +191,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
     legs = Lump().add(egg(put((0, 37.5, -0.4)), (6.2, 4.5, 4.4)))
     for s in (-1, 1):
         legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 2.3), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 2.3, 1.9), 0.6)
-    cloth = "oilskin" if vest else "denim"
+    cloth = "oilskin" if vest else "scrubs" if doctor else "denim"
     shins = legs.mesh((-11, 2, -7), (11, 43, 7), 0.4, cloth)
     trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, cloth, grow=0.5)
     waist = put((0, 41.2, 0)).y
@@ -205,12 +244,12 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
             for y in ((49.4, 45.2) if on is top else (39.4,)):
                 for x in (-2.6, 2.9):
                     a, b = laid([put((x, y, 9 + belly))], on, 0.42)[0], laid([put((x, y, 9 + belly))], on, 0.62)[0]
-                    lapels.append(turned(a, b, [(0, 0.55), (0.12, 0.55), (0.2, 0.42)], "brass", 14))
+                    lapels.append(turned(a, b, [(0, 0.55), (0.12, 0.55), (0.2, 0.42)], "bone" if doctor else "brass", 14))
         for o in lapels:
             weigh(o, on_trunk)
         worn += lapels
         rows = [[ring_((57.0 + u_, 2.75, 2.8, 2.65, -0.8), math.tau * k / 60, o + 0.05 * math.sin(k * math.tau / 2.4)) for k in range(61)] for u_, o in ((0, 0.4), (1.2, 0.12), (2.3, 0.1), (2.9, 0.18), (3.0, 0.4), (2.4, 0.62), (1.3, 0.72))]
-        collars.append(sewn(sheet(rows, "jersey"), 0.12, 1500))
+        collars.append(sewn(sheet(rows, "scrubs" if doctor else "jersey"), 0.12, 1500))
     up_top += bind(neckwear(collars), "Chest")
 
     def on_top(q, p):
@@ -226,11 +265,13 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
     for o in (under, bare, shins):
         bpy.data.objects.remove(o)
     skin, skull = face(**look)
-    skin += [] if vest else cap(skull) + beard(skull)
-    assemble(name, [*fixed(worn), *feet, *skin, *up_top, *held], shape, [], stand, real=True)
+    skin += [] if vest else scrubbed(skull) if doctor else cap(skull) + beard(skull)
+    assemble(name, [*fixed(worn), *feet, *skin, *up_top, *held], shape, [(put(p) if y else V(*p), r, much) for p, y, r, much in spilt], stand, real=True)
 
 
 ALL = {
     "sailor": lambda: crew("Sailor", Shape(legs=1.0, torso=1.0, wide=1.02, lean=13, turn=30, nod=5, tilt=13), 0.3, "peacoat", 31.5, carbine, None, dict(wide=1.02, old=0.6, hair="beard", seed=14), (1.0, 1)),
     "deckhand": lambda: crew("Deckhand", Shape(legs=0.98, torso=1.03, hips=1.05, wide=1.12, lean=9, turn=12, nod=8, tilt=-4), 0.9, "oilskin", 32.5, pump, ((6.6, 44.8, 7.0), (-0.16, 0.05, 1)), dict(wide=1.12, old=0.7, seed=23), (0.6, 4)),
+    "medic": lambda: crew("Medic", Shape(legs=1.04, torso=1.02, wide=0.96, lean=10, turn=16, nod=9, tilt=-7), 0.1, "whitecoat", 27, syringe, ((6.0, 45.6, 6.6), (-0.14, 0.03, 1)), dict(wide=0.94, old=0.9, hair="hair_grey", seed=31), (0.75, 2),
+                          [((1, 47, 7), True, 5.5, 2.3), ((-5, 43, 6), True, 4.0, 2.0), ((3, 32, 8), False, 5.5, 1.9), ((-7, 29, 5), False, 4.0, 1.7), ((6, 52, 4), True, 3.0, 1.6), ((0, 34, -8), False, 4.0, 1.4)]),
 }

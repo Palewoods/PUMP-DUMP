@@ -128,8 +128,8 @@ namespace PumpDump
             var game = Game.I;
             var tuning = Kit.I.weapons;
             var gun = game.Upgrades.Gun(tuning, kind);
-            if (gun != null) return (gun.magazine, gun.interval, gun.reloadTime * game.Boosts.reload);
-            return kind == WeaponKind.Launcher ? (tuning.launcher.magazine, tuning.launcher.interval, tuning.launcher.reloadTime * game.Boosts.reload) : default;
+            if (gun != null) return (gun.magazine, gun.interval / game.Boosts.attack, gun.reloadTime * game.Boosts.reload);
+            return kind == WeaponKind.Launcher ? (tuning.launcher.magazine, tuning.launcher.interval / game.Boosts.attack, tuning.launcher.reloadTime * game.Boosts.reload) : default;
         }
 
         public void Tick(float dt)
@@ -151,11 +151,11 @@ namespace PumpDump
                 Sfx.Play("Draw");
             }
             drawnFor += dt;
-            sinceSwing += dt;
+            sinceSwing += dt * game.Boosts.attack;
             sinceShot += dt;
             sinceHit += dt;
             sinceKill += dt;
-            meleeCooldown = Mathf.Max(meleeCooldown - dt, 0);
+            meleeCooldown = Mathf.Max(meleeCooldown - dt * game.Boosts.attack, 0);
             // Hands full of heart.
             if (game.Heart.held)
             {
@@ -240,7 +240,7 @@ namespace PumpDump
                 // Bloodletter: every hit feeds you.
                 if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
                 game.Health.Heal(Upgrades.BloodletterHeal);
-                game.Heart.blood = Mathf.Min(game.Heart.blood + Upgrades.BloodletterBlood, 1);
+                game.Heart.Add(Upgrades.BloodletterBlood);
             }
             else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall))
             {

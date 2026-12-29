@@ -52,7 +52,7 @@ MonoBehaviour:
     interval: 0.22
     reloadTime: 1.15
     pellets: 12
-    spread: 5.5
+    spread: 4.2
     damage: 12
     range: 6000
   rifle:
@@ -61,8 +61,8 @@ MonoBehaviour:
     interval: 0.075
     reloadTime: 2
     pellets: 1
-    spread: 2.2
-    damage: 12
+    spread: 1.3
+    damage: 14
     range: 7000
   launcher:
     magazine: 1

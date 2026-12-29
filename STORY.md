@@ -39,6 +39,8 @@ at the camera. A man in a robe worries about his timesheet while the dead sit up
 - **Your heart is in your hand** because the knife went through it, and pulling the knife out finished the job. Reaching
   in and pumping it is the only thing that works.
 - **You have to squeeze it** because it came back dead. The ritual woke you, not the heart.
+- **You can send it into hyper**, 300 beats a minute, because nobody told it what it was for. It'll only take that once in a
+  run: you shoot and run far faster, everything hurts far more, and it empties in seconds unless you keep pumping.
 - **They keep coming** because you're the first one it ever worked on. You're worth more than the city.
 - **PUMP&DUMP** is the name of the procedure in the staff handbook: pump the heart, dump the ones that don't wake up.
 - **The gore stays funny** because everyone treats it as a workplace incident.
@@ -107,7 +109,14 @@ aboard. You go up the gangway after them.
 The *Good Morrow, Out of Reach*: Morrow Freight's container ship, in the worst storm of the year, with you on it and not on
 the manifest. You start at the bow and the wheel is at the other end. Between the two: stacks of containers with lanes
 through them, an open hold with dozens of people strapped upright in it that the crew have been told not to count, the
-ship's crane, and the crew's quarters. The crew are sailors and deckhands, wet, underpaid and only just told what the cargo is.
+ship's crane, the engine room, and the crew's quarters. The crew are sailors and deckhands, wet, underpaid and only just told what the cargo is.
+
+The deck is shut off amidships, so the way aft is down a hatch and through the engine room. The engine is a heart, thirty
+feet high, clamped into a cradle and plumbed in. It's the first one that took. The crew are told not to excite it.
+
+**The ship's doctor** and three colleagues look after it, with patients under canvas on the tables. They're the company's
+medical staff: kind, brisk, and entirely sincere. Get stuck with one of their needles and something's left clamped
+round your heart, so it only fills to three quarters, and with a second doctor's, to half. Killing the doctor who did it is how you're discharged.
 
 Lightning first, then the thunder, and with every clap the ship is knocked sideways: everybody aboard is thrown, you
 included, and nobody shoots straight. Tom Morrow is on the loudspeakers throughout, reading out reminders. There is one

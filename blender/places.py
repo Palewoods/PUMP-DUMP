@@ -1,11 +1,11 @@
 """What makes each place its own: the bandstand in the park, the shelves and signs of the parade, and the canal's barges."""
-from props import CREAM, INK, finish, front, leg
+from props import CREAM, INK, back, finish, front, leg
 from remains import *
 from scenery import disc, post, rod
 from ship import cable, ring
 from glyphs import lines, text
 from weather import drip
-from yard import shrouded
+from yard import hanging, shrouded
 
 
 def turned_post(x, z, y0, y1, r=4.2):
@@ -186,4 +186,68 @@ def barge():
     finish(parts, "Barge", 2048, 0.9, 12, (0.7, 0.45, 1), [drip((s * 75, 34, z), 40, 3) for s in (-1, 1) for z in (-60, 90)], 2.0)
 
 
-ALL = {"bandstand": bandstand, "shelf": shelf, "sign_mart": sign_mart, "sign_home": sign_home, "barge": barge}
+# How many times life size the engine's heart is, and how high its middle is off the floor. Levels.cs has the same.
+BIG, MIDDLE = 55, 200
+
+
+def dial(at, r, turn):
+    """A pressure gauge facing `turn`, its needle well into the red."""
+    x, y, z = at
+    parts = [disc((0, 0, -3), (0, 0, 2), [(0, r * 0.9), (0.6, r * 1.1), (4.4, r * 1.1), (5, r * 0.96), (4, r * 0.92)], "brass", 26, (0, 1, 0)), disc((0, 0, 0), (0, 0, 1), [(0, r * 0.94), (1, r * 0.94)], "enamel", 26, (0, 1, 0))]
+    parts += [box((r * 0.72 * math.cos(a), r * 0.72 * math.sin(a), 1.3), (r * 0.2, r * 0.05, 0.5), "black" if k < 7 else "red", rot=rz(math.degrees(a)), edge=0) for k, a in ((k, math.radians(220 - 28 * k)) for k in range(10))]
+    parts += [rod((0, 0, 1.8), (r * 0.66 * math.cos(-0.35), r * 0.66 * math.sin(-0.35), 1.8), r * 0.05, "red", 5), disc((0, 0, 1), (0, 0, 2.6), [(0, r * 0.12), (1.6, r * 0.08)], "brass", 10, (0, 1, 0))]
+    return [moved(o, rot=turn, by=(x, y, z)) for o in parts]
+
+
+def engine():
+    """What the heart that drives the ship hangs in: a cradle on a plinth, bands round it, and hoses clamped into every
+    vessel. Built round the heart as heart.py has it, whose front is -z; 396 to the ceiling."""
+    from heart import AORTA, CAVA, LUNG, spline
+    lift = lambda p: V(p[0] * BIG, (p[1] - 0.1) * BIG + MIDDLE, p[2] * BIG)
+    rng = random.Random(3)
+    octagon = lambda r, y, deep=1.0: [V(r * math.sin(math.tau * (k + 0.5) / 8), y, r * deep * math.cos(math.tau * (k + 0.5) / 8)) for k in range(8)]
+    parts = [loft([octagon(168, 0), octagon(168, 12), octagon(158, 16), octagon(150, 26), octagon(150, 34)], "concrete", 0), loft([octagon(142, 33), octagon(142, 38), octagon(134, 40)], "darksteel", 0)]
+    parts += rivets([V(138 * math.sin(a), 40, 138 * math.cos(a)) for a in [math.tau * k / 24 for k in range(24)]], (0, 1, 0), 2.6)
+    # Two hoops, held off the muscle on sprung pads, and the ribs they're riveted to.
+    oval = lambda a, w, d, y: V(w * math.sin(a), y, d * math.cos(a))
+    hoops = ((112, 78, 72), (176, 118, 100), (246, 126, 112))
+    for y, w, d in hoops:
+        line = [oval(math.tau * k / 48, w, d, y) for k in range(49)]
+        parts.append(panel(tube(line, [(2.6, 8.5)] * 49, "iron", up=(0, 1, 0), exact=10), 60))
+    ribs = [math.tau * (k + 0.5) / 6 for k in range(6)]
+    for a in ribs:
+        spine = spline([oval(a, 96, 90, 38), oval(a, 100, 88, 74), oval(a, 88, 82, 112), oval(a, 125, 107, 176), oval(a, 133, 119, 246), oval(a, 136, 122, 292)], 5)
+        parts.append(panel(tube(spine, [(5.5, 7.5)] * len(spine), "darksteel", up=(math.cos(a), 0, -math.sin(a)), exact=8), 60))
+        for y, w, d in hoops:
+            out = oval(a, 1, 1, 0)
+            parts += rivets([oval(a + s * 0.09, w + 3, d + 3, y) for s in (-1, 1)], tuple(out), 2.6)
+            parts += [disc(oval(a + 0.25, w, d, y), oval(a + 0.25, w - 17, d - 17, y), [(0, 3), (1, 5), (3, 5), (3.1, 2.4), (11, 2.4), (11.1, 8), (15, 9)], "rust", 12), disc(oval(a + 0.25, w - 14, d - 14, y), oval(a + 0.25, w - 20, d - 20, y), [(0, 9), (4, 8.4), (6, 6)], "rubber", 12)]
+    # Into the top of it, three from the ceiling.
+    for (x, y, z), r, at in (((-0.22, 2.72, 0.1), 0.17, (-70, 20)), ((0.22, 2.78, 0.27), 0.15, (26, 62)), ((0.64, 2.66, 0.44), 0.16, (120, 40))):
+        a, r = lift((x, y, z)), r * BIG
+        up_ = V(at[0], 396, at[1])
+        parts.append(cable([a, a + V(0, 16, 0), a.lerp(up_, 0.5) + V(rng.uniform(-9, 9), 4, 0), up_ - V(0, 16, 0), up_], r * 1.12, "rubber", 0.12, 14))
+        parts += [disc(a + V(0, h, 0), a + V(0, h + 5, 0), [(0, r * 1.2), (0.6, r * 1.42), (4.4, r * 1.42), (5, r * 1.2)], "steel", 20) for h in (2, 11)] + [disc(up_ - V(0, 7, 0), up_, [(0, r * 1.3), (0.5, r * 2.1), (7, r * 2.1)], "iron", 20)]
+    # And two as thick as a leg, from the great vessels down over the side and into the deck.
+    for line, r, mid, foot in ((CAVA, 0.42, (-200, 338, -10), (-222, 0, -70)), (LUNG, 0.36, (196, 322, 40), (226, 0, 84))):
+        a, way = lift(line[-1]), (lift(line[-1]) - lift(line[-2])).normalized()
+        r *= BIG
+        foot, mid = V(*foot), V(*mid)
+        hose = spline([a - way * 6, a + way * 26, mid, mid.lerp(foot, 0.45) + V(foot.x * 0.12, 0, 0), foot + V(0, 40, 0), foot], 14)
+        parts.append(panel(tube(hose, [r * (1.1 + (0.05 if k % 4 < 2 else 0)) for k in range(len(hose))], "rubber", up=(0, 0, 1), exact=18), 60))
+        parts += [disc(a + way * h, a + way * (h + 6), [(0, r * 1.15), (0.6, r * 1.34), (5.4, r * 1.34), (6, r * 1.15)], "steel", 24) for h in (-4, 8)]
+        parts += [disc(foot, foot + V(0, 14, 0), [(0, r * 1.9), (5, r * 1.9), (5.5, r * 1.3), (14, r * 1.25)], "iron", 24)] + rivets([foot + V(r * 1.6 * math.sin(math.tau * k / 8), 5, r * 1.6 * math.cos(math.tau * k / 8)) for k in range(8)], (0, 1, 0), 2.4)
+        parts += [puddle(foot.x + 14, foot.z - r * 2.1, 26, 5 + int(r), 0.2)]
+    # The engineer's desk, at the front of it, and the wheels nobody's allowed to touch.
+    parts += [box((0, 59, -150), (150, 72, 16), "paint_green", edge=2), box((0, 96, -150), (156, 5, 22), "darksteel", edge=0.8)] + [box((s * 66, 22, -150), (9, 44, 12), "darksteel", edge=0.8) for s in (-1, 1)]
+    for x, r in ((-48, 15), (0, 19), (48, 15)):
+        parts += dial((x, 72, -159), r, ry(180))
+    for s in (-1, 1):
+        parts += [ring((s * 118, 78, -132), 19, 2.4, "paint_red", None, 26), rod((s * 118, 78, -132), (s * 100, 78, -86), 3, "steel", 8)]
+        parts += [rod((s * 118 + 18 * math.cos(b), 78 + 18 * math.sin(b), -132), (s * 118 - 18 * math.cos(b), 78 - 18 * math.sin(b), -132), 1.3, "paint_red", 6) for b in (0.3, 1.35, 2.4)]
+    parts += limp_hand((-60, 101, -152), (-0.35, -0.8, -0.6), (0.2, -0.3, -1), 0.8, 1.1, "living") + [puddle(-58, -156, 9, 3, 98.8)]
+    says = lines(text("MAIN ENGINE", 36, 0.44), text("DO NOT EXCITE", 26, 0.4), gap=0.5)
+    finish(parts, "Engine", 2048, 0.9, 14, (0.5, 0.2, -1), [back(says, (0, 38, -159), 62, CREAM, depth=4, worn=0), drip((-40, 98, -161), 40, 3)], 2.0)
+
+
+ALL = {"engine": engine, "sign_engine": lambda: hanging("ENGINE ROOM", "SignEngine"), "bandstand": bandstand, "shelf": shelf, "sign_mart": sign_mart, "sign_home": sign_home, "barge": barge}

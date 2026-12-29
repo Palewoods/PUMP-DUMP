@@ -54,7 +54,7 @@ namespace PumpDump
             };
             // The title tune is there both ways at once, and follows whichever heart rate you're looking at.
             var tiers = Kit.I.heart.tiers;
-            var racing = tiers[screen == Menu.Screen.HeartRate && game.Menu.Selected < tiers.Length ? game.Menu.Selected : game.TierIndex].bpm > Racing;
+            var racing = tiers[screen == Menu.Screen.HeartRate && game.Menu.Selected < tiers.Length ? game.Menu.Selected : game.TierIndex].bpm > Racing || game.Heart is { hyper: true };
             var same = want == set && (set == "Title" || filthy == racing);
             fade = Mathf.MoveTowards(fade, same && !(game.Ritual && game.Playing) ? 1 : 0, dt / 0.7f);
             if (!same && fade <= 0) Put(want, racing);

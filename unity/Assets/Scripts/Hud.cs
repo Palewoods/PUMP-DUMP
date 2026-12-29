@@ -26,6 +26,7 @@ namespace PumpDump
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
             var low = game.Heart.blood < Kit.I.heart.warnBelow;
             if (game.Heart.Flatlined && !(game.Ritual && game.Ritual.Now == Ritual.Part.Dark)) Paint.Cover("Flatline", 0.75f + 0.25f * Mathf.Sin(Time.time * 5));
+            if (game.Heart.hyper) Paint.Cover("Hurt", 0.45f * Mathf.Exp(-9 * game.Heart.sinceBeat));
             if (game.Health.flash > 0) Paint.Cover("Hurt", game.Health.flash);
             if (game.Ritual)
             {
@@ -65,7 +66,7 @@ namespace PumpDump
             var colour = heart.Flatlined || (low && Mathf.Repeat(Time.time, 0.5f) < 0.25f) ? LcdRed : Lcd;
             var beats = heart.Flatlined ? 0 : heart.bpm / 60f * SweepTime;
             Paint.Trace(x + 65, foot - 61, 71, 24, beats, 0, colour, Mathf.Repeat(game.Clock / SweepTime, 1));
-            Paint.Text(game.Tier.name, x + 66, foot - 41, "Small", colour);
+            Paint.Text(game.Rate.name, x + 66, foot - 41, "Small", colour);
             Paint.Text(heart.Flatlined ? "0" : heart.bpm.ToString(), x + 135, foot - 41, "Small", colour, 1);
             Paint.Drums(health, 3, x + 66, foot - 24, share < 0.35f);
             for (var i = 0; i < Kit.I.movement.dashCharges; i++)
@@ -83,6 +84,13 @@ namespace PumpDump
             var tall = Mathf.RoundToInt(47 * heart.blood);
             if (tall > 0) Paint.Cut("VialBlood", x + 166, foot - 17 - tall, new RectInt(0, 0, 13, tall));
             Paint.Art("VialGlass", x + 166, foot - 65);
+            if (heart.room < 1) // clamped shut above here
+            {
+                var lid = Mathf.RoundToInt(47 * heart.room);
+                Paint.Fill(x + 167, foot - 64, 11, 47 - lid, new Color(0.02f, 0.02f, 0.02f, 0.75f));
+                Paint.Fill(x + 162, foot - 19 - lid, 21, 4, new Color(0.62f, 0.64f, 0.62f));
+                Paint.Fill(x + 162, foot - 16 - lid, 21, 1, new Color(0.2f, 0.21f, 0.2f));
+            }
         }
 
         static void Rounds(Game game)
@@ -138,6 +146,14 @@ namespace PumpDump
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", 52, new Color(0.95f, 0.2f, 0.16f));
+            if (game.Heart.sinceTended < FoundTime)
+            {
+                var well = game.Heart.room >= 1;
+                Say(well ? "DISCHARGED. YOUR HEART FILLS ALL THE WAY AGAIN" : $"THE DOCTOR HAS SEEN YOU. YOUR HEART ONLY FILLS TO {game.Heart.room * 100:0}%", 72, well ? new Color(0.45f, 0.95f, 0.5f) : new Color(0.95f, 0.2f, 0.16f));
+                if (!well) Say("KILL THE DOCTOR TO BE DISCHARGED", 86, Bone);
+            }
+            if (game.Heart.sinceHyper < FoundTime) Say(game.Heart.hyper ? $"{game.Heart.bpm} BPM. KEEP IT PUMPED OR IT'S OVER" : "THAT'S ALL IT HAD IN IT", Mathf.Round(Paint.Height / 2) + 58, new Color(1, 0.72f, 0.3f));
+            else if (game.Heart.held && !game.Hyped && !game.Heart.hyper) Say("[H] HYPER. IT'LL ONLY TAKE IT ONCE", Mathf.Round(Paint.Height / 2) + 58, Bone);
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
             if (low && blink) Say(game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }

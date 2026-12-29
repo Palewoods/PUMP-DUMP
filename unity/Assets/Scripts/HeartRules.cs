@@ -9,20 +9,36 @@ namespace PumpDump
     {
         /// 1 full, 0 empty.
         public float blood = 1;
+        /// The most it'll hold: less with a medic's clamp on it. And since that last changed.
+        public float room = 1, sinceTended = 99;
         /// In your hand, so your weapons are put away.
         public bool held;
         public float sinceSqueeze = 10, sincePulse = 10, sinceBeat = 10;
         public int bpm = 30;
+        /// Going far too fast. And since that began or ended.
+        public bool hyper;
+        public float sinceHyper = 99;
 
         public bool Flatlined => blood <= 0;
 
         public void Drain(float dt, float lasts) => blood = Mathf.Max(blood - dt / Mathf.Max(lasts, 0.01f), 0);
 
+        public void Add(float amount) => blood = Mathf.Min(blood + amount, room);
+
+        /// So many clamps on it, a quarter of it each, down to half.
+        public void Clamp(int clamps)
+        {
+            var most = Mathf.Max(1 - 0.25f * clamps, 0.5f);
+            if (most == room) return;
+            (room, sinceTended) = (most, 0);
+            Add(0);
+        }
+
         /// Returns whether it did any good (the heart wasn't already full).
         public bool Squeeze(float amount)
         {
             var was = blood;
-            blood = Mathf.Min(blood + amount, 1);
+            Add(amount);
             sinceSqueeze = 0;
             return blood > was;
         }

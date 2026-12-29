@@ -15,6 +15,7 @@ namespace PumpDump
         [Tooltip("Weapon spread multiplier: lower is more accurate")] public float spread = 1;
         [Tooltip("Maximum health")] public float health = 100;
         public float speed = 1;
+        [Tooltip("How much faster you shoot and slash")] public float attack = 1;
         [Tooltip("Reload time multiplier: lower is faster")] public float reload = 1;
         [Tooltip("Aim assist, degrees. Only shots within 10 units per degree of a target bend")] public float assist;
     }
@@ -36,6 +37,10 @@ namespace PumpDump
             new() { name = "RACING", bpm = 180, lasts = 6, damage = 1.75f, spread = 0.6f, health = 200, speed = 1.2f, reload = 0.6f, assist = 4.5f },
         };
 
+        [Header("Hyper: once a run, for as long as you can keep it pumped")]
+        [Tooltip("Your health stays as it was")] public Tier hyper = new() { name = "HYPER", bpm = 300, lasts = 3.5f, damage = 1.75f, spread = 0.6f, health = 200, speed = 1.35f, attack = 2.5f, reload = 0.35f, assist = 4.5f };
+        [Tooltip("How much worse everything hurts meanwhile")] public float hyperHurt = 2.5f;
+
         [Header("Perks")]
         [Tooltip("Health back per kill")] public float bloodlustHeal = 20;
         public float pulseDamage = 20, pulseRadius = 220, pulseCooldown = 2;
@@ -45,9 +50,9 @@ namespace PumpDump
     /// What the heart rate does for you right now.
     public struct Boosts
     {
-        public float damage, spread, reload, speed, assist;
+        public float damage, spread, reload, speed, attack, assist;
 
-        public static readonly Boosts None = new() { damage = 1, spread = 1, reload = 1, speed = 1 };
+        public static readonly Boosts None = new() { damage = 1, spread = 1, reload = 1, speed = 1, attack = 1 };
 
         /// A tier's boosts at `power` 0..1: every multiplier slides towards 1. Health never fades.
         public static Boosts Of(Tier t, float power) => new()
@@ -56,6 +61,7 @@ namespace PumpDump
             spread = Mathf.Lerp(1, t.spread, power),
             reload = Mathf.Lerp(1, t.reload, power),
             speed = Mathf.Lerp(1, t.speed, power),
+            attack = Mathf.Lerp(1, t.attack, power),
             assist = t.assist * Mathf.Clamp01(power),
         };
     }

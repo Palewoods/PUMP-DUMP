@@ -10,10 +10,12 @@ namespace PumpDump
     public class Hunter : Target
     {
         public const float Full = 120;
+        /// What a medic's needle is full of.
+        public static readonly Color Dart = new(0.35f, 1, 0.45f);
         /// Neighbours, and the staff who only take the minutes.
         const float Soft = 70, RespawnTime = 10;
         const float SightRange = 3500, KeepAway = 900, TooClose = 350;
-        const float AttackCooldown = 1.8f, Windup = 0.55f, StrafeTime = 1.6f;
+        const float AttackCooldown = 1.8f, Windup = 0.55f, StrafeTime = 1.6f, StrafeSpeed = 0.55f;
         /// How much they lead a moving target: 0 where you are, 1 where you'll be.
         const float Lead = 0.5f;
         /// One shot this hard, or any blast that kills, and they come apart.
@@ -29,16 +31,20 @@ namespace PumpDump
             (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
             // The ship's crew: a sailor with a carbine, a deckhand with a pump gun.
             (new(1.9f, 59.6f, 42), 1, 1), (new(2, 47.6f, 36), 0.6f, 4),
+            // The ship's doctor, with a syringe.
+            (new(1.2f, 48, 40.8f), 0.75f, 2),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
         static float turn;
+        /// A dart does little harm by itself: see Operate.
+        const float DartDamage = 8;
 
         static readonly string[] Neighbourly =
         {
@@ -50,6 +56,7 @@ namespace PumpDump
         static readonly string[] Shift = { "THIS ONE'S OUT OF HIS PACKAGING", "DID ANYBODY SIGN FOR HIM?", "THAT'S A RETURN", "I'M NOT LIFTING THAT", "HE'S NOT ON THE MANIFEST", "I'M OFF AT SIX", "MIND THE PARCELS" };
         static readonly string[] Loyal = { "LIE BACK DOWN, SIR", "WE HAD A REHEARSAL AND EVERYTHING", "FOR THE COMPANY!", "I'VE NEVER DONE THIS BIT BEFORE", "HR SAID THIS WAS SYMBOLIC" };
         static readonly string[] Afloat = { "MAN OVERBOARD! WRONG WAY!", "WHO LET THE CARGO OUT?", "HE'S NOT TIED DOWN", "STOWAWAY!", "GET BACK IN YOUR BOX", "I GET SEASICK, DON'T MAKE ME RUN", "THE CAPTAIN LEFT IN THE GOOD BOAT", "THIS IS NOT A PASSENGER SHIP" };
+        static readonly string[] Medical = { "YOU'RE DUE A PROCEDURE", "THIS WON'T HURT ME A BIT", "THAT HEART RATE IS A LIABILITY", "HAVE YOU EATEN TODAY? WHOM?", "SAY AH" };
         static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
 
         /// The last thing anybody shouted, and when, for the HUD.
@@ -84,6 +91,8 @@ namespace PumpDump
         bool Staff => look is Knifer or Clerk;
         /// Bird shot, from close up.
         bool Pelting => Neighbour || look == Deckhand;
+        /// Has had a needle in you, and your heart won't be right until they're dead.
+        public bool Operated { get; private set; }
         bool Neighbour => look is >= FirstNeighbour and < Association;
 
         public override bool Alive => deadFor < 0;
@@ -95,7 +104,8 @@ namespace PumpDump
             var go = new GameObject("Hunter " + index);
             go.transform.position = post;
             var hunter = go.AddComponent<Hunter>();
-            hunter.half = new Vector3(13, 37, 10);
+            // It doesn't turn with them, so it's as deep as it's wide; and a bit wider than they are, elbows and all.
+            hunter.half = new Vector3(21, 38, 21);
             hunter.body = Instantiate(Kit.I.hunters[look], go.transform).AddComponent<Actor>();
             (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[look];
             (hunter.number, hunter.look) = (index, look);
@@ -104,7 +114,7 @@ namespace PumpDump
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
             hunter.warning.transform.localPosition = hunter.muzzleAt + Vector3.forward * 6;
-            hunter.warning.color = new Color(1, 0.45f, 0.12f);
+            hunter.warning.color = look == Medic ? Dart : new Color(1, 0.45f, 0.12f);
             hunter.warning.range = 260;
             hunter.post = post;
             // Neighbours look out over the road, everyone else back the way you come.
@@ -128,7 +138,7 @@ namespace PumpDump
             health = Neighbour || Harmless ? Soft : Full;
             noticed = -1;
             deadFor = windup = -1;
-            alerted = false;
+            alerted = Operated = false;
             cooldown = AttackCooldown * (0.5f + quirk);
             strafeTimer = StrafeTime * quirk;
             body.dead = -1;
@@ -215,6 +225,7 @@ namespace PumpDump
                 if (!alerted && look == Association) Shout(Official[number % Official.Length]);
                 if (!alerted && look is Docker or Fisherman) Shout(Shift[number % Shift.Length]);
                 if (!alerted && look is Sailor or Deckhand) Shout(Afloat[number % Afloat.Length]);
+                if (!alerted && look == Medic) Shout(Medical[number % Medical.Length]);
                 if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
                 alerted = true;
             }
@@ -243,7 +254,7 @@ namespace PumpDump
                         else if (retreat = to.magnitude < 1300) way = Away(to);
                     }
                 }
-                else if (!sees || distance > (Pelting ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
+                else if (!sees || distance > (Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
                 else
                 {
                     strafeTimer -= dt;
@@ -258,6 +269,8 @@ namespace PumpDump
                         way = side * strafe;
                         if (!Routes.Open(state.position, way * 60)) way = Vector3.zero;
                     }
+                    // Slower than they run, and not at all while taking aim: that's when to hit them.
+                    way *= windup >= 0 ? 0 : StrafeSpeed;
                 }
                 // Eyes on you, or on where they're going.
                 var face = (sees && !retreat) || way == Vector3.zero ? to : way;
@@ -388,12 +401,28 @@ namespace PumpDump
             (said, saidAt) = (words, Game.I.Clock);
         }
 
+        /// The procedure: something's left clamped round your heart, and it can't fill as far.
+        public void Operate()
+        {
+            if (!Alive || Operated) return;
+            Operated = true;
+            Game.I.Tend();
+            Sfx.Play("Squelch");
+        }
+
         void Fire(Player player)
         {
             var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
             var chest = player.State.position + Vector3.up * 36;
             var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
             var way = (aim - muzzle).normalized;
+            if (look == Medic)
+            {
+                Slug.Fire(muzzle, way, DartDamage, 4, this);
+                body.kick = 0.4f;
+                Sfx.At("Swish", muzzle);
+                return;
+            }
             if (!Pelting) Slug.Fire(muzzle, way);
             else
                 for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife);
@@ -426,7 +455,7 @@ namespace PumpDump
             body.Flash(flash * 0.8f);
             body.Seen = Alive && !Harmless && Game.I.Hearing;
             if (Staff) return;
-            muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), new Color(9, 4, 1.2f), glow * glow));
+            muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), look == Medic ? Dart * 9 : new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;
             warning.intensity = Fx.Bright(0.5f * glow);
         }
@@ -438,19 +467,20 @@ namespace PumpDump
         public const float Speed = 1300, Damage = 15, Radius = 7;
 
         float damage;
+        Hunter surgeon;
 
         Vector3 velocity;
         float life;
         Material look;
 
-        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4)
+        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4, Hunter surgeon = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "Slug";
             Destroy(go.GetComponent<Collider>());
             var slug = go.AddComponent<Slug>();
             slug.velocity = direction * Speed;
-            (slug.damage, slug.life) = (damage, life);
+            (slug.damage, slug.life, slug.surgeon) = (damage, life, surgeon);
             var r = go.GetComponent<Renderer>();
             r.material = Kit.I.slug;
             slug.look = r.material; // its own copy, where `a = b = c` would hand over the shared one
@@ -458,7 +488,8 @@ namespace PumpDump
             go.transform.position = from;
             go.transform.localScale = Vector3.one * Radius * 3;
             var light = go.AddComponent<Light>();
-            light.color = new Color(1, 0.5f, 0.15f);
+            if (surgeon) slug.look.SetColor("_BaseColor", Hunter.Dart);
+            light.color = surgeon ? Hunter.Dart : new Color(1, 0.5f, 0.15f);
             light.range = 240;
             light.intensity = Fx.Bright(0.25f);
         }
@@ -477,7 +508,8 @@ namespace PumpDump
                 var at = from + travel * t;
                 var along = Mathf.Clamp01(Vector3.Dot(at - low, high - low) / (high - low).sqrMagnitude);
                 if (Vector3.Distance(at, Vector3.Lerp(low, high, along)) >= 16 + Radius || player.State.dash != null) continue;
-                Game.I.HurtPlayer(damage);
+                if (surgeon) surgeon.Operate();
+                Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : "GUNSHOT");
                 Destroy(gameObject);
                 return;
             }
