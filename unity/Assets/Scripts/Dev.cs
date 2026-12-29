@@ -66,6 +66,8 @@ namespace PumpDump
                     case "odd": game.Weapons.Take((WeaponKind)(int)N(1), true); break;
                     case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;
                     case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (Target.All[i] is Hunter) Target.All[i].Damage(999, Vector3.forward, N(1) > 0 ? Wound.Blast : Wound.Blade); break;
+                    case "rouse": foreach (var t in Target.All) if (t is Hunter) t.Damage(1, Vector3.forward, Wound.Blade); break;
+                    case "who": foreach (var t in Target.All) if (t is Hunter h && h.Alive) Debug.Log($"DEV who {h.name}: at {h.Feet} angry {h.Angry} from you {Vector3.Distance(h.Feet, game.Player.State.position):0}"); break;
                     case "say":
                         var s = game.Player.State;
                         Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} screen {game.Menu.Current} music {game.Music.Now}");

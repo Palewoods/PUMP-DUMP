@@ -31,7 +31,7 @@ namespace PumpDump
         readonly Vector4[] turns = new Vector4[(int)J.Count], shown = new Vector4[(int)J.Count];
         Vector3 hips, shift, shownShift;
         float phase, coat;
-        SkinnedMeshRenderer skin;
+        SkinnedMeshRenderer skin, glimpse;
         Material[] looks;
 
         void Awake()
@@ -54,6 +54,26 @@ namespace PumpDump
         public void Flash(float amount)
         {
             foreach (var m in looks) if (!m.name.Contains("glow_")) m.SetColor("_EmissionColor", Color.white * amount);
+        }
+
+        /// Shown through walls, in the kit's red: the same body again over the top.
+        public bool Seen
+        {
+            set
+            {
+                if (!glimpse)
+                {
+                    if (!value) return;
+                    glimpse = new GameObject("Glimpse").AddComponent<SkinnedMeshRenderer>();
+                    glimpse.transform.SetParent(skin.transform, false);
+                    (glimpse.sharedMesh, glimpse.bones, glimpse.rootBone, glimpse.updateWhenOffscreen) = (skin.sharedMesh, skin.bones, skin.rootBone, true);
+                    var all = new Material[looks.Length];
+                    System.Array.Fill(all, Kit.I.seen);
+                    glimpse.sharedMaterials = all;
+                    glimpse.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                glimpse.enabled = value;
+            }
         }
 
         void Set(J j, float pitch, float yaw = 0, float roll = 0, float spin = 0) => turns[(int)j] = new Vector4(pitch, yaw, roll, spin);

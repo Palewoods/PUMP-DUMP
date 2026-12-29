@@ -31,7 +31,6 @@ namespace PumpDump.Tests
             t.slideFriction = 100; t.slideSteer = 300; t.slideSpeed = 0;
             t.dashCharges = 3; t.dashRecharge = 1; t.dashSpeed = 900; t.dashTime = 0.2f; t.dashExitSpeed = 500; t.dashJumpSpeed = 800;
             t.slamSpeed = 2000; t.slamBounceTime = 0.2f; t.slamBounceRatio = 0.5f; t.slamBounceMaxHeight = 400;
-            t.grappleRange = 3000; t.grappleHookSpeed = 6000; t.grapplePullSpeed = 1200; t.grapplePullAccel = 6000; t.grappleReleaseDistance = 100;
             t.gravity = 800; t.jumpHeight = 50; t.coyoteTime = 0.1f; t.jumpBufferTime = 0.1f;
             t.airJumps = 1; t.airJumpHeight = 40; t.airJumpRedirect = 1;
             t.wallRunSpeed = 450; t.wallRunAccel = 600; t.wallRunMinSpeed = 150; t.wallRunGravity = 150; t.wallRunRiseSpeed = 100;
@@ -503,7 +502,7 @@ namespace PumpDump.Tests
             Assert.Greater(Speed(s), landed + 40);
         }
 
-        // ---- dash, slam, grapple ----
+        // ---- dash, slam ----
 
         [Test]
         public void DashBurstsAndCostsACharge()
@@ -553,34 +552,6 @@ namespace PumpDump.Tests
             Near(s.slamBounce.Value.speed, 632, 5);
             Assert.Greater(Step(s, new MoveInput { jump = true }).velocity.y, 600);
             Assert.IsNull(Run(s, None, 15 * DT).slamBounce);
-        }
-
-        [Test]
-        public void GrappleHooksAWallAndPullsYouToIt()
-        {
-            Block(new(-500, 0, 1000), new(500, 1000, 1100));
-            var grapple = new MoveInput { grapple = true, pitch = 0.3f };
-            var s = Settle(Vector3.zero);
-            var hookedAt = -1;
-            for (var tick = 0; tick < 90; tick++)
-            {
-                s = Step(s, grapple);
-                if (hookedAt < 0 && s.grapple is { attached: true }) hookedAt = tick;
-            }
-            Assert.That(hookedAt, Is.InRange(9, 13));
-            Assert.IsTrue(s.position.z > 700 && s.position.y > 150, $"{s.position}");
-            Assert.IsNull(Step(s, None).grapple);
-        }
-
-        [Test]
-        public void GrappleMissesInTheOpenAndNeedsAFreshPress()
-        {
-            var up = new MoveInput { grapple = true, pitch = 1.5f };
-            var s = Step(Settle(Vector3.zero), up);
-            Assert.IsTrue(s.grapple is { hooked: false });
-            s = Run(s, up, 1);
-            Assert.IsNull(s.grapple);
-            Assert.IsNotNull(Step(Step(s, None), up).grapple);
         }
     }
 }

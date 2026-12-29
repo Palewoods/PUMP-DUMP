@@ -41,6 +41,12 @@ namespace PumpDump
 
         public static Vector3 V(float x, float y, float z) => new(x, y, -z);
 
+        /// How much further ahead everything is put than it says: a stretch of a level drawn in one place can stand in another.
+        public float along;
+        Vector3 Moved(Vector3 at) => at + Vector3.forward * along;
+
+        public void Light(Vector3 at) => lamps.Add(Moved(at));
+
         // ---- boxes ----
 
         /// Something to bump into, between two opposite corners.
@@ -51,7 +57,7 @@ namespace PumpDump
         {
             var go = new GameObject(metal ? "Metal" : "Box") { layer = World.Layer };
             go.transform.SetParent(solid, false);
-            go.transform.SetPositionAndRotation(middle, turn);
+            go.transform.SetPositionAndRotation(Moved(middle), turn);
             go.AddComponent<BoxCollider>().size = size;
         }
 
@@ -66,6 +72,48 @@ namespace PumpDump
 
         public void Box(Vector3 a, Vector3 b, Surface all) => Box(a, b, all, all);
 
+        /// A slab of ground with pieces taken out of it, each between two corners: a pit if it reaches the top, a cave if
+        /// it doesn't.
+        public void Ground(Vector3 a, Vector3 b, Surface side, Surface top, params (Vector3 a, Vector3 b)[] holes)
+        {
+            Vector3 low = Vector3.Min(a, b), high = Vector3.Max(a, b);
+            foreach (var (z0, z1) in Bands(low.z, high.z, holes, 2))
+            {
+                var here = System.Array.FindAll(holes, h => Mathf.Min(h.a.z, h.b.z) < z1 && Mathf.Max(h.a.z, h.b.z) > z0);
+                foreach (var (x0, x1) in Bands(low.x, high.x, here, 0))
+                {
+                    // From the bottom up, whatever's left between the holes.
+                    var under = System.Array.FindAll(here, h => Mathf.Min(h.a.x, h.b.x) < x1 && Mathf.Max(h.a.x, h.b.x) > x0);
+                    System.Array.Sort(under, (h, k) => Mathf.Min(h.a.y, h.b.y).CompareTo(Mathf.Min(k.a.y, k.b.y)));
+                    var y = low.y;
+                    foreach (var hole in under)
+                    {
+                        var floor = Mathf.Min(hole.a.y, hole.b.y);
+                        if (floor > y) Box(new(x0, y, z0), new(x1, floor, z1), side, side, false);
+                        y = Mathf.Max(y, Mathf.Max(hole.a.y, hole.b.y));
+                    }
+                    if (y < high.y) Box(new(x0, y, z0), new(x1, high.y, z1), side, top, false);
+                }
+            }
+        }
+
+        /// From `low` to `high`, cut wherever a hole begins or ends.
+        static List<(float, float)> Bands(float low, float high, (Vector3 a, Vector3 b)[] holes, int axis)
+        {
+            var cuts = new SortedSet<float> { low, high };
+            foreach (var (a, b) in holes)
+                foreach (var at in new[] { a[axis], b[axis] })
+                    if (at > low && at < high) cuts.Add(at);
+            var bands = new List<(float, float)>();
+            var from = low;
+            foreach (var to in cuts)
+            {
+                if (to > from) bands.Add((from, to));
+                from = to;
+            }
+            return bands;
+        }
+
         /// Only the look of a box: ledges, skirtings, piers. `grounded`: dirty at the foot, and shades the ground.
         public void Trim(Vector3 a, Vector3 b, Surface side, Surface top, bool grounded = false)
         {
@@ -78,6 +126,7 @@ namespace PumpDump
         /// Shade on the ground round something: a strip along each side and a corner between.
         void Under(Vector3 middle, Vector3 half)
         {
+            middle = Moved(middle);
             var y = middle.y - half.y + 0.6f;
             float x0 = middle.x - half.x, x1 = middle.x + half.x, z0 = middle.z - half.z, z1 = middle.z + half.z;
             var reach = Mathf.Min(Shade, half.y * 2);
@@ -104,6 +153,7 @@ namespace PumpDump
 
         void Faces(Vector3 middle, Vector3 half, Quaternion turn, Surface side, Surface top, bool grounded)
         {
+            middle = Moved(middle);
             foreach (var n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
             {
                 var flat = n.y != 0;
@@ -145,8 +195,9 @@ namespace PumpDump
             var i = p.at.Count;
             var up = normal.y > 0.5f ? Vector3.forward : Vector3.up;
             var right = Vector3.Cross(normal, up).normalized;
-            foreach (var c in corners)
+            foreach (var corner in corners)
             {
+                var c = Moved(corner);
                 p.at.Add(c);
                 p.normals.Add(normal);
                 p.uvs.Add(new Vector2(Vector3.Dot(c, right), Vector3.Dot(c, up)) / Tile);
@@ -191,7 +242,7 @@ namespace PumpDump
         }
 
         /// Water between two corners: see Sea.
-        public void Sea(Vector3 a, Vector3 b, float swell, float way, Vector4 ship) => PumpDump.Sea.Put(root, a, b, swell, way, ship);
+        public void Sea(Vector3 a, Vector3 b, float swell, float way, Vector4 ship) => PumpDump.Sea.Put(root, Moved(a), Moved(b), swell, way, ship);
 
         /// A sloping slab whose top runs straight from `low` to `high`. The low end carries on a little way
         /// down, so there's no lip where it meets the ground.
@@ -216,11 +267,11 @@ namespace PumpDump
         }
 
         /// `count` steps climbing ahead from `z`, 32 deep, with a landing at the top.
-        public void Stairs(float x, float z, float rise, int count, float width)
+        public void Stairs(float x, float z, float rise, int count, float width, float y = 0)
         {
             var back = z - 32 * count - 160;
             for (var k = 0; k < count; k++)
-                Box(V(x - width / 2, 0, back), V(x + width / 2, rise * (k + 1), z - 32 * k), Surface.Concrete, Surface.Concrete, k == count - 1);
+                Box(V(x - width / 2, y, back), V(x + width / 2, y + rise * (k + 1), z - 32 * k), Surface.Concrete, Surface.Concrete, k == count - 1);
         }
 
         /// Steps up to a ledge whose edge is at `z`; `side` is +1 for steps on the near side of it.
@@ -263,7 +314,7 @@ namespace PumpDump
         {
             var go = Object.Instantiate(Kit.I.Prop(name), root);
             go.name = name;
-            go.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
+            go.transform.SetPositionAndRotation(Moved(at), Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
             go.transform.localScale = Vector3.Scale(go.transform.localScale, scale);
             return go;
         }
@@ -323,6 +374,35 @@ namespace PumpDump
                 Tiles(238, 434, 98, 172, -188, -39);
             }
             Under(at + Vector3.up * 50 + turn * new Vector3(0, 0, -20), new Vector3(150, 50, wide));
+        }
+
+        /// A log cabin 340 deep and 400 along, its door towards the path (`face` 1 for +x), with room to fight in.
+        public void Cabin(float x, float z, int face)
+        {
+            const float deep = 170, half = 200, high = 134;
+            void Wall(float x0, float x1, float z0, float z1, float low, float top)
+            {
+                Box(V(x + face * x0, low, z + z0), V(x + face * x1, top, z + z1), Surface.Planks, Surface.Planks, low == 0);
+                // The logs' ends, crossing at the corners.
+                if (low == 0) foreach (var end in new[] { z0, z1 }) Trim(V(x + face * x0 - 3, 0, z + end + 5), V(x + face * x1 + 3, top, z + end - 5), Surface.Planks, Surface.Planks);
+            }
+            foreach (var s in new[] { -1, 1 })
+            {
+                Wall(-deep, deep, s * half, s * (half - 16), 0, high);
+                Wall(deep, deep - 16, s * half, s * 55, 0, high);
+                Slope(V(x + s * (deep + 40), high - 14, z), V(x, high + 96, z), 2 * half + 60, Surface.Roof);
+                Picture(face * s > 0 ? "WindowLit" : "WindowDark", V(x, 78, z + s * half), s < 0 ? Vector3.forward : Vector3.back, 44);
+                // Bunks.
+                Box(V(x - face * (deep - 18), 24, z + s * 178), V(x - face * 20, 32, z + s * 134), Surface.Planks, Surface.Concrete, false);
+                Trim(V(x - face * (deep - 22), 0, z + s * 176), V(x - face * (deep - 28), 24, z + s * 136), Surface.Planks, Surface.Planks);
+                Trim(V(x - face * 26, 0, z + s * 176), V(x - face * 32, 24, z + s * 136), Surface.Planks, Surface.Planks);
+                for (var k = 0; k < 6; k++) // the gable, a log at a time
+                    Trim(V(x - deep * (1 - k / 6f), high + 14 * k, z + s * half), V(x + deep * (1 - k / 6f), high + 14 * (k + 1), z + s * (half - 14)), Surface.Planks, Surface.Planks);
+            }
+            Wall(-deep, -deep + 16, half, -half, 0, high);
+            Wall(deep, deep - 16, 55, -55, 110, high);
+            Trim(V(x - deep, 0, z + half), V(x + deep, 1, z - half), Surface.Planks, Surface.Planks);
+            Hang(V(x, high - 8, z));
         }
 
         public void Pine(float x, float z, float size, float yaw)
@@ -403,7 +483,7 @@ namespace PumpDump
         public void Hang(Vector3 at)
         {
             Model("Lamp", at);
-            lamps.Add(at - Vector3.up * 22);
+            Light(at - Vector3.up * 22);
         }
 
         // ---- pictures on walls ----
@@ -414,7 +494,7 @@ namespace PumpDump
             var look = Kit.I.Picture(name);
             var go = new GameObject(name);
             go.transform.SetParent(root, false);
-            go.transform.SetPositionAndRotation(at + normal * 1.2f, Quaternion.LookRotation(-normal));
+            go.transform.SetPositionAndRotation(Moved(at) + normal * 1.2f, Quaternion.LookRotation(-normal));
             go.transform.localScale = new Vector3(width, width * look.mainTexture.height / look.mainTexture.width, 1);
             go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             var r = go.AddComponent<MeshRenderer>();
@@ -447,7 +527,7 @@ namespace PumpDump
             float Some(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
             for (var i = 0; i < count; i++)
             {
-                var at = new Vector3(Some(a.x, b.x), a.y, Some(a.z, b.z));
+                var at = Moved(new Vector3(Some(a.x, b.x), a.y, Some(a.z, b.z)));
                 for (var k = 0; k < 4; k++)
                 {
                     var foot = at + new Vector3(Some(-26, 26), -1, Some(-26, 26));

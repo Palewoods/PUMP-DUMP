@@ -3,15 +3,14 @@ using UnityEngine.Rendering;
 
 namespace PumpDump
 {
-    /// The player: feeds actions into Movement.Step every tick, and places the camera, the grappling
-    /// rope and the zombie's body every frame.
+    /// The player: feeds actions into Movement.Step every tick, and places the camera and
+    /// the zombie's body every frame.
     public class Player : MonoBehaviour
     {
         const float SpeedView = 14, DashView = 12;
         const float KillHeight = -2000, SlideDrop = 28, WallLean = 8, Ease = 12;
         /// The third-person camera, from the eyes: over the right shoulder, so the body isn't on the crosshair.
         static readonly Vector3 Behind = new(30, 16, -130);
-        static readonly Vector3 RopeHand = new(-6, -6, 10);
 
         MovementState state;
         Vector3 previous, start;
@@ -22,13 +21,11 @@ namespace PumpDump
         float step, roll, wide, drop, dash, shake, kick;
         /// Since the last footstep, and how fast you were going up last tick.
         float walked, falling;
-        bool wasOut, wasHooked, wasDashing, wasSlamming;
+        bool wasDashing, wasSlamming;
         MovementTuning tuning;
         Camera view;
         Actor body;
         Renderer skin;
-        LineRenderer rope;
-        Transform hook;
 
         public MovementState State => state;
         public Vector3 EyePosition => state.position + Vector3.up * (Kit.I.movement.eyeHeight - drop);
@@ -52,11 +49,6 @@ namespace PumpDump
             player.tuning = Instantiate(Kit.I.movement);
             player.body = Instantiate(Kit.I.zombie).AddComponent<Actor>();
             player.skin = player.body.GetComponentInChildren<Renderer>();
-            player.rope = new GameObject("Rope").AddComponent<LineRenderer>();
-            player.rope.sharedMaterial = Kit.I.rope;
-            player.rope.widthMultiplier = 1.4f;
-            player.hook = Instantiate(Kit.I.bits.transform.Find("Hook"));
-            player.hook.localScale *= 1.6f;
             return player;
         }
 
@@ -88,7 +80,7 @@ namespace PumpDump
             {
                 wish = GameInput.Move(), yaw = yaw, pitch = pitch,
                 jump = GameInput.Pressed(Act.Jump), dash = GameInput.Pressed(Act.Dash), slam = GameInput.Pressed(Act.Slide),
-                grapple = GameInput.Held(Act.Grapple), hang = GameInput.Held(Act.Hang), slide = GameInput.Held(Act.Slide),
+                hang = GameInput.Held(Act.Hang), slide = GameInput.Held(Act.Slide),
             };
             var grounded = state.onGround;
             previous = state.position;
@@ -106,7 +98,7 @@ namespace PumpDump
             if (GameInput.Pressed(Act.Restart) || state.position.y < KillHeight) Place(start);
             if (GameInput.Pressed(Act.View)) thirdPerson = !thirdPerson;
 
-            bool isOut = state.grapple != null, hooked = state.grapple is { attached: true }, dashing = state.dash != null, slamming = state.slam != null;
+            bool dashing = state.dash != null, slamming = state.slam != null;
             var pace = Movement.Flat(state.velocity).magnitude;
             if (!grounded && state.onGround && falling < -260 && state.slam == null && !wasSlamming) Sfx.Play("Land", Mathf.Clamp(-falling / 900, 0.4f, 1));
             falling = state.velocity.y;
@@ -117,15 +109,14 @@ namespace PumpDump
                 walked = 0;
                 Sfx.Play("Step", state.wall != null ? 0.9f : 0.65f, 0.12f);
             }
-            if ((isOut && !wasOut) || (dashing && !wasDashing)) Sfx.Play("Whoosh");
-            if (hooked && !wasHooked) Sfx.Play("Clank");
+            if (dashing && !wasDashing) Sfx.Play("Whoosh");
             if (wasSlamming && !slamming)
             {
                 Sfx.Play("Thud");
                 Shake(0.8f);
                 for (var i = 0; i < 10; i++) Fx.I.Smoke(state.position + Quaternion.Euler(0, i * 36, 0) * Vector3.forward * 34, 40);
             }
-            (wasOut, wasHooked, wasDashing, wasSlamming) = (isOut, hooked, dashing, slamming);
+            (wasDashing, wasSlamming) = (dashing, slamming);
         }
 
         /// The heart rate makes every way of moving faster.
@@ -189,15 +180,6 @@ namespace PumpDump
             body.kick = Mathf.Clamp01(kick);
             // Looking out of its eyes, all you see of it is its shadow.
             skin.shadowCastingMode = thirdPerson ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
-
-            rope.enabled = state.grapple != null;
-            hook.gameObject.SetActive(rope.enabled);
-            if (state.grapple is not { } grapple) return;
-            var tip = grapple.Tip(Eye.position);
-            var hand = Eye.TransformPoint(RopeHand);
-            rope.SetPosition(0, hand);
-            rope.SetPosition(1, tip);
-            if ((tip - hand).sqrMagnitude > 1) hook.SetPositionAndRotation(tip, Quaternion.LookRotation(tip - hand));
         }
     }
 }

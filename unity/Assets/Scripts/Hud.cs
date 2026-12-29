@@ -135,6 +135,7 @@ namespace PumpDump
                 Say(game.Left > 0 ? "GET OUT ALIVE" : game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
+            if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", 52, new Color(0.95f, 0.2f, 0.16f));
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
             if (low && blink) Say(game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }

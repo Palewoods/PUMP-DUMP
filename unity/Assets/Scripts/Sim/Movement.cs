@@ -12,7 +12,7 @@ namespace PumpDump
         /// Pressed since the last tick.
         public bool jump, dash, slam;
         /// Held.
-        public bool grapple, sprint, hang, slide;
+        public bool sprint, hang, slide;
     }
 
     public enum WallKind { Run, Hang }
@@ -43,18 +43,6 @@ namespace PumpDump
         public float timeLeft, speed;
     }
 
-    /// The grappling hook: flies out towards `anchor`, then pulls once it's there.
-    public struct Grapple
-    {
-        public Vector3 anchor;
-        /// It will hit something, rather than miss and reel back in.
-        public bool hooked;
-        public float reach;
-        public bool attached;
-
-        public Vector3 Tip(Vector3 eye) => attached ? anchor : eye + (anchor - eye).normalized * reach;
-    }
-
     public struct MovementState
     {
         /// Bottom of the capsule.
@@ -76,23 +64,18 @@ namespace PumpDump
         /// Ground-slamming: the height it started from.
         public float? slam;
         public SlamBounce? slamBounce;
-        public Grapple? grapple;
-        /// The grapple button has been let go since the last throw.
-        public bool grappleArmed;
 
         public static MovementState At(Vector3 position) => new()
         {
             position = position,
             stamina = float.MaxValue, // trimmed to the tuning's charges on the first tick
-            grappleArmed = true,
         };
     }
 
     /// Movement as a pure fixed-tick function of (state, input, world). "Collide and slide": sweep the
     /// capsule, stop short of what it hits, drop the velocity into it, sweep again with what's left.
     ///
-    /// Each tick is one of, in this order: pulled by the grapple, dashing, slamming, on the ground,
-    /// on a wall, in the air.
+    /// Each tick is one of, in this order: dashing, slamming, on the ground, on a wall, in the air.
     public static class Movement
     {
         /// Gap kept between the capsule and every surface.
@@ -134,13 +117,6 @@ namespace PumpDump
             var ground = body.FindGround(pos, vel);
             var coyote = ground != null ? t.coyoteTime : Mathf.Max(state.coyote - dt, 0);
 
-            // Being pulled by the grapple lifts you off the ground.
-            var eye = pos + Vector3.up * t.eyeHeight;
-            var grapple = UpdateGrapple(state, input, t, eye, dt, out var grappleArmed);
-            var pulling = grapple is { attached: true };
-            var hookedNow = pulling && state.grapple is not { attached: true };
-            if (pulling) ground = null;
-
             // Ground slam. Landing one opens a window in which a jump bounces.
             var slam = state.slam;
             var slamBounce = state.slamBounce;
@@ -155,10 +131,10 @@ namespace PumpDump
                 slamBounce = SlamBounceFrom(from - pos.y, t);
                 vel = Vector3.zero;
             }
-            if (input.slam && ground == null && !pulling && slam == null) slam = pos.y;
+            if (input.slam && ground == null && slam == null) slam = pos.y;
 
             var dash = state.dash;
-            if (input.dash && dash == null && stamina >= 1 && slam == null && !pulling)
+            if (input.dash && dash == null && stamina >= 1 && slam == null)
             {
                 stamina -= 1;
                 dash = new Dash
@@ -168,19 +144,19 @@ namespace PumpDump
                     exitSpeed = Mathf.Max(Flat(vel).magnitude, t.dashExitSpeed),
                 };
             }
-            if (slam != null || pulling) dash = null;
+            if (slam != null) dash = null;
 
             WallContact? wall = null;
             WallPlane? lastWall = null, touching = null;
             if (ground == null)
             {
-                if (pulling || slam != null) lastWall = state.lastWall;
+                if (slam != null) lastWall = state.lastWall;
                 else body.NextWall(state, input, t, pos, dt, out wall, out lastWall, out touching);
             }
             // Starting a run catches a fall and trims a jump, so you go along the wall, not up it.
             if (wall is { kind: WallKind.Run } && state.wall is not { kind: WallKind.Run })
                 vel.y = Mathf.Clamp(vel.y, 0, t.wallRunRiseSpeed);
-            var airJumps = ground != null || hookedNow ? t.airJumps : state.airJumps;
+            var airJumps = ground != null ? t.airJumps : state.airJumps;
             var wallJumps = ground != null ? t.wallJumps : state.wallJumps;
             var wallTime = ground != null ? 0 : wall is { } gripped ? gripped.time : state.wallTime;
 
@@ -207,15 +183,10 @@ namespace PumpDump
             }
 
             // Jumps, in order: off a wall you're on, off the ground, off a wall you're
-            // touching, then a double jump. Jumping lets go of the grapple.
+            // touching, then a double jump.
             if (wantsJump)
             {
                 var jumped = false;
-                if (pulling)
-                {
-                    grapple = null;
-                    pulling = false;
-                }
                 if (wall is { } contact)
                 {
                     if (wallJumps > 0)
@@ -278,13 +249,7 @@ namespace PumpDump
                 }
             }
 
-            if (pulling && grapple is { } hook)
-            {
-                var towards = (hook.anchor - (pos + Vector3.up * t.eyeHeight)).normalized;
-                vel = Vector3.MoveTowards(vel, towards * t.grapplePullSpeed, t.grapplePullAccel * dt);
-                body.Slide(ref pos, ref vel, dt, false);
-            }
-            else if (dash is { } dashing)
+            if (dash is { } dashing)
             {
                 var burst = dashing.dir * t.dashSpeed;
                 if (ground is { } floor) burst = AlongGround(burst, floor);
@@ -402,36 +367,7 @@ namespace PumpDump
                 stamina = stamina,
                 slam = slam,
                 slamBounce = slamBounce,
-                grapple = grapple,
-                grappleArmed = grappleArmed,
             };
-        }
-
-        static Grapple? UpdateGrapple(in MovementState state, in MoveInput input, MovementTuning t, Vector3 eye, float dt, out bool armed)
-        {
-            armed = true;
-            if (!input.grapple) return null;
-            armed = state.grappleArmed;
-            Grapple hook;
-            if (state.grapple is { } flying) hook = flying;
-            else if (armed)
-            {
-                armed = false;
-                var reach = Aim(input.yaw, input.pitch) * t.grappleRange;
-                var hooked = World.CastRay(eye, reach, out var hit);
-                hook = new Grapple { anchor = eye + reach * (hooked ? hit.fraction : 1), hooked = hooked };
-            }
-            else return null;
-
-            var distance = Vector3.Distance(hook.anchor, eye);
-            if (hook.attached) return distance <= t.grappleReleaseDistance ? null : hook; // arrived: keep the momentum
-            hook.reach += t.grappleHookSpeed * dt;
-            if (hook.reach >= distance)
-            {
-                if (!hook.hooked) return null; // missed: it reels back in
-                hook.attached = true;
-            }
-            return hook;
         }
 
         static SlamBounce SlamBounceFrom(float fallen, MovementTuning t) => new()
@@ -650,7 +586,6 @@ namespace PumpDump
 
         public static Vector3 Facing(float yaw) => new(Mathf.Sin(yaw), 0, Mathf.Cos(yaw));
 
-        public static Vector3 Aim(float yaw, float pitch) => Facing(yaw) * Mathf.Cos(pitch) + Vector3.up * Mathf.Sin(pitch);
 
         public static Vector3 Flat(Vector3 v) => new(v.x, 0, v.z);
 

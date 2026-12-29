@@ -42,13 +42,6 @@ namespace PumpDump
         [Tooltip("Share of the height fallen that a bounce gives back")] public float slamBounceRatio = 0.8f;
         public float slamBounceMaxHeight = 700;
 
-        [Header("Grappling hook")]
-        public float grappleRange = 5000;
-        public float grappleHookSpeed = 9000;
-        public float grapplePullSpeed = 1700;
-        public float grapplePullAccel = 7000;
-        public float grappleReleaseDistance = 150;
-
         [Header("Air")]
         public float airAccel = 2200;
         [Tooltip("Hard cap on flat speed, however it's gained")] public float maxSpeed = 2600;

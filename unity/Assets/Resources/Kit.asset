@@ -234,6 +234,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 2e8adbfb7cd690041aeef0b27dde569a, type: 3}
   - {fileID: 919132149155446097, guid: 3067d1ff12b0cd14896016a84d5784d7, type: 3}
   - {fileID: 919132149155446097, guid: 8a855a78759ed4a458fbd0c6d58b6353, type: 3}
+  - {fileID: 919132149155446097, guid: 318e0308d5218f24e85af80cfc013e24, type: 3}
   - {fileID: 919132149155446097, guid: 9742df308de01c047abc7d77a202992b, type: 3}
   - {fileID: 919132149155446097, guid: fba9ca1d6404b514f936ee631c0885df, type: 3}
   - {fileID: 919132149155446097, guid: a1de5cfec9c8b5c47bd4179e5f1e9aa3, type: 3}
@@ -241,6 +242,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: c5a98570a38a1b64fb96541ea673731c, type: 3}
   - {fileID: 919132149155446097, guid: 23075926dcdef3d46abf5ba8de9464b3, type: 3}
   - {fileID: 919132149155446097, guid: 4046ec7a8d957cc46b1359cb23d588de, type: 3}
+  - {fileID: 919132149155446097, guid: 88c3725dac2d6d444b4f56a9a858eee2, type: 3}
   - {fileID: 919132149155446097, guid: 5cc76d96034d63946828c27fbbbb1b96, type: 3}
   - {fileID: 919132149155446097, guid: eea8be074e72e514c9c7f0bae9aac711, type: 3}
   - {fileID: 919132149155446097, guid: 55a0acb6413600141bfd420d020f5e1f, type: 3}
@@ -324,9 +326,9 @@ MonoBehaviour:
   tracer: {fileID: 2100000, guid: 6306287b58774444089d110f301bfe14, type: 2}
   pulse: {fileID: 2100000, guid: 274bc5559316d7949825c8254beb6ed6, type: 2}
   beacon: {fileID: 2100000, guid: adab8c4f27ff5e743b530b3b2ba75051, type: 2}
+  seen: {fileID: 2100000, guid: 53a52340b2ab5004eb2e23841641a066, type: 2}
   shade: {fileID: 2100000, guid: 4747cea0477c6154397bae1f9f738ea4, type: 2}
   tuft: {fileID: 2100000, guid: bb52121e01a7f76469bd852d9f989754, type: 2}
-  rope: {fileID: 2100000, guid: de1957d0335e3ab45b100591dbb29be9, type: 2}
   sky: {fileID: 2100000, guid: d7d1bf6456d9062409bafda625f3eade, type: 2}
   sea: {fileID: 2100000, guid: 5e1f2ca3fac987b4ab7068f8d98cce98, type: 2}
   rain: {fileID: 2100000, guid: ac3dd3b01fbd01c41983707ce5e6c685, type: 2}

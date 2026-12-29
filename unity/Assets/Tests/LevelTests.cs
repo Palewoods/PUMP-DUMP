@@ -72,6 +72,29 @@ namespace PumpDump
             }
         }
 
+        /// They come for you on foot, and the way out can be walked to. The roofs are the exception: up there you jump.
+        [Test]
+        public void Everybody_can_walk_to_you_and_you_to_the_way_out([Values(0, 1, 2, 3, 4, 6)] int index)
+        {
+            Build(index);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Routes.Lay(root.transform);
+            Debug.Log($"ROUTES {Levels.All[index].name}: {clock.ElapsedMilliseconds} ms");
+            var level = Levels.All[index];
+            var path = new UnityEngine.AI.NavMeshPath();
+            var lost = "";
+            void Walk(Vector3 from, Vector3 to, string who)
+            {
+                var found = Routes.Find(from, to, path);
+                var end = found ? path.corners[^1] : from;
+                if (!found || Movement.Flat(end - to).magnitude > 60 || Mathf.Abs(end.y - to.y) > 60) lost += $"{who} from {from} gets to {end}\n";
+            }
+            for (var i = 0; i < level.hunters.Length; i++) Walk(level.hunters[i], level.spawn, $"hunter {i}");
+            if (level.exit is { } exit) Walk(level.spawn, exit, "you");
+            foreach (var (gun, at) in level.guns) Walk(level.spawn, at, $"you, to the {gun},");
+            Assert.IsEmpty(lost);
+        }
+
         [Test]
         public void Every_setting_is_kept_under_a_name_of_its_own_and_can_be_changed()
         {

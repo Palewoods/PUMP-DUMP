@@ -13,6 +13,10 @@ namespace PumpDump
         /// How close to the exit's middle counts, and between which heights.
         const float ExitRadius = 110, ExitBelow = -20, ExitAbove = 250;
         const float LampRange = 1400;
+        /// Go this long without hitting anybody and you hear every heart left, through the walls; sooner once there are only
+        /// a few. It lasts this long after you've hit one.
+        const float Lull = 15, ShortLull = 5, Hears = 12;
+        const int Few = 5;
         /// The world is drawn this many pixels tall, then blown up.
         public const int Lines = 360;
 
@@ -47,6 +51,10 @@ namespace PumpDump
         public float Clock { get; private set; }
         public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
+        /// Hearing their hearts: everyone left shows through walls.
+        public bool Hearing => hearing > 0;
+        /// When you started to.
+        public float HeardAt { get; private set; }
         /// What last hurt you.
         public string Cause { get; private set; }
         public float Power => Heart.Power(Kit.I.heart.fullPowerAbove);
@@ -54,7 +62,7 @@ namespace PumpDump
         readonly List<Hunter> hunters = new();
         Scene scene;
         int revives, levels, heard;
-        float untilBeat;
+        float untilBeat, hearing;
         AudioSource air;
         ColorAdjustments brightness;
 
@@ -154,6 +162,7 @@ namespace PumpDump
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
             if (!air.isPlaying) air.Play();
             var built = Levels.Build(LevelIndex, new GameObject("Level").transform);
+            Routes.Lay(built.root);
             Fx.Create();
             Light(Level.mood, built.lamps);
             for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
@@ -167,6 +176,8 @@ namespace PumpDump
             Kills = 0;
             Clock = 0;
             heard = 0;
+            hearing = 0;
+            HeardAt = -9;
             if (Level.storm) Storm.Begin(Level.mood);
             Player.Place(Level.spawn);
         }
@@ -256,6 +267,8 @@ namespace PumpDump
             GameInput.Gather();
             Health.flash = Mathf.MoveTowards(Health.flash, 0, Time.deltaTime * 1.6f);
             Heart.sinceBeat += Time.deltaTime;
+            // Their hearts, all together.
+            if (Hearing) Kit.I.seen.color = new Color(2.2f, 0.16f, 0.08f, 0.3f + 0.5f * Mathf.Exp(-5 * Mathf.Repeat(Clock * 1.4f, 1)));
             if (Heart.Flatlined) return;
             untilBeat -= Time.deltaTime;
             if (untilBeat > 0) return;
@@ -290,6 +303,12 @@ namespace PumpDump
             Clock += dt;
             Left = 0;
             foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless) Left++;
+            if (Left > 0 && Mathf.Min(Clock, Weapons.sinceHit) > (Left <= Few ? ShortLull : Lull))
+            {
+                if (!Hearing) HeardAt = Clock;
+                hearing = Hears;
+            }
+            else hearing -= dt;
             if (heard < Level.calls.Length && Player.State.position.z >= Level.calls[heard].z)
             {
                 Sfx.Play("Tannoy");

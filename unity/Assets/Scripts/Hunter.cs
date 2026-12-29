@@ -1,11 +1,12 @@
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace PumpDump
 {
     /// A human with a rifle, out to put the zombie down. They move with the player's own movement code,
     /// slowed down and without the tricks. Once one sees you it closes in, keeps its distance and
-    /// strafes, and fires slow glowing slugs; its muzzle glows brighter just before each. No
-    /// pathfinding: they head straight for where they last saw you and hop when stuck.
+    /// strafes, and fires slow glowing slugs; its muzzle glows brighter just before each. From
+    /// then on it knows where you are, and comes round whatever's in the way: see Routes.
     public class Hunter : Target
     {
         public const float Full = 120;
@@ -62,7 +63,12 @@ namespace PumpDump
         Material muzzleGlow;
         Light warning;
         MovementState state;
-        Vector3 previous, post, lastSeen;
+        Vector3 previous, post;
+        /// The way to you, which corner of it comes next, and how long until it's worked out again.
+        NavMeshPath path;
+        Vector3[] corners;
+        int corner;
+        float replan;
         float yaw, startYaw, health, cooldown, strafe, strafeTimer, stuck, flash, quirk;
         float windup = -1, deadFor = -1;
         /// Since a neighbour noticed you, or -1.
@@ -107,6 +113,7 @@ namespace PumpDump
             hunter.quirk = index * 0.618034f % 1;
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
+            hunter.path = new NavMeshPath();
             hunter.Stand();
             return hunter;
         }
@@ -114,7 +121,9 @@ namespace PumpDump
         void Stand()
         {
             state = MovementState.At(post);
-            previous = lastSeen = post;
+            previous = post;
+            corners = null;
+            replan = 0;
             yaw = startYaw;
             health = Neighbour || Harmless ? Soft : Full;
             noticed = -1;
@@ -199,7 +208,7 @@ namespace PumpDump
             {
                 sees = false;
                 if (noticed < 0 && distance > NoticeRange) { }
-                else if ((noticed = Mathf.Max(noticed, 0) + dt) >= Stare) (alerted, lastSeen) = (true, player.State.position);
+                else if ((noticed = Mathf.Max(noticed, 0) + dt) >= Stare) alerted = true;
             }
             if (sees)
             {
@@ -208,7 +217,6 @@ namespace PumpDump
                 if (!alerted && look is Sailor or Deckhand) Shout(Afloat[number % Afloat.Length]);
                 if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
                 alerted = true;
-                lastSeen = player.State.position;
             }
 
             var wish = Vector2.zero;
@@ -221,41 +229,52 @@ namespace PumpDump
                     yaw = Mathf.Atan2(toPlayer.x, toPlayer.z);
                 }
             }
-            var hold = false;
-            if (alerted && Staff)
+            if (alerted)
             {
-                noticed = Mathf.Max(noticed, 0) + dt;
-                var away = Movement.Flat((sees ? player.State.position : lastSeen) - state.position);
-                var bold = !Harmless || away.magnitude > 1300;
-                if (away.magnitude > 1) yaw = Mathf.Atan2(away.x, away.z) + (bold ? 0 : Mathf.PI + 0.5f * strafe * (quirk - 0.3f));
-                hold = windup >= 0;
-                if (noticed > Gape * (0.4f + quirk) && !hold && (Harmless ? !bold : away.magnitude > (sees ? 58 : 60))) wish = Vector2.up;
-            }
-            else if (alerted)
-            {
-                var flat = Movement.Flat((sees ? player.State.position : lastSeen) - state.position);
-                if (flat.magnitude > 1) yaw = Mathf.Atan2(flat.x, flat.z);
-                strafeTimer -= dt;
-                if (strafeTimer <= 0)
+                var to = Movement.Flat(player.State.position - state.position);
+                var way = Vector3.zero;
+                var retreat = false;
+                if (Staff)
                 {
-                    strafe = -strafe;
-                    strafeTimer = StrafeTime * (0.7f + 0.6f * quirk);
+                    noticed = Mathf.Max(noticed, 0) + dt;
+                    if (noticed > Gape * (0.4f + quirk) && windup < 0)
+                    {
+                        if (!Harmless) way = to.magnitude > 58 ? Towards(player.State.position, dt) : way;
+                        else if (retreat = to.magnitude < 1300) way = Away(to);
+                    }
                 }
-                if (!sees) wish = flat.magnitude > 60 ? Vector2.up : Vector2.zero;
-                else if (distance > (Pelting ? KeepAway / 2 : KeepAway)) wish = Vector2.up;
-                else if (distance < TooClose) wish = Vector2.down;
-                else wish = new Vector2(strafe, 0);
+                else if (!sees || distance > (Pelting ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
+                else
+                {
+                    strafeTimer -= dt;
+                    var side = Vector3.Cross(Vector3.up, to).normalized;
+                    way = distance < TooClose ? -to.normalized : side * strafe;
+                    var blocked = !Routes.Open(state.position, way * 60);
+                    if (blocked) way = side * strafe;
+                    if (strafeTimer <= 0 || (blocked && !Routes.Open(state.position, way * 60)))
+                    {
+                        strafe = -strafe;
+                        strafeTimer = StrafeTime * (0.7f + 0.6f * quirk);
+                        way = side * strafe;
+                        if (!Routes.Open(state.position, way * 60)) way = Vector3.zero;
+                    }
+                }
+                // Eyes on you, or on where they're going.
+                var face = (sees && !retreat) || way == Vector3.zero ? to : way;
+                if (face.magnitude > 0.1f) yaw = Mathf.Atan2(face.x, face.z);
+                var ahead = Movement.Facing(yaw);
+                wish = new Vector2(Vector3.Dot(way, Vector3.Cross(Vector3.up, ahead)), Vector3.Dot(way, ahead));
             }
 
-            // Pushing forward but not getting anywhere: hop.
+            // Pushing but not getting anywhere: hop, and think again.
             var jump = false;
-            if (wish.y > 0 && state.onGround && Movement.Flat(state.velocity).magnitude < 40)
+            if (wish != Vector2.zero && state.onGround && Movement.Flat(state.velocity).magnitude < 40)
             {
                 stuck += dt;
                 if (stuck > 0.4f)
                 {
                     jump = true;
-                    stuck = 0;
+                    stuck = replan = 0;
                 }
             }
             else stuck = 0;
@@ -292,6 +311,33 @@ namespace PumpDump
                 cooldown -= dt;
                 if (cooldown <= 0) windup = 0;
             }
+        }
+
+        /// Which way to walk to get there: round things, and as near as there's a way.
+        Vector3 Towards(Vector3 goal, float dt)
+        {
+            replan -= dt;
+            if (replan <= 0 && state.onGround)
+            {
+                replan = 0.5f + 0.3f * quirk;
+                corners = Routes.Find(state.position, goal, path) ? path.corners : null;
+                corner = 1;
+            }
+            if (corners == null || corners.Length < 2) return Movement.Flat(goal - state.position).normalized;
+            while (corner < corners.Length - 1 && Movement.Flat(corners[corner] - state.position).magnitude < 20) corner++;
+            var to = Movement.Flat(corners[corner] - state.position);
+            return to.magnitude < 20 ? Vector3.zero : to.normalized;
+        }
+
+        /// Which way to run from something: straight away, or as near as there's room to.
+        Vector3 Away(Vector3 from)
+        {
+            foreach (var turn in new[] { 0, 45, -45, 90, -90, 135 })
+            {
+                var way = Quaternion.Euler(0, turn * strafe + 28 * (quirk - 0.5f), 0) * -from.normalized;
+                if (Routes.Open(state.position, way * 140)) return way;
+            }
+            return Vector3.zero;
         }
 
         /// Back goes the arm, a moment to get out of the way, and in.
@@ -378,6 +424,7 @@ namespace PumpDump
             var glow = windup >= 0 ? windup / Windup : 0;
             body.brace = Mathf.Lerp(body.brace, windup >= 0 ? 1 : 0, 1 - Mathf.Exp(-12 * dt));
             body.Flash(flash * 0.8f);
+            body.Seen = Alive && !Harmless && Game.I.Hearing;
             if (Staff) return;
             muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;

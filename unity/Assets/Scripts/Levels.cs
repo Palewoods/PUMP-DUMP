@@ -284,7 +284,7 @@ namespace PumpDump
             {
                 b.Model("Torch", V(x, y, z), x * 13);
                 b.Solid(V(x - 3, y, z + 3), V(x + 3, y + 84, z - 3));
-                if (light) b.lamps.Add(V(x, y + 92, z));
+                if (light) b.Light(V(x, y + 92, z));
             }
 
             // The clearing. The stones were here first; the chairs are from the conference centre.
@@ -451,7 +451,7 @@ namespace PumpDump
                 b.Box(V(x - 8, 0, from), V(x + 8, height, to), Surface.Brick, Surface.Concrete);
                 b.Trim(V(x - 12, height - 14, from + 4), V(x + 12, height + 4, to - 4), Surface.Concrete, Surface.Concrete);
             }
-            foreach (var (x, y, z, size) in new[] { (-600, 550, -800, 240), (500, 800, -1500, 200), (-1200, 1000, -1700, 260), (0, 1100, -3400, 320), (1300, 650, -2400, 240), (-400, 1400, -4600, 300) })
+            foreach (var (x, y, z, size) in new[] { (-600, 150, -800, 240), (430, 150, -1500, 200), (-1100, 150, -1100, 260), (0, 150, -3400, 220), (1300, 150, -2400, 240), (-500, 150, -4600, 300) })
                 b.Box(V(x - size / 2, y, z + size / 2), V(x + size / 2, y + 40, z - size / 2), Surface.Hazard, Surface.Plates, false);
             b.Thing("Barrel", V(330, 0, 160), new(30, 46, 30));
             b.Thing("Tyres", V(-330, 0, 120), new(42, 43, 42));
@@ -495,9 +495,9 @@ namespace PumpDump
             }
             b.Model("Arch", V(0, 246, gate), 180);
             b.Solid(V(-226, 252, gate + 14), V(226, 306, gate - 14), true);
-            // A barrier, down. It's for lorries.
+            // A barrier, down, for all the good it did the last lorry.
             b.Box(V(-196, 0, gate + 60), V(-176, 44, gate + 40), Surface.Plates);
-            b.Box(V(-186, 34, gate + 54), V(180, 42, gate + 46), Surface.Hazard, Surface.Hazard, false);
+            b.Box(V(-186, 34, gate + 54), V(84, 42, gate + 46), Surface.Hazard, Surface.Hazard, false);
 
             // What it all stands on, and what hems it in: warehouses, and between them a wall with more of the same behind.
             b.Box(V(-edge - 900, -16, gate + 20), V(edge + 900, 0, stones), Surface.Asphalt, Surface.Asphalt, false);
@@ -532,7 +532,7 @@ namespace PumpDump
             {
                 b.Model("Mast", V(x, 0, z), x > 0 ? -90 : 90);
                 b.Solid(V(x - 18, 0, z + 18), V(x + 18, 440, z - 18), true);
-                b.lamps.Add(V(x * 0.95f, 400, z));
+                b.Light(V(x * 0.95f, 400, z));
             }
 
             // Two walls of containers, each with a gap, a way over and a way through, not in line.
@@ -587,7 +587,7 @@ namespace PumpDump
             b.Solid(V(-59, 0, -4290), V(59, 62, -4830), true);
             b.Solid(V(-37, 62, -4308), V(37, 152, -4712), true);
             b.Solid(V(-60, 62, -4712), V(60, 180, -4816), true);
-            b.lamps.Add(V(0, 140, -4290));
+            b.Light(V(0, 140, -4290));
             foreach (var (x, y, z, size) in new[] { (-225, 0, -3050, 64), (225, 0, -4080, 64), (690, 0, -4300, 64), (-690, 0, -3100, 48), (-1330, 0, -4450, 80), (1200, 0, -2900, 64), (-240, 0, -4700, 64) }) b.Crate(x, y, z, size);
             b.Containers(1310, -4420, 2, 1);
             b.Containers(-1290, -4900, 1, 2);
@@ -683,7 +683,7 @@ namespace PumpDump
             foreach (var x in new[] { -1150, -480, 480, 1150 }) b.Thing("Bitts", V(x, 0, end + 60), new(84, 40, 38), 180);
             b.Model("Gangway", V(0, 0, end + 4), 180);
             b.Picture("Door", V(0, 246, ship), Vector3.back, 72);
-            b.lamps.Add(V(0, 330, ship + 40));
+            b.Light(V(0, 330, ship + 40));
             // The Good Morrow, side on: what you can see of her.
             b.Box(V(-3400, -300, ship), V(2700, rail, ship - 1500), Surface.Hull, Surface.Deck, false);
             b.Trim(V(-3400, rail - 30, ship + 7), V(2700, rail - 18, ship), Surface.Hull, Surface.Hull);
@@ -749,8 +749,8 @@ namespace PumpDump
             }
             b.Model("Foremast", V(0, 0, 420), 180);
             b.Solid(V(-24, 0, 444), V(24, 660, 396), true);
-            b.lamps.Add(V(0, 396, 380));
-            b.lamps.Add(V(0, 560, 380));
+            b.Light(V(0, 396, 380));
+            b.Light(V(0, 560, 380));
 
             // The cargo. Across a bay, a figure is how many high, c one that's open at both ends, and a dot a way through.
             var bays = 0;
@@ -1023,7 +1023,7 @@ namespace PumpDump
             b.Crate(-370, 0, -3500, 64);
             b.Crate(360, 0, -5200, 48);
             // The tower's top, lit.
-            b.lamps.Add(V(0, TowerHeight + 120, -6600));
+            b.Light(V(0, TowerHeight + 120, -6600));
         }
 
         /// Catwalks round the walls, a furnace in a pit in the middle, and the exit down beside it.
@@ -1060,10 +1060,10 @@ namespace PumpDump
             b.Solid(V(-140, 300, -2060), V(140, 420, -2340));
             b.Box(V(-100, 418, -2100), V(100, 1390, -2300), Surface.Plates, Surface.Plates, false);
             foreach (var y in new[] { 560, 820, 1080 }) b.Trim(V(-108, y, -2092), V(108, y + 22, -2308), Surface.Hazard, Surface.Plates);
-            b.lamps.Add(V(-420, -190, -2200));
-            b.lamps.Add(V(420, -190, -2200));
-            b.lamps.Add(V(0, -190, -2660));
-            b.lamps.Add(V(0, -190, -1760));
+            b.Light(V(-420, -190, -2200));
+            b.Light(V(420, -190, -2200));
+            b.Light(V(0, -190, -2660));
+            b.Light(V(0, -190, -1760));
 
             // Catwalks round three sides, stairs up at the near ends, and the pillars holding them up.
             foreach (var x in new[] { -1640, 1640 })
@@ -1083,12 +1083,6 @@ namespace PumpDump
             for (var x = -1460; x < 1500; x += 164) b.Model("Rail", V(x, Catwalk, -3757), 90);
             foreach (var x in new[] { -800, 0, 800 }) b.Pillar(x, 0, -3680, Catwalk - 20);
 
-            // Hanging platforms, up high for the hook.
-            foreach (var (x, y, z) in new[] { (-700, 950, -2200), (1200, 800, -4400), (-1200, 800, -400) })
-            {
-                b.Box(V(x - 150, y, z + 150), V(x + 150, y + 30, z - 150), Surface.Hazard, Surface.Plates, false);
-                foreach (var (sx, sz) in new[] { (-1, -1), (1, -1), (-1, 1), (1, 1) }) b.Trim(V(x + sx * 140 - 2, y + 30, z + sz * 140 + 2), V(x + sx * 140 + 2, 1390, z + sz * 140 - 2), Surface.Plates, Surface.Plates);
-            }
             // Low walls near the start, crates, and two long walls at the back for wall-running.
             foreach (var s in new[] { -1, 1 })
             {

@@ -322,9 +322,9 @@ namespace PumpDump.EditorTools
             kit.glow = Flat("Glow", "Glow", true);
             kit.pulse = Flat("Pulse", "Pulse");
             kit.beacon = Flat("Beacon", "Beam", true);
+            kit.seen = Look("Seen", "PumpDump/Seen");
             kit.splat = Mark("Splat", 0.88f);
             kit.hole = Mark("Hole", 0.2f);
-            kit.rope = Surface("Planks", 0.22f);
             kit.sky = Look("Sky", "PumpDump/Sky");
             kit.sea = Look("Sea", "PumpDump/Sea");
             kit.rain = Flat("Rain", null, colour: new Color(0.62f, 0.7f, 0.8f, 0.4f));
