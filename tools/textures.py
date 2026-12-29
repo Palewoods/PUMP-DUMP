@@ -193,6 +193,32 @@ def world():
     rgb = lay(rgb * (1 + 0.25 * rivet[..., None]), (0.05, 0.045, 0.04), gap)
     believable("Plates", rgb, 3 * (1 - gap) + 3.5 * rivet + 1.8 * rot * grit)
 
+    # A ship: big plates welded edge to edge, painted again and again over the rust, and the sea getting under it.
+    edge, one, _ = cells(u, v, 256, 128, 96, 61)
+    weld = np.exp(-(edge / 0.9) ** 2)
+    dent = field(5, 4, 62, 3)
+    under = v % 128  # rust starts at a seam and runs down the plate below it
+    weep = step(0.5, 0.78, field(2, 60, 63, 3)) * np.exp(-under / 44) * step(0.35, 0.6, field(4, 9, 64, 3))
+    chip = step(0.61, 0.66, 0.5 * field(16, 22, 65, 5) + 0.42 * big + 0.1 * np.exp(-edge / 7))
+    rust = flat((0.36, 0.19, 0.11), 0.45 + 0.8 * grit)
+    for name, colour, how in (("Hull", (0.115, 0.13, 0.15), 1.0), ("Cabin", (0.6, 0.59, 0.53), 0.55)):
+        rgb = flat(colour, 0.78 + 0.14 * one + 0.34 * (dent - 0.5) + 0.2 * (mid - 0.5) + 0.12 * (field(3, 90, 66, 3) - 0.5))
+        rgb = lay(rgb, np.asarray(colour) * 0.6 + np.asarray((0.05, 0.035, 0.02)), 0.5 * weld + 0.25 * step(0.5, 0.8, runs))
+        rgb = lay(rgb, flat((0.42, 0.23, 0.13), 0.7 + 0.5 * mid), 0.75 * how * weep)
+        rgb = lay(rgb, rust, how * chip * (1 if how == 1 else step(0.45, 0.6, big)))
+        believable(name, rgb, 2.6 * weld + 9 * dent - 1.6 * chip + 0.8 * chip * grit)
+
+    # Her deck: green paint full of sand, walked through to the red and then to the steel.
+    edge, one, _ = cells(u, v, 128, 128, 0, 67)
+    weld = np.exp(-(edge / 1.0) ** 2)
+    trod = 0.6 * field(3, 3, 68, 5) + 0.4 * field(14, 14, 69, 3)
+    sand = field(230, 230, 70, 2)
+    rgb = flat((0.2, 0.25, 0.215), 0.62 + 0.12 * one + 0.4 * sand + 0.3 * (mid - 0.5))
+    rgb = lay(rgb, flat((0.34, 0.17, 0.12), 0.6 + 0.6 * sand), 0.85 * step(0.56, 0.62, trod))
+    rgb = lay(rgb, flat((0.3, 0.29, 0.28), 0.6 + 0.6 * grit), 0.8 * step(0.63, 0.7, trod))
+    rgb = lay(rgb, (0.09, 0.075, 0.06), 0.55 * weld + 0.4 * step(0.6, 0.8, field(6, 6, 71, 4)))
+    believable("Deck", rgb, 2.4 * weld + 2.2 * sand * (1 - step(0.55, 0.66, trod)) - 1.5 * step(0.53, 0.58, trod))
+
     rgb = flat((0.17, 0.14, 0.1), 0.5 + 0.8 * mid)
     high = np.zeros((BIG, BIG))
     thin = [(0.27, 0.38, 0.15), (0.21, 0.34, 0.13), (0.31, 0.41, 0.18), (0.18, 0.3, 0.12), (0.24, 0.36, 0.14), (0.42, 0.4, 0.23)]

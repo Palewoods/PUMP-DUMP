@@ -1,0 +1,236 @@
+"""The crew of the Good Morrow: a sailor in a pea coat with a carbine, and a deckhand in oilskins and a life vest with a
+pump gun. Made the way ritual.py makes its people: sculpted, dressed and draped in the pose they stand in."""
+import zombie as body
+from characters import Shape, assemble, bind, fixed, in_gun, neckwear, reach, smooth
+from flesh import *
+from remains import blob
+from ritual import HI, LO, face, trunk
+from weapons import circle, trigger
+from zombie import creased, ease, on_legs, on_trunk, ring_, upright, weigh
+
+
+def muzzle(end, r):
+    """What lights up before a shot."""
+    return turned((0, 0, end - 0.5), (0, 0, end + 0.1), [(0, r * 0.9), (0.1, r * 1.06), (0.5, r * 1.06), (0.6, r * 0.5)], "glow_muzzle", 14)
+
+
+def stock(fore):
+    """Walnut, from the butt at z = -17, through the wrist, to `fore`: (y, z, half width, half depth)."""
+    return [panel(rod([(0, y, z, w, d) for y, z, w, d in (*fore, (-1.0, -4.4, 0.92, 0.95), (-1.35, -7.2, 0.78, 0.9), (-1.95, -10.5, 0.86, 1.25), (-2.8, -16.6, 0.92, 2.05))], "wood", 16, (0, 1, 0)), 60),
+            slab([(-16.5, -0.75, 0.3), (-16.5, -4.85, 0.3), (-17.1, -4.95, 0.3), (-17.1, -0.7, 0.3)], -0.95, 0.95, "blued", 0.12),
+            circle((0, -2.05, -3.1), 1.15, (0.24, 0.12), "blued", 172, 376), trigger(-1.4, -3.0, 1.0)]
+
+
+def carbine():
+    """A Simonov, 1945 on, half the world's cargo ships had a crate of them: 43 long, all wood underneath, a fixed box of ten."""
+    parts = stock(((-0.72, 12.6, 0.72, 0.6), (-0.85, 9, 0.84, 0.8), (-0.95, 3, 0.92, 0.95)))
+    parts += [slab([(-5.6, 0.1, 0.3), (-4.9, 0.85, 0.4), (2.6, 0.85, 0.2), (3.2, 0.3, 0.3), (3.2, -0.8, 0.2), (-5.6, -0.8, 0.2)], -0.72, 0.72, "blued", 0.14)]
+    parts += [slab([(-1.2, -1.6, 0.1), (3.0, -1.6, 0.1), (3.2, -2.5, 0.4), (-0.4, -3.3, 0.5)], -0.5, 0.5, "blued", 0.1)]
+    parts += [turned((0, 0, 3), (0, 0, 26.4), [(0, 0.62), (1, 0.5), (12, 0.42), (23.4, 0.38)], "blued", 16), turned((0, 0.98, 4.4), (0, 0.98, 14.4), [(0, 0.38), (7.6, 0.36), (7.7, 0.3), (10, 0.3)], "blued", 14)]
+    parts += [panel(rod([(0, 0.92, 5.0, 0.6, 0.5), (0, 0.92, 8, 0.64, 0.54), (0, 0.92, 11.4, 0.55, 0.46)], "wood", 14, (0, 1, 0)), 60), slab([(13.8, 1.3, 0.2), (15.2, 1.2, 0.3), (15.2, -0.4, 0.2), (14.0, -0.4, 0.2)], -0.42, 0.42, "blued", 0.1)]
+    parts += [slab([(3.4, 0.6), (3.5, 1.45, 0.1), (5.2, 1.4, 0.1), (5.4, 0.6)], -0.34, 0.34, "blued", 0.05), slab([(24.6, 0.3), (24.8, 1.3, 0.2), (25.7, 1.3, 0.2), (25.9, 0.3)], -0.22, 0.22, "blued", 0.05)]
+    parts += [panel(tube([(0.6, 0.35, 0.6), (1.5, 0.4, 0.5), (1.9, 0.35, 0.45)], [0.2, 0.18, 0.28], "steel", exact=8), 60), muzzle(26.4, 0.46)]
+    return parts, 26.6
+
+
+def pump():
+    """A plain steel riot gun with a slide: 39 long, no rib, no heat shield."""
+    parts = stock(((-0.85, -3.6, 0.8, 0.8),))
+    parts += [slab([(-5.0, 0.2, 0.3), (-4.2, 0.95, 0.5), (3.4, 0.85, 0.2), (3.4, -1.85, 0.3), (-4.6, -1.7, 0.4)], -0.8, 0.8, "blued", 0.16), slab([(-1.6, 0.35, 0.2), (1.6, 0.35, 0.2), (1.6, -0.35, 0.2), (-1.6, -0.35, 0.2)], 0.74, 0.83, "steel", 0.03)]
+    parts += [turned((0, 0.1, 3.2), (0, 0.1, 22), [(0, 0.62), (1.5, 0.54), (18.8, 0.5)], "blued", 18), turned((0, -1.15, 3.2), (0, -1.15, 18.8), [(0, 0.52), (14.8, 0.52), (15.4, 0.4), (15.6, 0.2)], "blued", 16)]
+    parts += [slab([(17.6, 0.3), (18.4, 0.3), (18.4, -1.3), (17.6, -1.3)], -0.34, 0.34, "blued", 0.05), blob((0, 0.72, 21.4), 0.15, "gilt", 10)]
+    parts += [turned((0, -1.15, 6.6), (0, -1.15, 13.2), [(0, 0.75)] + [(0.5 + 0.7 * k + d, r) for k in range(8) for d, r in ((0, 1.0), (0.4, 1.0), (0.5, 0.9))] + [(6.6, 0.75)], "wood", 18)]
+    return parts + [moved(muzzle(22, 0.56), by=(0, 0.1, 0))], 22.2
+
+
+def cap(skull):
+    """A knitted watch cap with its edge turned up, pulled down to the ears."""
+    line = lambda p: np.interp(p[:, 2], (-4.5, -0.6, 1.5, 3.4), (64.4, 65.6, 66.2, 66.6))
+    out = []
+    for grow, low, high in ((0.24, 0.6, 99), (0.46, 0, 2.0)):
+        o = Lump().add(lambda p, grow=grow: skull(p) - grow).mesh((-5, 63, -6.4), (5, 72, 5.6), 0.12, "watchcap")
+        p = spots(o)
+        way = p - np.array((0, 65, -0.6))
+        rib = 0.05 * np.sin(np.arctan2(way[:, 0], way[:, 2]) * 46)
+        loose = 0.55 * ease(68.4, 70.2, p[:, 1]) * (grow < 0.3) + 0.1 * np.sin(p[:, 0] * 1.7 + p[:, 2])
+        put_back(o, p + way / np.linalg.norm(way, axis=1, keepdims=True) * (rib + loose)[:, None])
+        out.append(sewn(snip(o, lambda p: np.minimum(p[:, 1] - line(p) - low, line(p) + high - p[:, 1])), 0.12, 2600))
+    return bind(out, "Head")
+
+
+def beard(skull):
+    """A week past needing a trim."""
+    o = Lump().add(lambda p: skull(p) - 0.02).mesh((-4, 58, -2), (4, 65.4, 6), 0.11, "beard")
+    p = spots(o)
+    def line(p):
+        top = np.interp(p[:, 2], (-0.2, 0.7, 1.6, 2.6, 3.2), (64.9, 64.0, 62.7, 62.5, 62.75))
+        lips = np.hypot(p[:, 0] / 1.05, (p[:, 1] - 61.58) / 0.36) - 1
+        return np.minimum.reduce([top - p[:, 1] + 0.08 * np.sin(p[:, 0] * 11), np.where(p[:, 2] > 2, lips * 0.5, 9), p[:, 2] - 0.1, p[:, 1] - 59.3])
+    way = p - np.array((0, 62.5, 0))
+    long = (0.12 + 0.34 * ease(62.4, 60.4, p[:, 1])) * (0.05 + 0.95 * ease(0, 0.5, line(p))) + 0.05 * np.sin(p[:, 0] * 9 + 2 * np.sin(p[:, 1] * 3))
+    put_back(o, p + way / np.linalg.norm(way, axis=1, keepdims=True) * long[:, None])
+    return bind([sewn(snip(o, line), 0.05, 2600)], "Head")
+
+
+def hard_hat():
+    """Moulded, three ridges over the top and a short peak, with the ship's name on it."""
+    n, wide, deep, mid = 96, 3.75, 4.6, -0.5
+    side = [(0.02, 71.9, 0), (0.35, 71.75, 0), (0.62, 71.2, 0), (0.83, 70.0, 0), (0.95, 68.4, 0), (1.0, 66.9, 0), (1.0, 66.7, 0.15), (1.0, 66.6, 0.6)]
+    verts = []
+    for k, y, out in (r[1:] for r in curve([(i, *r) for i, r in enumerate(side)], 0.2)):
+        for i in range(n):
+            a = math.tau * i / n
+            s, c = math.sin(a), math.cos(a)
+            peak = out / 0.6 * 1.5 * max(0, c) ** 3
+            x, z = s * (wide * k + out), c * (deep * k + out + peak)
+            ridge = sum(math.exp(-((x - m) / 0.3) ** 2) for m in (-1.3, 0, 1.3)) * smooth(68.5, 70.5, y) * 0.22
+            verts.append(V(x, y + ridge - 0.35 * peak, mid + z))
+    rows = len(verts) // n
+    hat = sewn(make("hat", verts, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(rows - 1) for i in range(n)] + [tuple(range(n))], "hardhat"), 0.16, 4000)
+    straps = [panel(tube([V(*q[1:]) for q in curve([(0, s * 3.5, 66.8, 0), (1, s * 3.1, 63.2, 0.6), (2, s * 2.0, 60.6, 2.0), (3, 0, 59.55, 3.0)], 0.25)], [(0.06, 0.24)] * 13, "leather", exact=6), 60) for s in (-1, 1)]
+    return bind([moved(o, rot=rx(3) @ rz(4), about=(0, 67, 0), by=(0, -0.7, 0)) for o in (hat, *straps)], "Head")
+
+
+def crew(name, shape, belly, coat, hem, gun, hold, look, stand):
+    """`coat`: what the jacket is made of. `hem`: how low it comes. `hold`: (where the grip is, which way it points), or None
+    to have it at the shoulder with an eye behind it."""
+    body.use(shape)
+    put, arms = shape.torso, {}
+    parts, end = gun()
+    if hold:
+        grip, along = V(*hold[0]), V(*hold[1]).normalized()
+        turn_ = Matrix((*frame(along), along)).transposed()
+        origin = grip - turn_ @ V(0, -1.35, -7.2)
+    else:
+        along = V(-0.05, -0.015, 1).normalized()
+        turn_ = Matrix((*frame(along), along)).transposed()
+        # The gun comes up to the eye more than the head goes down to the gun, or he has no neck.
+        low = put((4.9, 55.0, 3.6)) - turn_ @ V(0, -2.4, -17)
+        eye = turn_ @ V(-0.1, 1.55, -8.4) - shape.face @ V(1.28, 4.5, 2.7)
+        origin = low.lerp(shape.neck - eye, 0.62)
+        shape.neck = origin + eye
+    fore = 8.4 if hold else 3.6
+    place_, back = in_gun(origin, along), lambda p: turn_.transposed() @ (V(*p) - origin)
+    for s, wrist, pole in ((1, V(2.5, -2.7, -11.4), (1.3, -0.8, -0.6)), (-1, V(-3.7, -3.4, fore - 4.4), (-1, -1.4, 0.1))):
+        shoulder, wrist = put((s * 7.3, 55.7, -0.6)), origin + turn_ @ wrist
+        arms[s] = shoulder, reach(shoulder, wrist, 12, 10.5, pole), wrist
+        print("ARM", s, "reach", round((wrist - shoulder).length, 1), "of 22")
+    print("MUZZLE", name, tuple(round(c, 1) for c in origin + along * end))
+    beyond = lambda s: back(arms[s][2].lerp(arms[s][1], 1.25))
+    living = dict(sleeve=None, rotten=False, skin="living")
+    hands = Hand((0, -1.35, -7.2), (0, -0.26, -1), (1, 0.35, 0), (0, -1, 0), (0.85, 0.95), back(arms[1][2]), beyond(1), sweep=(215, 240, 240, 230), start=54,
+                 index=[(1.45, -1.3, -5.5), (1.45, -1.75, -4.5), (0.95, -2.1, -3.6), (0.3, -2.2, -3.1)], thumb=(-55, -165), thumb_rise=0.9, scale=0.94).build(name + " right", **living)
+    hands += Hand((0, -1.0 if hold else -0.8, fore), (0, 0, -1), (-0.55, -0.85, 0), (0.85, -0.55, 0), (1.05, 1.05), back(arms[-1][2]), beyond(-1), sweep=(155, 160, 160, 155), start=42, thumb=(-60, -128), thumb_rise=0.4, scale=0.94).build(name + " left", **living)
+    for o in hands:
+        thin(o, 3600)
+    held = bind(fixed([place_(o) for o in (*parts, *hands)]), "Chest")
+
+    # What it all hangs on, then the jacket: closed up the front.
+    vest = coat == "oilskin"
+    chest = trunk(belly)
+    under = chest.mesh(LO, HI, 0.34, "living", grow=0.3)
+    limbs, sleeves = Lump(), Lump()
+    for shoulder, elbow, wrist in arms.values():
+        limbs.add(cone(shoulder, elbow, 1.8, 1.5), 0.4).add(cone(elbow, wrist, 1.5, 1.05), 0.4)
+        sleeves.add(cone(shoulder, elbow, 2.2, 2.0), 0.5).add(cone(elbow, elbow.lerp(wrist, 1.05), 1.95, 1.65), 0.6)
+    bare = limbs.mesh((-21, 30, -14), (21, 64, 30), 0.4, "living")
+    top = Lump().add(lambda p: chest(p) - 0.6).add(sleeves, 0.6).mesh((-22, 29, -16), (22, 64, 32), 0.38, coat, grow=0.6)
+
+    def cut_top(p):
+        q = upright(p)
+        f, near = np.where(q[:, 1] > 56.5, np.hypot(q[:, 0], q[:, 2] + 0.9) - 3.5, 9.0), np.full(len(p), 9.0)
+        for shoulder, elbow, wrist in arms.values():
+            d = np.array(wrist - elbow)
+            long, d = np.linalg.norm(d), d / np.linalg.norm(d)
+            t = (p - np.array(elbow)) @ d
+            off = np.linalg.norm(p - np.array(elbow) - t[:, None] * d, axis=1)
+            near = np.where((off < 4.2) & (t > 1.5), np.minimum(near, long * 0.93 - t), near)
+        return np.where(near < 9, near, np.minimum(f, q[:, 1] - 40.3))
+    drape(snip(top, cut_top), [under, bare], lambda p: (lambda q: np.maximum(ease(56, 57.5, q[:, 1]) * ease(6.2, 4.4, np.abs(q[:, 0])), ease(42.3, 41, q[:, 1]) * (np.abs(q[:, 0]) < 7)))(upright(p)), 40, 0.03, 2.5 if vest else 5)
+    creased(top, arms)
+
+    legs = Lump().add(egg(put((0, 37.5, -0.4)), (6.2, 4.5, 4.4)))
+    for s in (-1, 1):
+        legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 2.3), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 2.3, 1.9), 0.6)
+    cloth = "oilskin" if vest else "denim"
+    shins = legs.mesh((-11, 2, -7), (11, 43, 7), 0.4, cloth)
+    trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, cloth, grow=0.5)
+    waist = put((0, 41.2, 0)).y
+    snip(trousers, lambda p: np.minimum(42 - p[:, 1], p[:, 1] - 2.6))
+    drape(trousers, [shins], lambda p: ease(waist - 5, waist - 2, p[:, 1]), 36, 0.07, 2)
+    feet = fixed([*body.boot(-1), *body.boot(1)])
+    around_ = [math.tau * (0.5 + k / 118) for k in range(119)]
+    high, low = (43.0, 7.3 + belly, 5.7 + 1.7 * belly, 5.7, -0.5), (hem, 8.9, 7.4 + belly, 7.2, -0.5)
+    skirt = sheet([[put(ring_(tuple(lerp(a, b, t) for a, b in zip(high, low)), a, 0.2 * t * math.sin(a * 9 + 2 * math.sin(3 * a)))) for a in around_] for t in (j / 17 for j in range(18))], coat)
+    drape(skirt, [trousers], lambda p: ease(waist - 2.7, waist + 0.3, p[:, 1]), 30, 0.01, 5)
+
+    worn, up_top = [top, skirt, trousers], []
+    collars, edge = [], 0.22 if vest else 0.55
+    # Its collar, turned up against the weather; on the deckhand, a hood lying on the shoulders.
+    rows = []
+    for up_, out in ((-0.4, 0.6), (0.4, 0.45), (1.2, 0.4), (2.0, 0.55), (2.6, 0.9), (2.7, 1.3), (1.8, 1.7), (0.6, 2.1)) if not vest else ((-0.6, 0.9), (0.3, 0.5), (1.2, 0.5), (1.9, 1.1), (1.9, 2.0), (1.2, 2.7), (0.2, 2.9), (-0.8, 2.6)):
+        rows.append([ring_((57.9 + up_ + 0.12 * math.sin(4 * a + 1), 3.4, 3.2, 3.5, -0.9), a, 0.4 + (out - 0.4) * (0.15 + 0.85 * (0.5 - 0.5 * math.cos(a)) ** 0.8) + (0.12 * math.sin(6 * a + up_) + 0.9 * max(0, -math.cos(a)) * (up_ < 1.9)) if vest else out + ( 0.1 * math.sin(7 * a))) for a in (lerp(edge, math.tau - edge, k / 60) for k in range(61))])
+    collars.append(sewn(sheet(rows, coat), 0.17, 1600))
+    if vest:  # kapok, in quilted blocks, tied with tapes
+        def blocks(p):
+            q = upright(p)
+            fat = 0.7 + 1.25 * np.abs(np.sin(np.pi * (q[:, 1] - 42.4) / 4.9)) ** 0.45
+            open_ = np.where(q[:, 2] > 0, 0.35 - np.abs(q[:, 0] - 0.2), -9)
+            neck = np.where(q[:, 1] > 53.5, 4.6 + 0.25 * (q[:, 1] - 57) - np.hypot(q[:, 0], q[:, 2] + 0.9), -9)
+            return np.maximum.reduce([chest(p) - 0.95 - fat, np.abs(q[:, 0]) - 6.5 - 0.5 * ease(49, 44, q[:, 1]) * 4, 42.4 - q[:, 1], q[:, 1] - 57.4, open_, neck, 0.6 - chest(p)])
+        jacket = Lump().add(blocks).mesh((-14, 34, -14), (14, 64, 18), 0.2, "kapok", 7000)
+        tapes = []
+        for y in (43.2, 47.3):
+            line = laid([put(ring_((y, 7.5 + belly, 6 + 1.7 * belly, 6, -0.5), math.tau * k / 80, 1)) for k in range(81)], jacket, 0.22)
+            tapes.append(panel(tube(line, [(0.09, 0.5)] * 81, "tape", up=(0, 1, 0), exact=6), 60))
+            knot = line[1] + V(0, 0, 0.35)
+            tapes += [blob(knot, (0.7, 0.45, 0.35), "tape", 10)] + [panel(tube([knot, knot + V(s * 1.0, -1.2, 0.35), knot + V(s * 1.3, -3.6, 0.2)], [(0.08, 0.4)] * 3, "tape", up=(1, 0, 0), exact=6), 60) for s in (-1, 1)]
+        for o in (jacket, *tapes):
+            weigh(o, on_trunk)
+        worn += [jacket, *tapes]
+        up_top += hard_hat()
+    else:
+        # Double-breasted: wide lapels, two rows of buttons, and the edge of the front that laps over.
+        lapels = []
+        for s in (-1, 1):
+            rows = []
+            for j in range(14):
+                y = lerp(50.6, 57.4, j / 13)
+                a, w = 0.3 + 2.0 * smooth(50, 57, y), (0.4 + 3.1 * smooth(50, 53.6, y)) * (1 if y < 55 else 0.72)
+                rows.append([q + V(0, 0, h) for q, h in zip(laid([put((0.4 + s * (a + w * u), y, 8 - 0.9 * u)) for u in (0, 0.35, 0.7, 1)], top, 0.25), (0, 0.22, 0.2, 0.05))])
+            lapels.append(sewn(sheet(rows, coat), 0.14, 400))
+        for on, y0, y1 in ((top, 41.8, 51), (skirt, hem + 0.3, 40.6)):
+            rows = [laid([put((lerp(-0.6, 3.6, u), lerp(y0, y1, j / 12), 9 + belly)) for u in (0, 0.5, 0.85, 1)], on, 0.2) for j in range(13)]
+            lapels.append(sewn(sheet(rows, coat), 0.14, 300))
+            for y in ((49.4, 45.2) if on is top else (39.4,)):
+                for x in (-2.6, 2.9):
+                    a, b = laid([put((x, y, 9 + belly))], on, 0.42)[0], laid([put((x, y, 9 + belly))], on, 0.62)[0]
+                    lapels.append(turned(a, b, [(0, 0.55), (0.12, 0.55), (0.2, 0.42)], "brass", 14))
+        for o in lapels:
+            weigh(o, on_trunk)
+        worn += lapels
+        rows = [[ring_((57.0 + u_, 2.75, 2.8, 2.65, -0.8), math.tau * k / 60, o + 0.05 * math.sin(k * math.tau / 2.4)) for k in range(61)] for u_, o in ((0, 0.4), (1.2, 0.12), (2.3, 0.1), (2.9, 0.18), (3.0, 0.4), (2.4, 0.62), (1.3, 0.72))]
+        collars.append(sewn(sheet(rows, "jersey"), 0.12, 1500))
+    up_top += bind(neckwear(collars), "Chest")
+
+    def on_top(q, p):
+        w = on_trunk(q)
+        near = np.full(len(p), 99.0)
+        for shoulder, elbow, wrist in arms.values():
+            near = np.minimum(near, np.minimum(cone(shoulder, elbow, 0)(p), cone(elbow, wrist, 0)(p)))
+        arm = ease(5.4, 3.8, near) * (np.abs(q[:, 0]) > 6.5)
+        return {"Hips": w["Hips"] * (1 - arm), "Spine": w["Spine"] * (1 - arm), "Chest": w["Chest"] * (1 - arm) + arm}
+    weigh(sewn(top, 0.2, 8000), on_top)
+    weigh(sewn(skirt, 0.2, 3000), on_trunk)
+    weigh(sewn(trousers, 0.14, 4000), on_legs)
+    for o in (under, bare, shins):
+        bpy.data.objects.remove(o)
+    skin, skull = face(**look)
+    skin += [] if vest else cap(skull) + beard(skull)
+    assemble(name, [*fixed(worn), *feet, *skin, *up_top, *held], shape, [], stand, real=True)
+
+
+ALL = {
+    "sailor": lambda: crew("Sailor", Shape(legs=1.0, torso=1.0, wide=1.02, lean=13, turn=30, nod=5, tilt=13), 0.3, "peacoat", 31.5, carbine, None, dict(wide=1.02, old=0.6, hair="beard", seed=14), (1.0, 1)),
+    "deckhand": lambda: crew("Deckhand", Shape(legs=0.98, torso=1.03, hips=1.05, wide=1.12, lean=9, turn=12, nod=8, tilt=-4), 0.9, "oilskin", 32.5, pump, ((6.6, 44.8, 7.0), (-0.16, 0.05, 1)), dict(wide=1.12, old=0.7, seed=23), (0.6, 4)),
+}

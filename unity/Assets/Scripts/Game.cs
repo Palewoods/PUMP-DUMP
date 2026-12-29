@@ -53,7 +53,7 @@ namespace PumpDump
 
         readonly List<Hunter> hunters = new();
         Scene scene;
-        int revives, levels;
+        int revives, levels, heard;
         float untilBeat;
         AudioSource air;
         ColorAdjustments brightness;
@@ -165,6 +165,8 @@ namespace PumpDump
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             Kills = 0;
             Clock = 0;
+            heard = 0;
+            if (Level.storm) Storm.Begin(Level.mood);
             Player.Place(Level.spawn);
         }
 
@@ -187,7 +189,7 @@ namespace PumpDump
             RenderSettings.skybox = sky;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = Reflection(mood);
-            foreach (var name in new[] { "Asphalt", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
+            foreach (var name in new[] { "Asphalt", "Deck", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -287,6 +289,11 @@ namespace PumpDump
             Clock += dt;
             Left = 0;
             foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless) Left++;
+            if (heard < Level.calls.Length && Player.State.position.z >= Level.calls[heard].z)
+            {
+                Sfx.Play("Tannoy");
+                Hunter.Shout(Level.calls[heard++].words, true);
+            }
             if (Health.current <= 0) Die();
             else if (ExitOpen && Level.exit is { } exit)
             {
@@ -342,6 +349,13 @@ namespace PumpDump
             Fx.I.Pulse(Player.State.position, radius);
             Player.Shake(0.5f);
             Sfx.Play("Thud");
+        }
+
+        /// The floor jumps: everybody goes with it.
+        public void Lurch(Vector3 push)
+        {
+            if (Player.State.onGround) Player.Shove(push);
+            foreach (var hunter in hunters) hunter.Stagger(push);
         }
 
         public void HunterDied()
@@ -451,7 +465,7 @@ namespace PumpDump
         {
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
             WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
-            WeaponKind.Rifle => "FELL OFF THE BACK OF A TRUCK",
+            WeaponKind.Rifle => "FELL OUT OF A CONTAINER",
             _ => "PLEASE CONSULT YOUR SAFETY OFFICER BEFORE USE",
         };
     }

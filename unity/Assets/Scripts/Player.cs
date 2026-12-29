@@ -71,6 +71,9 @@ namespace PumpDump
             step = roll = wide = drop = dash = shake = kick = Rush = 0;
         }
 
+        /// How far what you're standing on leans, in degrees: only your eyes feel it.
+        public float Sway { get; set; }
+
         /// Added straight to your velocity.
         public void Shove(Vector3 push) => state.velocity += push;
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
@@ -164,7 +167,7 @@ namespace PumpDump
             kick *= Mathf.Exp(-11 * dt);
 
             var feet = Vector3.Lerp(previous, state.position, Game.Blend);
-            Eye.SetPositionAndRotation(feet + Vector3.up * (tuning.eyeHeight + step - drop), Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, roll));
+            Eye.SetPositionAndRotation(feet + Vector3.up * (tuning.eyeHeight + step - drop), Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, roll + Sway));
             var ritual = Game.I.Ritual;
             skin.enabled = !ritual;
             if (ritual) Eye.SetPositionAndRotation(ritual.At, ritual.Turn);

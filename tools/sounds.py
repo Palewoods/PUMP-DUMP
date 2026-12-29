@@ -218,6 +218,30 @@ def places():
         write(name, x / np.abs(x).max() * 0.5)
 
 
+def ship():
+    """Weather, and what it does to four hundred feet of steel."""
+    wet, metal = "raw/40-cc0-water-splash-slime-sfx/", lambda name, pitch: clip(METAL + name + ".ogg", pitch=pitch)
+    even = lambda x: x / x.std()
+    rain, wind, sea = (even(loop(np.tile(x, int(np.ceil(28 * RATE / len(x)))), 24)) for x in (recording(wet + "loop_rain.ogg"), recording("sfx/wind1/wind1.wav"), signal.resample_poly(recording(wet + "loop_water_02.ogg"), 2, 1)))
+    gust = 0.75 + 0.25 * np.sin(TAU * np.arange(len(wind)) / len(wind) * 3)
+    x = np.tanh((wind * 0.75 * gust + rain * 0.5 + cut(sea, "low", 900) * 0.55) * 0.3)
+    write("Storm", x / np.abs(x).max() * 0.55)
+    far, near = "sfx/muffled-distant-explosion/NenadSimic_-_Muffled_Distant_Explosion.wav", "sfx/chunky-explosion/Chunky_Explosion.mp3"
+    for i, (slow, crack) in enumerate(((0.5, "cannon_02"), (0.42, "bang_10"), (0.56, "cannon_01"))):
+        rolls = [(0.25 + 0.55 * k, clip(far, pitch=slow * (0.9 + 0.13 * k)), 0.8 / (1 + 0.5 * k)) for k in range(4)]
+        save(f"Thunder{i + 1}", mix((0, cut(clip(BANG + crack + ".ogg", pitch=0.55), "low", 5000), 0.9), (0.02, clip(near, 0, 2.6, slow), 0.9), (0, thump(70, 28, 2.2, 3), 0.9), *rolls), 0.95, 2.6, 5.5)
+    for i, (name, slow) in enumerate((("metal_sheet_02", 0.2), ("wood_squeak_01", 0.22), ("door_open_01", 0.3))):
+        x = cut(metal(name, slow), "low", 1100)
+        save(f"Groan{i + 1}", mix((0, x, 1), (0.12, x, 0.5), (0.31, x, 0.3), (0, cut(metal("metal_hit_03", 0.3), "low", 300), 0.5)), 0.7, 1.6, 3.2)
+    for i, (a, b) in enumerate(((3, 9), (6, 12), (11, 14))):
+        hiss = clip(wet + "loop_rain.ogg", 0.5 * i, 1.8) * np.interp(time(1.8), (0, 0.25, 1.8), (0, 1, 0))[:len(clip(wet + "loop_rain.ogg", 0.5 * i, 1.8))]
+        save(f"Wave{i + 1}", mix((0, clip(wet + f"splash_{a:02}.ogg", pitch=0.45), 1), (0.12, clip(wet + f"splash_{b:02}.ogg", pitch=0.55), 0.8), (0.05, hiss, 0.8), (0, thump(80, 35, 0.6, 5), 0.6)), 0.8, 1.5, 2.2)
+    # Two notes through a horn that has been rained in since it was put up.
+    bell = lambda f: sum(a * np.sin(TAU * f * k * time(1.1)) for k, a in ((1, 1), (2.76, 0.35), (5.4, 0.12))) * np.exp(-time(1.1) * 4)
+    x = mix((0, bell(784), 1), (0.42, bell(587), 1), (0, clip(CLICKS, 0, 0.2), 0.5), (1.35, clip(CLICKS, 0, 0.2, 0.8), 0.4), (0, cut(np.random.default_rng(3).normal(size=int(1.6 * RATE)), "low", 3000), 0.02))
+    save("Tannoy", cut(cut(np.tanh(x * 3), "high", 550), "low", 2800), 0.6, 2.2, 1.7)
+
+
 def gathering():
     """Forty people from head office, reading it off a sheet, not quite together; and then being polite about it."""
     rng, long = np.random.default_rng(40), 16
@@ -271,7 +295,7 @@ def gathering():
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), gathering()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

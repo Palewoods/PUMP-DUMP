@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Ballast, Brick, Concrete, Corrugated, Dirt, Grass, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
+    public enum Surface { Asphalt, Ballast, Brick, Cabin, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Paving, Planks, Plates, Roof, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.
@@ -60,7 +60,7 @@ namespace PumpDump
         /// A painted box you can stand on and run along.
         public void Box(Vector3 a, Vector3 b, Surface side, Surface top, bool grounded = true)
         {
-            Solid(a, b, side is Surface.Plates or Surface.Hazard or Surface.Corrugated or Surface.Grating);
+            Solid(a, b, side is Surface.Plates or Surface.Hazard or Surface.Corrugated or Surface.Grating or Surface.Hull or Surface.Cabin);
             Trim(a, b, side, top, grounded);
         }
 
@@ -137,6 +137,61 @@ namespace PumpDump
             p.colours.AddRange(new[] { foot, head, head, foot });
             p.corners.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
         }
+
+        /// A flat piece of any shape, its corners clockwise as seen from the front, with no thickness and nothing to bump into.
+        void Piece(Surface surface, Vector3 normal, params Vector3[] corners)
+        {
+            var p = patches[(int)surface];
+            var i = p.at.Count;
+            var up = normal.y > 0.5f ? Vector3.forward : Vector3.up;
+            var right = Vector3.Cross(normal, up).normalized;
+            foreach (var c in corners)
+            {
+                p.at.Add(c);
+                p.normals.Add(normal);
+                p.uvs.Add(new Vector2(Vector3.Dot(c, right), Vector3.Dot(c, up)) / Tile);
+                p.colours.Add(Color.white);
+            }
+            for (var k = 2; k < corners.Length; k++) p.corners.AddRange(new[] { i, i + k - 1, i + k });
+        }
+
+        /// The front of a ship: a deck `half` wide at `z` that comes to a point `reach` further back, with a rail round it.
+        public void Bow(float half, float z, float reach, float low, float rail)
+        {
+            const int Bends = 14;
+            const float Thick = 14;
+            Vector3 At(int k, int s, float y, float inside = 0)
+            {
+                var a = Mathf.PI / 2 * k / Bends;
+                return V(s * Mathf.Max(0, half - inside) * Mathf.Cos(a), y, z + (reach - inside) * Mathf.Sin(a));
+            }
+            Solid(V(-half, low, z), V(half, 0, z + reach + 100), true);
+            for (var k = 0; k < Bends; k++)
+            {
+                Piece(Surface.Deck, Vector3.up, At(k + 1, -1, 0), At(k, -1, 0), At(k, 1, 0), At(k + 1, 1, 0));
+                foreach (var s in new[] { -1, 1 })
+                {
+                    Vector3 a = At(k, s, 0), b = At(k + 1, s, 0), c = At(k, s, 0, Thick), d = At(k + 1, s, 0, Thick);
+                    var out_ = Vector3.Cross(Vector3.up, b - a).normalized * s;
+                    if (Vector3.Dot(out_, a + b - 2 * V(0, 0, z)) < 0) out_ = -out_;
+                    void Wall(Surface surface, Vector3 n, Vector3 from, Vector3 to, float y0, float y1)
+                    {
+                        if (Vector3.Dot(Vector3.Cross(n, Vector3.up), to - from) < 0) (from, to) = (to, from);
+                        Piece(surface, n, from + Vector3.up * y0, from + Vector3.up * y1, to + Vector3.up * y1, to + Vector3.up * y0);
+                    }
+                    Wall(Surface.Hull, out_, a, b, low, rail);
+                    Wall(Surface.Hull, -out_, c, d, 0, rail);
+                    var top = new[] { a, b, d, c };
+                    if (Vector3.Cross(b - a, d - a).y < 0) System.Array.Reverse(top);
+                    Piece(Surface.Planks, Vector3.up, System.Array.ConvertAll(top, q => q + Vector3.up * rail));
+                    var middle = (a + b) / 2 + out_ * (30 - Thick);
+                    Collide(middle + Vector3.up * 1100, new Vector3(60, 2200, Vector3.Distance(a, b) + 30), Quaternion.LookRotation(b - a), true);
+                }
+            }
+        }
+
+        /// Water between two corners: see Sea.
+        public void Sea(Vector3 a, Vector3 b, float swell, float way, Vector4 ship) => PumpDump.Sea.Put(root, a, b, swell, way, ship);
 
         /// A sloping slab whose top runs straight from `low` to `high`. The low end carries on a little way
         /// down, so there's no lip where it meets the ground.

@@ -841,6 +841,55 @@ def yard_fight():
     return master(jam(s, parts, d, k, s.lead(lead, foot=24), room=0.5) + (clang + space(clang, 2, 5000, 91) * 0.5) * 0.35, -14)
 
 
+def ship_calm():
+    """Below decks, somebody is whistling. She rolls once every two bars."""
+    s = Song(84, 24, 71, down=4)
+    d = s.track()
+    s.hits(d, KIT.heart, range(0, 24, 2), "X...........", 1.0, loose=0)
+    s.hits(d, KIT.pipe, range(1, 24, 2), "......o.....", 0.3, 0.5)
+    s.hits(d, KIT.anvil, range(6, 24, 4), "...o........", 0.14, -0.5)
+    s.hits(d, KIT.shaker, range(8, 24), "x.....o.....", 0.45, -0.3)
+    home, third, sixth, fifth = "c3 g3 c4 d#4", "d#3 a#3 d#4 g4", "g#2 d#3 c4 d#4", "g2 d3 g3 a#3"
+    chords = [home, home, third, home, sixth, fifth, home, home]
+    third_ = 1 / 3
+    picked = [(bar * 4 + i * third_ * 2, 2.4 if i == 0 else 1.4, note(chords[bar % 8].split()[k]), 0.9 if i == 0 else 0.5) for bar in range(24) for i, k in enumerate((0, 2, 1, 3, 2, 1))]
+    clean = eq(s.pluckies(picked, "soft", -0.2, 0.5), ("peak", 260, -4, 0.8), ("high", 1100, 5, 0.7))
+    low = s.bass([(bar * 4, 3.8, note(chords[bar % 8].split()[0]), "") for bar in range(4, 24)], 3)
+    whistled = s.whistle([(b, n * 0.95, m) for b, n, m in tune(note("c5"), at=32) + tune(note("c5"), at=64)])
+    wail = s.pluckies([(b, n, note(m), 1) for b, n, m in ((48, 2, "c4"), (50, 2, "d#4"), (52, 3.5, "f4"), (56, 2, "d#4"), (58, 1, "c4"), (59, 1, "a#3"), (60, 3.8, "c4"), (80, 2, "g4"), (82, 2, "f4"), (84, 3.5, "d#4"), (88, 2, "c4"), (90, 2, "a#3"), (92, 3.8, "c4"))], "green", 0.3, 0.45, 2)
+    men = s.choir([(b, n, [m - 24, m - 17]) for b, n, m in tune(note("c5"), at=64)])
+    clean, wail = clean + echo(clean, s.beat * 2 / 3, 0.4) * 0.35, wail + echo(wail, s.beat * 4 / 3, 0.45) * 0.45
+    dry = d * 0.8 + low * 0.4 + clean + wail * 0.9 + whistled * 0.22
+    mix = dry + men * 0.4 + s.drone(note("c2"), 0.6, 6) * 0.55 + space(d * 0.5 + clean * 0.6 + wail * 0.9 + whistled * 0.4, 3.4, 2800, 73) * 0.5
+    return master(mix, -20)
+
+
+def ship_fight():
+    """A shanty for hauling something heavy, by people who would rather drown. Everything leans on the one."""
+    s = Song(84, 24, 72, down=4)  # C, as low as it goes and still has a tune in it
+    root = note("c2")
+    ask, answer, turn = "0 . . . . 0s 3s . . 5s . 3s", "0 . . . . 0s 6s . 5h 3s . -2s", "3 . . 5 . . 3 . . -2 . -2s"
+    heave, ho = "0 . . - - - 0 . . 3s . 5s", "7s . 6s 5s . 3s 0 . . . . ."
+    parts = s.riff(root, (0, 8), ask, answer, ask, turn, ask, answer, ask, turn, grid=12)
+    parts += carry(s, root, 8, "0 . 0s 0 . . 0 . 0s 0 . 3s", grid=12) + s.riff(root, (12, 4), heave, ho, heave, turn, grid=12)
+    parts += s.riff(root, (16, 4), "0 . . . . . . . . . . .", "3 . . . . . 5 . . . . .", "0 . . . . . . . . . . .", "-2 . . . . . -2 . . -2s . .", grid=12)
+    parts += s.riff(root, (20, 4), ask, answer, ask, turn, grid=12)
+    d, k = drummer(s, (range(0, 8), "X....xX.....", "...X.....X.o", "", KIT.open, "x..x..x..x.."),
+                   (range(8, 16), "X.x..xX..x..", "...X..o..X..", "", KIT.ride, "X.xx.xX.xx.x"),
+                   (range(16, 20), "X.....x.....", "......X.....", "", KIT.ride, "x..x..x..x.."),
+                   (range(20, 24), "X.x..xX..x.x", "...X.o...X.o", "", KIT.open, "x..x..x..x.."))
+    clang = s.track()
+    s.hits(clang, KIT.anvil, range(24), "...x.....x..", 0.22, -0.35)
+    third = 1 / 3
+    cry = [(0, 1, 12), (1, 2 * third, 15), (1 + 2 * third, third, 12), (2, 1.7, 10), (4, 2 * third, 12), (4 + 2 * third, third, 15), (5, 1, 17), (6, 1.8, 15, "b"),
+           (8, 1, 19), (9, 2 * third, 17), (9 + 2 * third, third, 15), (10, 1.7, 17, "b"), (12, 2 * third, 15), (12 + 2 * third, third, 12), (13, 1, 10), (14, 1.8, 12)]
+    solo = [(64, 3, 19, "b"), (67, 1, 17), (68, 1.6, 15), (70, 1.8, 17, "b"), (72, 2.6, 24, "b"), (75, 2 * third, 22), (75 + 2 * third, third, 19), (76, 1, 17), (77, 2 * third, 18), (77 + 2 * third, third, 17), (78, 1.8, 15)]
+    top = note("c4")
+    sung = [(n[0] + at, n[1], top + n[2], n[3] if len(n) > 3 else "s") for at, notes in ((8, cry[8:]), (48, cry), (0, solo), (80, cry)) for n in notes]
+    sung += [(*n, "s") for n in tune(note("c5"), at=32)]
+    return master(jam(s, parts, d, k, s.lead(sorted(sung), foot=24), room=0.5) + (clang + space(clang, 2.4, 4000, 93) * 0.6) * 0.35, -14)
+
+
 def rooftops_calm():
     """Trenchcoat, fedora, rain."""
     s = Song(158, 48, 41, swing=0.14)
@@ -970,7 +1019,7 @@ def foundry_fight():
     return master(eq(drums(d, k * 0.7, 0.3, 3), ("low", 70, -4, 0.7)) * 0.75 + band + alarm, -14)
 
 
-PIECES = {"Title": title, "ForestCalm": forest_calm, "ForestFight": forest_fight, "SuburbsCalm": suburbs_calm, "SuburbsFight": suburbs_fight, "YardCalm": yard_calm, "YardFight": yard_fight,
+PIECES = {"Title": title, "ForestCalm": forest_calm, "ForestFight": forest_fight, "SuburbsCalm": suburbs_calm, "SuburbsFight": suburbs_fight, "YardCalm": yard_calm, "YardFight": yard_fight, "ShipCalm": ship_calm, "ShipFight": ship_fight,
           "RooftopsCalm": rooftops_calm, "RooftopsFight": rooftops_fight, "FoundryCalm": foundry_calm, "FoundryFight": foundry_fight}
 
 

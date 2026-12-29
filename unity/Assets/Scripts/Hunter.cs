@@ -26,12 +26,14 @@ namespace PumpDump
             (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(0.5f, 53, 38), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
             // Head office, in robes: one with a knife, one with a clipboard. No guns: it was a nice evening out.
             (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
+            // The ship's crew: a sailor with a carbine, a deckhand with a pump gun.
+            (new(1.9f, 59.6f, 42), 1, 1), (new(2, 47.6f, 36), 0.6f, 4),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
@@ -46,6 +48,7 @@ namespace PumpDump
 
         static readonly string[] Shift = { "THIS ONE'S OUT OF HIS PACKAGING", "DID ANYBODY SIGN FOR HIM?", "THAT'S A RETURN", "I'M NOT LIFTING THAT", "HE'S NOT ON THE MANIFEST", "I'M OFF AT SIX", "MIND THE PARCELS" };
         static readonly string[] Loyal = { "LIE BACK DOWN, SIR", "WE HAD A REHEARSAL AND EVERYTHING", "FOR THE COMPANY!", "I'VE NEVER DONE THIS BIT BEFORE", "HR SAID THIS WAS SYMBOLIC" };
+        static readonly string[] Afloat = { "MAN OVERBOARD! WRONG WAY!", "WHO LET THE CARGO OUT?", "HE'S NOT TIED DOWN", "STOWAWAY!", "GET BACK IN YOUR BOX", "I GET SEASICK, DON'T MAKE ME RUN", "THE CAPTAIN LEFT IN THE GOOD BOAT", "THIS IS NOT A PASSENGER SHIP" };
         static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
 
         /// The last thing anybody shouted, and when, for the HUD.
@@ -72,7 +75,9 @@ namespace PumpDump
 
         /// Runs away, and needn't be dealt with.
         public bool Harmless => look == Clerk;
-        bool Staff => look >= Knifer;
+        bool Staff => look is Knifer or Clerk;
+        /// Bird shot, from close up.
+        bool Pelting => Neighbour || look == Deckhand;
         bool Neighbour => look is >= FirstNeighbour and < Association;
 
         public override bool Alive => deadFor < 0;
@@ -200,6 +205,7 @@ namespace PumpDump
             {
                 if (!alerted && look == Association) Shout(Official[number % Official.Length]);
                 if (!alerted && look is Docker or Fisherman) Shout(Shift[number % Shift.Length]);
+                if (!alerted && look is Sailor or Deckhand) Shout(Afloat[number % Afloat.Length]);
                 if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
                 alerted = true;
                 lastSeen = player.State.position;
@@ -236,7 +242,7 @@ namespace PumpDump
                     strafeTimer = StrafeTime * (0.7f + 0.6f * quirk);
                 }
                 if (!sees) wish = flat.magnitude > 60 ? Vector2.up : Vector2.zero;
-                else if (distance > (Neighbour ? KeepAway / 2 : KeepAway)) wish = Vector2.up;
+                else if (distance > (Pelting ? KeepAway / 2 : KeepAway)) wish = Vector2.up;
                 else if (distance < TooClose) wish = Vector2.down;
                 else wish = new Vector2(strafe, 0);
             }
@@ -319,6 +325,16 @@ namespace PumpDump
             state = Movement.Step(state, new MoveInput { wish = back ? Vector2.down * 0.4f : Vector2.zero, yaw = yaw }, Slowed(), dt);
         }
 
+        /// Thrown off their feet, and off their aim.
+        public void Stagger(Vector3 push)
+        {
+            if (!Alive) return;
+            state.velocity += push;
+            windup = -1;
+            cooldown = Mathf.Max(cooldown, 0.9f);
+            body.flinch = 1;
+        }
+
         /// One voice at a time, or nobody could read it. `over`: except this one.
         public static void Shout(string words, bool over = false)
         {
@@ -332,13 +348,13 @@ namespace PumpDump
             var chest = player.State.position + Vector3.up * 36;
             var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
             var way = (aim - muzzle).normalized;
-            if (!Neighbour) Slug.Fire(muzzle, way);
+            if (!Pelting) Slug.Fire(muzzle, way);
             else
                 for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife);
             body.kick = 1;
             Fx.I.Flash(muzzle, new Color(1, 0.6f, 0.25f), 420, 0.08f, 1.6f);
             Fx.I.Smoke(muzzle, 12);
-            Sfx.At(Neighbour ? "Shotgun" : "Rifle", muzzle);
+            Sfx.At(Pelting ? "Shotgun" : "Rifle", muzzle);
         }
 
         void Update()

@@ -89,7 +89,7 @@ namespace PumpDump
 
         public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
         {
-            (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "Only comes out for board meetings. Hits much harder and reaches further, in a wider arc."),
+            (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "For board meetings. Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),
             (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),

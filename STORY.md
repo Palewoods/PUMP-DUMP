@@ -52,7 +52,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Ritual knife | The Forest, in your own chest |
 | Shotgun | The Suburbs, on a front lawn |
 | Revolver | The Yard, by the gatekeeper's hut |
-| Galil | The Rooftops, on the way up |
+| Galil | The Ship, in an open container near the bow |
 | Rocket launcher | The Foundry, at the edge of the pit |
 
 ## Opening: The Ritual
@@ -91,7 +91,20 @@ Morrow Freight's own rail yard, in the last hour of sun before a storm. Past the
 deliveries, the shed; the deceased, wait here) and the board that counts the days without an escape. You learn what's in
 the containers: people, in canvas, strapped four to a pallet, each with a label. The handlers aren't cruel about it.
 They're on shift. Through the stacks, under the crane, along the trains, and into the shed where parcels are sorted into
-inbound and returns. The way out is the tunnel the trains leave by.
+inbound and returns. The lines stop at the quay, where the *Good Morrow* is tied up with steam up. Tom Morrow is already
+aboard. You go up the gangway after them.
+
+## Level 4: The Ship
+
+The *Good Morrow, Out of Reach*: Morrow Freight's container ship, in the worst storm of the year, with you on it and not on
+the manifest. You start at the bow and the wheel is at the other end. Between the two: stacks of containers with lanes
+through them, an open hold with dozens of people strapped upright in it that the crew have been told not to count, the
+ship's crane, and the crew's quarters. The crew are sailors and deckhands, wet, underpaid and only just told what the cargo is.
+
+Lightning first, then the thunder, and with every clap the ship is knocked sideways: everybody aboard is thrown, you
+included, and nobody shoots straight. Tom Morrow is on the loudspeakers throughout, reading out reminders. There is one
+lifeboat. There was one lifeboat: the other's hooks are empty, under a sign that says RESERVED FOR MR T. MORROW.
+Nobody is at the wheel when you get there, though somebody's hand still is.
 
 ## The other levels
 
@@ -99,12 +112,11 @@ These are getting new maps, one at a time.
 
 | Level | What it is in the story |
 |---|---|
-| The Rooftops | Morrow's city. Every shop on the street is theirs. You climb the clock tower to see where the train went. |
+| The Rooftops | Morrow's city. Every shop on the street is theirs. You steered the ship into it. You climb the clock tower to see where Tom Morrow went. |
 | The Foundry | Disposals. Where the ones that didn't wake up go. The "dump". |
 
 ## After that (ideas, pick any)
 
-- **The Ship.** Where the containers come from. Tight corridors, then open deck in a storm.
 - **The Hospital.** Morrow's clean, public face. Upstairs is spotless, downstairs isn't.
 - **Head Office.** A tower, floor by floor: post room, accounts, human resources, the board.
 - **Tom Morrow's last meeting.** They've had the procedure done on themself, by people who were in a hurry.

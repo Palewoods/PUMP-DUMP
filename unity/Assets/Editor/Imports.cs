@@ -65,7 +65,7 @@ namespace PumpDump.EditorTools
             m.importCameras = m.importLights = false;
             m.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             // With no rig at all, people and the heart come in as plain meshes that can't bend.
-            var soft = System.Text.RegularExpressions.Regex.IsMatch(assetPath, "/(Hunter.|Devout.|Morrow|Zombie|Heart)[.]fbx$");
+            var soft = System.Text.RegularExpressions.Regex.IsMatch(assetPath, "/(Hunter.|Devout.|Sailor|Deckhand|Morrow|Zombie|Heart)[.]fbx$");
             m.animationType = soft ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             m.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             m.globalScale = 1;

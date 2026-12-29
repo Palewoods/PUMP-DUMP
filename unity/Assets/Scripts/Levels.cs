@@ -27,7 +27,8 @@ namespace PumpDump
         public Vector3 spawn;
         public Vector3? exit;
         /// Who they are, as the kit lists them: 0-3 the firm's hunters (butcher, soldier, docker, fisherman; null for a mix),
-        /// 4-6 neighbours, 7 the association, 8 and 9 the staff in their robes: one with a knife, one with a clipboard, who runs.
+        /// 4-6 neighbours, 7 the association, 8 and 9 the staff in their robes: one with a knife, one with a clipboard, who runs;
+        /// 10 a sailor, 11 a deckhand.
         public int[] looks;
         /// The way out is open from the start: nobody here has to die.
         public bool flee;
@@ -36,6 +37,12 @@ namespace PumpDump
         public (WeaponKind gun, Vector3 at)[] guns = { };
         public Mood mood;
         public System.Action<LevelBuilder> build;
+        /// What stands at the way out, what you're told once it's open, and what it says when you've taken it.
+        public string way = "ExitPad", leave = "THEY'RE ALL DEAD. GET OUT", done = "YOU GOT OUT";
+        /// The loudspeakers: how far along each announcement comes, and what it says.
+        public (float z, string words)[] calls = { };
+        /// Rain, lightning, and a floor that jumps with the thunder.
+        public bool storm;
     }
 
     /// The levels. Kill every hunter and the exit lights up; reach it to clear the level. Training is a
@@ -45,6 +52,8 @@ namespace PumpDump
         public const int Training = 0, Forest = 1;
         /// The middle of the altar's foot.
         public static readonly Vector3 Altar = V(0, 0, 150);
+        /// The steering wheel's foot, as the levels are drawn (-Z ahead).
+        static readonly Vector3 Helm = new(0, 360, -5690);
         const float PitDepth = 320, Catwalk = 384, TowerHeight = 1300;
 
         /// The west roofs on the way up to the clock tower, each a jump higher: from z, to z, height.
@@ -72,7 +81,7 @@ namespace PumpDump
             new()
             {
                 name = "THE FOREST", air = "Night", toll = "STAFF LET GO", blurb = "You died an hour ago. It didn't take. Forty people from head office are about to regret the catering.",
-                spawn = V(0, 1, 78), exit = V(0, 0, -6700),
+                spawn = V(0, 1, 78), exit = V(0, 0, -6700), leave = "NOBODY LEFT WHO'LL TRY IT. GET OUT",
                 hunters = new[]
                 {
                     V(-52, 0, 182), V(54, 0, 174), V(57, 0, 122), V(-58, 0, 128), V(-120, 0, 40), V(128, 0, 46), V(262, 0, -60), V(-160, 0, -150), V(150, 0, -330),
@@ -107,14 +116,14 @@ namespace PumpDump
             },
             new()
             {
-                name = "THE YARD", toll = "HANDLERS KILLED", blurb = "Where the company sends its parcels from. The parcels are breathing.",
-                spawn = V(0, 1, 1000), exit = V(0, 0, -7420),
+                name = "THE YARD", toll = "HANDLERS KILLED", blurb = "Where the company sends its parcels from. The parcels are breathing. Tom Morrow is leaving by sea.",
+                spawn = V(0, 1, 1000), exit = V(0, 0, -7400), leave = "SHE'S CASTING OFF. GET ABOARD", done = "YOU MADE THE BOAT",
                 hunters = new[]
                 {
                     V(-90, 0, -340), V(130, 0, -430), V(60, 0, -1150), V(-700, 0, -1000), V(1030, 204, -800), V(-1010, 204, -1560), V(-200, 0, -2250), V(1050, 0, -2050),
                     V(-225, 0, -3300), V(675, 0, -3150), V(0, 300, -3900), V(-675, 0, -4400), V(450, 158, -4300),
                     V(-560, 64, -5700), V(400, 64, -5900), V(-400, 64, -6350), V(560, 64, -6400),
-                    V(-120, 0, -7060), V(560, 0, -7200), V(90, 0, -7330),
+                    V(-120, 0, -7070), V(560, 0, -7200), V(90, 0, -7330),
                 },
                 looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2 },
                 guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
@@ -127,7 +136,35 @@ namespace PumpDump
             },
             new()
             {
-                name = "THE ROOFTOPS", blurb = "A city block at night. The way out is the top of the clock tower.",
+                name = "THE SHIP", air = "Storm", toll = "CREW KILLED", blurb = "The Good Morrow, bound for wherever Tom Morrow is going. You're not on the manifest. Fight your way to the wheel.",
+                spawn = V(0, 1, 1010), exit = V(Helm.x, Helm.y, Helm.z), way = "Helm", leave = "NOBODY'S STEERING. TAKE THE WHEEL", done = "THE SHIP IS YOURS", storm = true,
+                hunters = new[]
+                {
+                    V(-330, 0, 330), V(260, 0, 250), V(60, 0, -60), V(-600, 204, -330), V(200, 204, -400), V(-250, 0, -640), V(690, 0, -640), V(820, 0, -1100), V(-120, 0, -1000), V(300, 0, -1240), V(-150, 0, -1600), V(60, 0, -1950),
+                    V(-120, -360, -2730), V(300, -360, -2730), V(-300, 0, -2850), V(-380, -360, -3080), V(300, -360, -3400),
+                    V(-200, 0, -3780), V(300, 0, -4200), V(-150, 0, -4500), V(-300, 102, -4560), V(-100, 8, -4960), V(30, 0, -5200), V(-820, 0, -5000),
+                    V(-200, 0, -5800), V(200, 0, -6300), V(250, 180, -5800), V(-200, 180, -5760), V(-250, 360, -6250), V(-300, 360, -5800), V(300, 360, -5700),
+                },
+                looks = new[] { 11, 10, 11, 10, 10, 11, 10, 10, 11, 11, 10, 11, 11, 10, 10, 11, 11, 11, 10, 11, 10, 11, 11, 10, 11, 10, 11, 10, 10, 11, 10 },
+                guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
+                calls = new[]
+                {
+                    (0f, "GOOD EVENING, CREW. TOM MORROW HERE. WE SEEM TO HAVE BROUGHT HIM WITH US"),
+                    (1500f, "A REMINDER THAT CARGO IS NOT TO BE ENGAGED IN CONVERSATION"),
+                    (2900f, "IF YOU ARE IN THE HOLD, PLEASE DON'T COUNT THEM. WE'VE HAD COMPLAINTS"),
+                    (4200f, "OVERTIME IS NOT PAID FOR DYING. IT'S IN THE HANDBOOK"),
+                    (5450f, "THERE IS ONE LIFEBOAT. THERE WAS ONE LIFEBOAT. GOODNIGHT, EVERYBODY"),
+                },
+                mood = new Mood
+                {
+                    fog = new(0.13f, 0.16f, 0.19f), top = new(0.025f, 0.032f, 0.045f), cloud = new(0.17f, 0.2f, 0.25f), sun = new(0.62f, 0.74f, 0.92f), sunPower = 1.7f, sunWay = V(-0.4f, -1, -0.5f),
+                    sky = new(0.42f, 0.49f, 0.58f), ground = new(0.17f, 0.185f, 0.2f), lamp = new(1, 0.78f, 0.52f), lampPower = 6.5f, hands = new(0.85f, 0.9f, 1), wet = 1,
+                },
+                build = BuildShip,
+            },
+            new()
+            {
+                name = "THE ROOFTOPS", blurb = "You parked the ship in the middle of the city. Nobody has complained yet. The way out is the top of the clock tower.",
                 spawn = V(0, 1, 700), exit = V(0, TowerHeight + 10, -6600),
                 hunters = new[]
                 {
@@ -135,7 +172,6 @@ namespace PumpDump
                     V(-900, 810, -4300), V(1000, 430, -200), V(1000, 710, -3000), V(1000, 610, -6200), V(-1200, 950, -5400),
                 },
                 looks = new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-                guns = new[] { (WeaponKind.Rifle, V(-1000, WestRoofs[1].height + 10, -900)) },
                 mood = new Mood
                 {
                     fog = new(0.11f, 0.13f, 0.24f), top = new(0.015f, 0.02f, 0.06f), cloud = new(0.2f, 0.22f, 0.36f), sun = new(0.6f, 0.72f, 1), sunPower = 1.5f, sunWay = V(-0.3f, -1, 0.35f),
@@ -175,7 +211,7 @@ namespace PumpDump
         {
             var b = new LevelBuilder(root);
             All[index].build(b);
-            if (All[index].exit is { } exit) b.Model("ExitPad", exit);
+            if (All[index].exit is { } exit) b.Model(All[index].way, exit);
             b.Finish();
             return b;
         }
@@ -461,7 +497,7 @@ namespace PumpDump
 
             // What it all stands on, and what hems it in: warehouses, and between them a wall with more of the same behind.
             b.Box(V(-edge - 900, -16, gate + 20), V(edge + 900, 0, stones), Surface.Asphalt, Surface.Asphalt, false);
-            b.Box(V(-edge - 900, -16, stones), V(edge + 900, 0, end - 700), Surface.Ballast, Surface.Ballast, false);
+            b.Box(V(-edge - 900, -16, stones), V(edge + 900, 0, end), Surface.Ballast, Surface.Ballast, false);
             void Side(int s, float from, float to, float height, int seed)
             {
                 if (height > 0)
@@ -527,7 +563,7 @@ namespace PumpDump
 
             // The sidings: five roads, and trains you can run along the top of.
             foreach (var x in new[] { -900, -450, 0, 450, 900 })
-                for (var z = stones - 130; z > (x == 0 ? end + 200 : -4950); z -= 240) b.Model("Track", V(x, 0, z), 90);
+                for (var z = stones - 130; z > (x == 0 ? -6900 : -4950); z -= 240) b.Model("Track", V(x, 0, z), 90);
             b.Wagon("Boxcar", -900, -3400, 150);
             b.Wagon("Boxcar", -900, -4560, 150, 80, true);
             b.Wagon("Flatcar", -450, -3560, 56, 59);
@@ -618,7 +654,7 @@ namespace PumpDump
             }
             b.Wagon("Boxcar", 0, -5990, 150);
 
-            // The way out: round the back, to where the line goes into the hill.
+            // The way out: the quay. The lines stop, and she's tied up at the end of them with steam up.
             Cargo(-300, -6900);
             Cargo(-390, -6890, 170);
             Cargo(420, -7180, 200);
@@ -627,24 +663,272 @@ namespace PumpDump
             b.Containers(-1080, -6350, 2, 0);
             b.Containers(1120, -5700, 2, 2);
             b.Containers(1060, -6480, 1, 3);
-            foreach (var (x, y, z, size) in new[] { (260, 0, -6960, 64), (324, 0, -6980, 48), (-180, 0, -7240, 64), (-1000, 0, -5500, 64), (1000, 0, -6100, 64), (-1330, 0, -6000, 80) }) b.Crate(x, y, z, size);
+            foreach (var (x, y, z, size) in new[] { (260, 0, -6960, 64), (324, 0, -6980, 48), (-180, 0, -7140, 64), (-1000, 0, -5500, 64), (1000, 0, -6100, 64), (-1330, 0, -6000, 80) }) b.Crate(x, y, z, size);
             b.Lamp(-210, -6980, 260);
             b.Lamp(-1130, -5750, 260);
             b.Lamp(1300, -6050, 260);
+            const float ship = end - 330, rail = 470;
+            b.Trim(V(-edge - 900, 0, -7230), V(edge + 900, 1, end), Surface.Concrete, Surface.Concrete);
+            b.Box(V(-edge - 900, -300, end + 30), V(edge + 900, 3, end - 6), Surface.Concrete, Surface.Hazard, false);
+            b.Box(V(-70, 0, -7010), V(70, 40, -7040), Surface.Plates, Surface.Hazard);
+            b.Sea(V(-6500, -120, end + 20), V(6500, -120, end - 4200), 0.12f, 0, Vector4.zero);
+            foreach (var x in new[] { -1150, -480, 480, 1150 }) b.Thing("Bitts", V(x, 0, end + 60), new(84, 40, 38), 180);
+            b.Model("Gangway", V(0, 0, end + 4), 180);
+            b.Picture("Door", V(0, 246, ship), Vector3.back, 72);
+            b.lamps.Add(V(0, 330, ship + 40));
+            // The Good Morrow, side on: what you can see of her.
+            b.Box(V(-3400, -300, ship), V(2700, rail, ship - 1500), Surface.Hull, Surface.Deck, false);
+            b.Trim(V(-3400, rail - 30, ship + 7), V(2700, rail - 18, ship), Surface.Hull, Surface.Hull);
+            b.Trim(V(-3400, rail, ship + 5), V(2700, rail + 6, ship - 20), Surface.Planks, Surface.Planks);
+            for (var x = -3300; x < 2700; x += 220) b.Picture(x / 20 % 3 == 0 ? "WindowDark" : "WindowLit", V(x, 330, ship), Vector3.back, 34);
+            b.Model("Nameplate", V(-760, 230, ship + 4), 180, 1.3f);
+            for (var x = -2900; x < 1500; x += 500)
+                for (int k = 0, tall = 1 + random.Next(4); k < tall; k++) b.Model("Container" + new[] { "Red", "Blue", "Green", "Ochre" }[random.Next(4)], V(x, rail + 102 * k, ship - 110), k % 2 * 180 + 90);
+            foreach (var (x0, x1, low, high) in new[] { (1560f, 2560f, 0f, 180f), (1600f, 2520f, 180f, 360f), (1680f, 2060f, 360f, 520f) })
+            {
+                b.Trim(V(x0, rail + low, ship - 30), V(x1, rail + high, ship - 1000), Surface.Cabin, Surface.Deck);
+                b.Trim(V(x0 - 14, rail + high - 8, ship - 16), V(x1 + 14, rail + high, ship - 1000), Surface.Hull, Surface.Hull);
+                for (var x = x0 + 60; x < x1; x += 120) b.Picture("WindowLit", V(x, rail + low + 96, ship - 30), Vector3.back, 44);
+            }
+            b.Model("Funnel", V(2300, rail + 360, ship - 300), 180);
+            b.Model("Lifeboat", V(2320, rail + 360, ship - 60), 90);
+            b.Solid(V(-edge - 200, 0, end - 6), V(edge + 200, 1800, end - 60));
+        }
+
+        /// Half her width, where the bow starts to narrow and how long it takes, where the hold is, the house, and the stern.
+        const float Beam = 900, Shoulder = 500, Prow = 920, HoldFrom = -2050, HoldTo = -3650, Deep = 360, House = -5500, HouseEnd = -6600, Stern = -7150, Storey = 180;
+
+        /// The Good Morrow, bow to stern: the foredeck, stacks of containers, down through an open hold and up again, under
+        /// her crane, more stacks, and up through the crew's quarters to the wheel.
+        static void BuildShip(LevelBuilder b)
+        {
+            const float side = 640;
+            b.Sea(V(-7000, -420, 5200), V(7000, -420, -11500), 1, 330, new Vector4(Beam, -Shoulder, Prow, -Stern));
+
+            // The hull, solid but for the hold.
+            b.Box(V(-Beam, -520, Shoulder), V(Beam, 0, HoldFrom), Surface.Hull, Surface.Deck, false);
+            b.Box(V(-Beam, -520, HoldTo), V(Beam, 0, Stern), Surface.Hull, Surface.Deck, false);
+            foreach (var s in new[] { -1, 1 }) b.Box(V(s * side, -520, HoldFrom), V(s * Beam, 0, HoldTo), Surface.Hull, Surface.Deck, false);
+            b.Box(V(-side, -520, HoldFrom), V(side, -Deep, HoldTo), Surface.Hull, Surface.Deck, false);
+            b.Bow(Beam, Shoulder, Prow, -520, 46);
             foreach (var s in new[] { -1, 1 })
             {
-                b.Box(V(s * 150, 0, end), V(s * (edge + 700), 560, end - 700), Surface.Brick, Surface.Grass);
-                b.Trim(V(s * 142, 0, end + 14), V(s * 190, 262, end - 10), Surface.Concrete, Surface.Concrete, true);
-                for (var x = 480; x < edge; x += 420) b.Trim(V(s * (x - 30), 0, end + 26), V(s * (x + 30), 500, end), Surface.Brick, Surface.Concrete, true);
-                b.Hang(V(s * 120, 222, end - 60));
+                b.Box(V(s * (Beam - 14), 0, Shoulder), V(s * Beam, 46, Stern), Surface.Hull, Surface.Hull, false);
+                b.Trim(V(s * (Beam - 20), 46, Shoulder), V(s * (Beam + 5), 51, Stern), Surface.Planks, Surface.Planks);
+                b.Trim(V(s * Beam, -28, Shoulder), V(s * (Beam + 7), -16, Stern), Surface.Hull, Surface.Hull);
+                for (var z = Shoulder - 60; z > Stern; z -= 160) b.Trim(V(s * (Beam - 34), 0, z + 3), V(s * (Beam - 14), 40, z - 3), Surface.Hull, Surface.Hull);
+                b.Solid(V(s * Beam, 0, Shoulder), V(s * (Beam + 60), 2200, Stern));
+                // Where it's safe to walk, somebody thought.
+                b.Trim(V(s * 742, 0, -90), V(s * 748, 0.7f, House), Surface.Hazard, Surface.Hazard);
             }
-            b.Box(V(-150, 240, end), V(150, 560, end - 700), Surface.Brick, Surface.Grass, false);
-            b.Trim(V(-196, 240, end + 18), V(196, 284, end - 10), Surface.Concrete, Surface.Concrete);
-            b.Trim(V(-edge, 540, end + 16), V(edge, 566, end - 20), Surface.Concrete, Surface.Concrete);
-            b.Box(V(-150, 0, end - 420), V(150, 240, end - 440), Surface.Concrete);
-            b.Picture("Shutter", V(0, 112, end - 420), Vector3.back, 296);
-            b.Solid(V(-edge - 200, 560, end - 60), V(edge + 200, 1600, end - 100));
-            for (var x = -1700f; x < 1800; x += 240) b.Model("Pine", V(x + Some(-60, 60), 556, end - Some(150, 500)), Some(0, 360), Some(0.9f, 1.4f));
+            b.Box(V(-Beam, 0, Stern), V(Beam, 46, Stern - 14), Surface.Hull, Surface.Hull, false);
+            b.Solid(V(-Beam, 0, Stern), V(Beam, 2200, Stern - 60));
+
+            // The foredeck, and the wall that keeps the sea off the cargo.
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Thing("Windlass", V(s * 270, 0, 800), new(236, 84, 96));
+                b.Thing("Bitts", V(s * 640, 0, 640), new(84, 40, 38), 90);
+                b.Thing("Bitts", V(s * 790, 0, 330), new(84, 40, 38), 90);
+                b.Thing("Cowl", V(s * 420, 0, 430), new(34, 92, 34), 180);
+                for (var k = 0; k < 6; k++) // swept back from the middle
+                {
+                    float x = 130 + 100 * k, z = 190 - 22 * k;
+                    b.Box(V(s * x, 0, z + 6), V(s * (x + 100), 104, z - 6), Surface.Hull, Surface.Hull);
+                    b.Trim(V(s * x, 104, z + 9), V(s * (x + 100), 109, z - 9), Surface.Hazard, Surface.Hazard);
+                    b.Trim(V(s * (x + 96), 0, z - 6), V(s * (x + 100), 90, z - 40), Surface.Hull, Surface.Hull);
+                }
+            }
+            b.Model("Foremast", V(0, 0, 420), 180);
+            b.Solid(V(-24, 0, 444), V(24, 660, 396), true);
+            b.lamps.Add(V(0, 396, 380));
+            b.lamps.Add(V(0, 560, 380));
+
+            // The cargo. Across a bay, a figure is how many high, c one that's open at both ends, and a dot a way through.
+            var bays = 0;
+            void Bay(float z, string stacks)
+            {
+                bays++;
+                for (var i = 0; i < stacks.Length; i++)
+                {
+                    float x = (i - (stacks.Length - 1) / 2) * 100;
+                    if (stacks[i] == 'c') b.Carriage(x, z);
+                    else if (stacks[i] != '.') b.Containers(x, z, stacks[i] - '0', (i * 3 + bays) % 4);
+                }
+                // What it's all lashed down to.
+                foreach (var end in new[] { z + 250, z - 250 }) b.Trim(V(-750, 0, end + 6), V(750, 3, end - 6), Surface.Plates, Surface.Plates);
+            }
+            Bay(-330, ".233.1c..233.2.");
+            Bay(-930, "23.c33.1..3c.21");
+            Bay(-1530, ".3321..33.c.331");
+            Bay(-4500, "3.c21..33.1.c32");
+            Bay(-5090, ".33..3c..2.321.");
+            foreach (var (x, y, z, size) in new[]
+            {
+                (-300, 0, -200, 64), (-300, 0, -262, 48), (60, 0, -480, 64), (-690, 0, -640, 64), (110, 0, -1090, 64), (110, 0, -1026, 48), (-120, 0, -760, 64), (470, 0, -1230, 64), (-250, 0, -1880, 80), (-170, 0, -1890, 64), (610, 0, -1920, 64),
+                (-560, -360, -2830, 64), (-200, -360, -2170, 64), (-196, -296, -2170, 48), (160, -360, -2860, 80), (580, -360, -2790, 64), (-640, 0, -3790, 64), (560, 0, -3800, 80), (-100, 0, -4180, 64), (-560, 0, -4640, 48), (-290, 0, -4960, 64), (120, 0, -5240, 64), (700, 0, -5160, 64),
+            }) b.Crate(x, y, z, size);
+            void Cargo(float x, float y, float z, float yaw) => b.Thing("Cargo", V(x, y, z), new(50, 84, 48), yaw);
+            Cargo(330, 0, -1880, 170);
+            Cargo(400, 0, -1870, 190);
+            Cargo(-420, 0, -4960, 165);
+
+            // The hold: three of its covers are off and one has fallen in. Forty, standing, and nobody has been down to look.
+            foreach (var z in new[] { HoldFrom + 7, HoldTo - 7 }) b.Trim(V(-side - 14, 0, z + 7), V(side + 14, 9, z - 7), Surface.Hazard, Surface.Hazard);
+            foreach (var s in new[] { -1, 1 }) b.Trim(V(s * side, 0, HoldFrom), V(s * (side + 14), 9, HoldTo), Surface.Hazard, Surface.Hazard);
+            b.Slope(V(-430, -Deep, HoldFrom - 700), V(-430, 0, HoldFrom), 220, Surface.Deck);
+            b.Slope(V(430, -Deep, HoldTo + 700), V(430, 0, HoldTo), 220, Surface.Deck);
+            b.Box(V(-side, -18, -2790), V(side, 0, -2910), Surface.Plates, Surface.Grating, false);
+            foreach (var s in new[] { -1, 1 })
+            {
+                foreach (var z in new[] { -2796, -2904 }) b.Trim(V(-side, 0, z + 2), V(side, 5, z - 2), Surface.Plates, Surface.Plates);
+                b.Pillar(s * 200, -Deep, -2850, Deep - 18);
+                for (var z = HoldFrom - 100; z > HoldTo; z -= 200) b.Trim(V(s * (side - 16), -Deep, z + 6), V(s * side, 0, z - 6), Surface.Hull, Surface.Hull);
+                foreach (var z in new[] { -2300, -3300 }) b.Hang(V(s * 600, -70, z));
+                b.Hang(V(s * 330, -22, -2850));
+            }
+            foreach (var (x, z, count) in new[] { (-60, -2420, 2), (40, -2420, 3), (140, -2420, 1), (330, -2420, 3), (570, -2420, 2), (-570, -3290, 3), (-470, -3290, 1), (-270, -3290, 2), (0, -3290, 3), (100, -3290, 2) }) b.Containers(x, z, count, Mathf.Abs(x / 10 + count) % 4, false, -Deep);
+            foreach (var (x, z, yaw) in new[] { (230, -2290, 180), (236, -2360, 172), (224, -2440, 187), (232, -2520, 180), (460, -2300, 200), (466, -2420, 175), (-160, -3150, 180), (-150, -3230, 168), (-166, -3320, 184), (-80, -3420, 180), (-370, -3200, 192), (-376, -3300, 180), (200, -3480, 178), (-240, -2700, 150) }) Cargo(x, -Deep, z, yaw);
+            foreach (var s in new[] { -1, 1 }) b.Pillar(s * 130, 0, HoldFrom + 40, 200);
+            b.Trim(V(-140, 200, HoldFrom + 46), V(140, 212, HoldFrom + 34), Surface.Plates, Surface.Plates);
+            b.Model("SignHold", V(0, 200, HoldFrom + 40), 180, 1.2f);
+
+            // Her crane, with a load still on it.
+            const float crane = -3990;
+            b.Model("Crane", V(0, 0, crane));
+            b.Solid(V(-860, 640, crane + 60), V(860, 720, crane - 60), true);
+            b.Solid(V(264, 140, crane + 66), V(396, 380, crane - 66));
+            foreach (var s in new[] { -1, 1 })
+            {
+                foreach (var z in new[] { crane + 118, crane - 118 }) b.Solid(V(s * 850, 0, z + 26), V(s * 790, 620, z - 26), true);
+                b.Trim(V(s * 814, 0, HoldTo - 30), V(s * 826, 5, House + 40), Surface.Plates, Surface.Plates);
+            }
+            foreach (var (x, z) in new[] { (-866, -40), (866, -640), (-866, -1240), (866, -1840), (-866, -2700), (866, -3300), (-866, -4300), (866, -4800), (-866, -5380) }) b.Lamp(x, z, 230);
+            foreach (var (x, z) in new[] { (-700, -1840), (700, -3730), (690, -4210) }) b.Thing("Cowl", V(x, 0, z), new(34, 92, 34), x < 0 ? 150 : 200);
+
+            BuildHouse(b);
+        }
+
+        /// Where the crew live, and on top of it the bridge. Two floors indoors, with a stair at the back of each.
+        static void BuildHouse(LevelBuilder b)
+        {
+            const float wide = 620, wall = 14, front = House, back = HouseEnd, middle = -6000, foot = -6110, head = -6410, bridge = 2 * Storey, bridgeEnd = -5960;
+            // Walls with doorways in them: each (from, to), 118 high.
+            void Wall(float z, float y, float high, params (float from, float to)[] doors)
+            {
+                var x = -wide;
+                foreach (var (from, to) in doors)
+                {
+                    b.Box(V(x, y, z), V(from, y + high, z - wall), Surface.Cabin, Surface.Cabin, false);
+                    b.Box(V(from, y + 118, z), V(to, y + high, z - wall), Surface.Cabin, Surface.Cabin, false);
+                    foreach (var jamb in new[] { from, to }) b.Trim(V(jamb - 4, y, z + 3), V(jamb + 4, y + 122, z - wall - 3), Surface.Hull, Surface.Hull);
+                    b.Trim(V(from, y + 116, z + 3), V(to, y + 122, z - wall - 3), Surface.Hull, Surface.Hull);
+                    x = to;
+                }
+                b.Box(V(x, y, z), V(wide, y + high, z - wall), Surface.Cabin, Surface.Cabin, false);
+            }
+            // A floor above `y`, with a hole for the stair, and the stair.
+            void Stair(float x0, float x1, float y)
+            {
+                float low = y + Storey - 14, high = y + Storey;
+                b.Box(V(-wide - 16, low, front + 16), V(wide + 16, high, foot), Surface.Cabin, y > 0 ? Surface.Deck : Surface.Planks, false);
+                b.Box(V(-wide - 16, low, head), V(wide + 16, high, back - 16), Surface.Cabin, y > 0 ? Surface.Deck : Surface.Planks, false);
+                b.Box(V(-wide - 16, low, foot), V(x0, high, head), Surface.Cabin, y > 0 ? Surface.Deck : Surface.Planks, false);
+                b.Box(V(x1, low, foot), V(wide + 16, high, head), Surface.Cabin, y > 0 ? Surface.Deck : Surface.Planks, false);
+                for (var k = 0; k < 10; k++)
+                    b.Box(V(x0, y, foot - 30 * k), V(x1, y + 18 * (k + 1), foot - 30 * (k + 1)), Surface.Cabin, Surface.Grating, false);
+                foreach (var x in new[] { x0, x1 }) // a rail round the hole
+                {
+                    b.Trim(V(x - 2, high + 36, foot), V(x + 2, high + 40, head), Surface.Plates, Surface.Plates);
+                    for (var z = foot; z >= head; z -= 90) b.Trim(V(x - 2, high, z + 2), V(x + 2, high + 36, z - 2), Surface.Plates, Surface.Plates);
+                }
+                b.Trim(V(x0, high + 36, foot + 2), V(x1, high + 40, foot - 2), Surface.Plates, Surface.Plates);
+            }
+            Stair(380, 580, 0);
+            Stair(-580, -380, Storey);
+            for (var k = 0; k < 2; k++)
+            {
+                var y = k * Storey;
+                if (k == 0) Wall(front, y, Storey - 14, (-440, -340), (-60, 60), (340, 440));
+                else Wall(front, y, Storey - 14);
+                Wall(middle, y, Storey - 14, (-340, -230), (230, 340));
+                Wall(back + wall, y, Storey - 14);
+                foreach (var s in new[] { -1, 1 })
+                {
+                    b.Box(V(s * wide, y, front), V(s * (wide - wall), y + Storey - 14, back), Surface.Cabin, Surface.Cabin, false);
+                    b.Trim(V(s * (wide + 16), y + Storey - 20, front + 18), V(s * (wide + 20), y + Storey + 3, back - 18), Surface.Hull, Surface.Hull);
+                    for (var z = front - 110; z > back; z -= 170) b.Picture((Mathf.RoundToInt(z) / 10 + k) % 3 == 0 ? "WindowDark" : "WindowLit", V(s * wide, y + 96, z), Vector3.right * s, 44);
+                    for (var x = 130; x < wide; x += 100)
+                        if (k == 1 || x is > 460 or < 300) b.Picture((x / 10 + k) % 4 == 0 ? "WindowDark" : "WindowLit", V(s * x, y + 96, front), Vector3.back, 44);
+                }
+                b.Trim(V(-wide - 20, y + Storey - 20, front + 20), V(wide + 20, y + Storey + 3, front + 16), Surface.Hull, Surface.Hull);
+            }
+            // Nobody gets round the sides of it.
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * wide, 0, back + 60), V(s * (Beam - 14), Storey - 14, back + 46), Surface.Cabin, Surface.Cabin, false);
+                b.Solid(V(s * (wide + 16), Storey - 14, back + 60), V(s * Beam, 2200, back + 46));
+                b.Picture("Door", V(s * 760, 62, back + 60), Vector3.back, 66);
+                b.Model("Lifebuoy", V(s * 240, 72, front + 1), 180);
+                b.Model("Lifebuoy", V(s * 850, 90, back + 61), 180);
+            }
+            b.Model("SignBridge", V(0, 182, front + 24), 180);
+            b.Model("Nameplate", V(0, 300, front + 3), 180, 0.6f);
+
+            // The mess, and the bunks over it.
+            foreach (var (x, z) in new[] { (-330, -5700), (-130, -5700), (130, -5700), (330, -5700), (-330, -5880), (330, -5880) })
+            {
+                b.Box(V(x - 60, 26, z + 17), V(x + 60, 32, z - 17), Surface.Planks, Surface.Planks, false);
+                b.Box(V(x - 6, 0, z + 6), V(x + 6, 26, z - 6), Surface.Plates, Surface.Plates, false);
+                foreach (var s in new[] { -1, 1 }) b.Box(V(x - 56, 0, z + s * 34 + 6), V(x + 56, 16, z + s * 34 - 6), Surface.Plates, Surface.Planks, false);
+            }
+            b.Containers(-300, -6300, 1, 2);
+            b.Crate(-120, 0, -6480, 64);
+            b.Crate(120, 0, -6130, 64);
+            b.Thing("Barrel", V(-560, 0, -6100), new(30, 46, 30), 40);
+            b.Thing("Barrel", V(560, 0, -5560), new(30, 46, 30), 200);
+            foreach (var s in new[] { -1, 1 })
+                foreach (var x in new[] { 150, 330, 510 })
+                    foreach (var y in new[] { Storey + 14, Storey + 74 })
+                    {
+                        b.Box(V(s * x - 20, y, front - 24), V(s * x + 20, y + 6, front - 104), Surface.Plates, Surface.Planks, false);
+                        b.Trim(V(s * x - 18, y + 6, front - 26), V(s * x + 18, y + 12, front - 100), Surface.Concrete, Surface.Concrete);
+                        foreach (var z in new[] { front - 24, front - 104 }) b.Trim(V(s * x - 22, Storey, z + 2), V(s * x - 18, Storey + 90, z - 2), Surface.Plates, Surface.Plates);
+                    }
+            b.Box(V(-7, Storey, middle - wall), V(7, bridge - 14, back + wall), Surface.Cabin, Surface.Cabin, false);
+            b.Crate(200, Storey, -6200, 48);
+            b.Crate(-120, Storey, -6480, 64);
+            foreach (var (x, y, z) in new[] { (-200, 160, -5780), (200, 160, -5780), (0, 160, -6300), (480, 160, -5560), (0, 340, -5780), (300, 340, -6250), (-300, 340, -6250), (0, 516, -5800) }) b.Hang(V(x, y, z));
+
+            // The bridge: a roof on posts, with the glass long gone. One wheel, and nobody at it.
+            foreach (var (low, high) in new[] { (0f, 42f), (128f, 156f) })
+            {
+                b.Box(V(-wide, bridge + low, front), V(wide, bridge + high, front - wall), Surface.Cabin, Surface.Hull, false);
+                foreach (var s in new[] { -1, 1 }) b.Box(V(s * wide, bridge + low, front), V(s * (wide - wall), bridge + high, bridgeEnd), Surface.Cabin, Surface.Hull, false);
+            }
+            for (var x = -wide; x <= wide - 20; x += 122) b.Box(V(x, bridge + 42, front), V(x + 10, bridge + 128, front - wall), Surface.Cabin, Surface.Cabin, false);
+            foreach (var s in new[] { -1, 1 })
+                for (var z = front; z > bridgeEnd; z -= 112) b.Box(V(s * wide, bridge + 42, z), V(s * (wide - wall), bridge + 128, z - 10), Surface.Cabin, Surface.Cabin, false);
+            Wall(bridgeEnd, bridge, 156, (-440, -340), (-60, 60), (340, 440));
+            b.Box(V(-wide - 40, bridge + 156, front + 40), V(wide + 40, bridge + 170, bridgeEnd - 30), Surface.Cabin, Surface.Deck, false);
+            b.Trim(V(-wide - 44, bridge + 150, front + 44), V(wide + 44, bridge + 160, front + 38), Surface.Hull, Surface.Hull);
+            b.Thing("Console", V(0, bridge, front - 44), new(300, 46, 32));
+            foreach (var s in new[] { -1, 1 }) b.Thing("Aerial", V(s * 420, bridge + 170, -5760), new(20, 130, 20), 30);
+            b.Solid(V(-22, bridge, Helm.z + 24), V(22, bridge + 70, Helm.z - 24));
+
+            // The deck behind it, with one lifeboat too few.
+            b.Model("Funnel", V(170, bridge, -6330), 180);
+            b.Solid(V(75, bridge, -6210), V(265, bridge + 300, -6450), true);
+            b.Model("Lifeboat", V(wide + 6, bridge, -6240));
+            b.Model("Davits", V(-wide - 6, bridge, -6240), 180);
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * (wide + 14), bridge, bridgeEnd), V(s * (wide + 8), bridge + 40, back - 14), Surface.Cabin, Surface.Hull, false);
+                b.Solid(V(s * (wide + 16), bridge + 40, bridgeEnd), V(s * (wide + 60), 2200, back));
+                b.Thing("Cowl", V(s * 540, bridge, -6520), new(34, 92, 34), 180 + s * 30);
+            }
+            b.Box(V(-wide - 14, bridge, back - 8), V(wide + 14, bridge + 40, back - 14), Surface.Cabin, Surface.Hull, false);
+            b.Solid(V(-wide - 60, bridge + 40, back - 14), V(wide + 60, 2200, back - 60));
         }
 
         /// A solid brick building with a concrete roof, whose top is 10 above `height`.

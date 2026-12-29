@@ -34,7 +34,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 5)] int index)
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 6)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
@@ -44,7 +44,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 5)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 6)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -123,13 +123,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 11)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 13)] int who)
         {
-            root = Object.Instantiate(who < 10 ? Kit.I.hunters[who] : who == 10 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < 12 ? Kit.I.hunters[who] : who == 12 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who >= 10 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who >= 12 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -176,7 +176,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 5)] int index)
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 6)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -225,7 +225,7 @@ namespace PumpDump
 
         /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
         [Test]
-        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie")] string name)
+        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Foremast")] string name)
         {
             var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/{name}.fbx");
             var picture = new Texture2D(2, 2);
@@ -251,6 +251,27 @@ namespace PumpDump
             Assert.Greater(lit, 0, "most of what glows is dark");
         }
 
+        /// The storm asks for these by name, and only the ship has one.
+        [Test]
+        public void The_ship_has_a_storm_and_a_sea_to_have_it_on()
+        {
+            var ship = System.Array.FindIndex(Levels.All, l => l.storm);
+            Assert.AreEqual("THE SHIP", Levels.All[ship].name);
+            Build(ship);
+            Assert.IsTrue(root.GetComponentInChildren<Sea>());
+            foreach (var sound in new[] { "Thunder", "Groan", "Wave", "Tannoy" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == sound), sound);
+            // Bright at once, gone in a second, and over before the next.
+            Assert.Greater(Storm.Glare(0), 0.95f);
+            Assert.Less(Storm.Glare(1.2f), 0.01f);
+            Assert.Less(Storm.Furthest, Storm.Soonest);
+            var before = float.NegativeInfinity;
+            foreach (var (z, words) in Levels.All[ship].calls)
+            {
+                Assert.Greater(z, before, words);
+                before = z;
+            }
+        }
+
         [Test]
         public void Levels_run_in_order_and_training_goes_nowhere()
         {
@@ -258,7 +279,8 @@ namespace PumpDump
             Assert.AreEqual(3, Levels.Next(2));
             Assert.AreEqual(4, Levels.Next(3));
             Assert.AreEqual(5, Levels.Next(4));
-            Assert.AreEqual(0, Levels.Next(5));
+            Assert.AreEqual(6, Levels.Next(5));
+            Assert.AreEqual(0, Levels.Next(6));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
     }

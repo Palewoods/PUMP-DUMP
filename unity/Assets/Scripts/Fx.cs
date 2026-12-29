@@ -61,7 +61,7 @@ namespace PumpDump
             return r;
         }
 
-        ParticleSystem Particles(string name, Material look, int columns, int rows, float from, float to, bool flying = false)
+        public ParticleSystem Particles(string name, Material look, int columns, int rows, float from, float to, bool flying = false)
         {
             var go = new GameObject(name);
             go.transform.SetParent(transform);
@@ -103,7 +103,7 @@ namespace PumpDump
             return p;
         }
 
-        static void Emit(ParticleSystem p, Vector3 at, Vector3 velocity, float size, float life, Color colour, float spin = 0) => p.Emit(new ParticleSystem.EmitParams
+        public static void Emit(ParticleSystem p, Vector3 at, Vector3 velocity, float size, float life, Color colour, float spin = 0) => p.Emit(new ParticleSystem.EmitParams
         {
             position = at, velocity = velocity, startSize = size, startLifetime = life, startColor = colour, rotation = spin,
         }, 1);

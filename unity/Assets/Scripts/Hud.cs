@@ -131,7 +131,7 @@ namespace PumpDump
             if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);
-                Say(game.Left > 0 ? "GET OUT ALIVE" : game.LevelIndex == Levels.Forest ? "NOBODY LEFT WHO'LL TRY IT. GET OUT" : "THEY'RE ALL DEAD. GET OUT", 20, Bone);
+                Say(game.Left > 0 ? "GET OUT ALIVE" : game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
