@@ -59,7 +59,7 @@ namespace PumpDump
         public static readonly Vector3 Altar = V(0, 0, 150);
         /// The steering wheel's foot, as the levels are drawn (-Z ahead).
         static readonly Vector3 Helm = new(0, 360, -5690);
-        const float PitDepth = 320, Catwalk = 384, TowerHeight = 1300;
+        const float TowerHeight = 1300;
 
         /// The west roofs on the way up to the clock tower, each a jump higher: from z, to z, height.
         public static readonly (float near, float far, float height)[] WestRoofs =
@@ -203,30 +203,13 @@ namespace PumpDump
                     V(-900, 810, -4300), V(1000, 430, -200), V(1000, 710, -3000), V(1000, 610, -6200), V(-1200, 950, -5400),
                 },
                 looks = new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
+                guns = new[] { (WeaponKind.Launcher, V(0, 0, -2000)) },
                 mood = new Mood
                 {
                     fog = new(0.11f, 0.13f, 0.24f), top = new(0.015f, 0.02f, 0.06f), cloud = new(0.2f, 0.22f, 0.36f), sun = new(0.6f, 0.72f, 1), sunPower = 1.5f, sunWay = V(-0.3f, -1, 0.35f),
                     sky = new(0.24f, 0.29f, 0.5f), ground = new(0.12f, 0.1f, 0.13f), lamp = new(1, 0.68f, 0.32f), hands = new(0.82f, 0.88f, 1), wet = 1, stars = 1,
                 },
                 build = BuildRooftops,
-            },
-            new()
-            {
-                name = "THE FOUNDRY", air = "Hall", blurb = "Catwalks around a furnace pit. Clear the floor and climb down into the heat.",
-                spawn = V(0, 1, 900), exit = V(0, -PitDepth, -2850),
-                hunters = new[]
-                {
-                    V(-1100, 0, -900), V(1100, 0, -900), V(0, 0, -700), V(-500, -PitDepth, -2600), V(500, -PitDepth, -1700), V(-300, -PitDepth, -2900),
-                    V(-1640, Catwalk, -2200), V(1640, Catwalk, -2800), V(0, Catwalk, -3680), V(-600, 0, -4300), V(600, 0, -4600), V(0, 0, -4950),
-                },
-                looks = new[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
-                guns = new[] { (WeaponKind.Launcher, V(0, 0, -1080)) },
-                mood = new Mood
-                {
-                    fog = new(0.3f, 0.1f, 0.05f), top = new(0.06f, 0.025f, 0.03f), cloud = new(0.9f, 0.25f, 0.08f), sun = new(1, 0.52f, 0.28f), sunPower = 1.7f, sunWay = V(0.25f, -1, -0.3f),
-                    sky = new(0.4f, 0.24f, 0.22f), ground = new(0.3f, 0.12f, 0.07f), lamp = new(1, 0.45f, 0.15f), hands = new(1, 0.88f, 0.8f), wet = 0.25f,
-                },
-                build = BuildFoundry,
             },
         };
 
@@ -1526,84 +1509,6 @@ namespace PumpDump
             b.Crate(360, 0, -5200, 48);
             // The tower's top, lit.
             b.Light(V(0, TowerHeight + 120, -6600));
-        }
-
-        /// Catwalks round the walls, a furnace in a pit in the middle, and the exit down beside it.
-        static void BuildFoundry(LevelBuilder b)
-        {
-            const float x0 = -2400, z0 = 1200, x1 = 2400, z1 = -5200;
-            const float px0 = -900, pz0 = -1200, px1 = 900, pz1 = -3200, deep = -PitDepth - 80;
-            // The floor in four thick slabs round the pit, and the pit's floor.
-            b.Box(V(x0 - 200, deep, z0 + 200), V(x1 + 200, 0, pz0), Surface.Brick, Surface.Paving, false);
-            b.Box(V(x0 - 200, deep, pz1), V(x1 + 200, 0, z1 - 200), Surface.Brick, Surface.Paving, false);
-            b.Box(V(x0 - 200, deep, pz0), V(px0, 0, pz1), Surface.Brick, Surface.Paving, false);
-            b.Box(V(px1, deep, pz0), V(x1 + 200, 0, pz1), Surface.Brick, Surface.Paving, false);
-            b.Box(V(px0, deep - 20, pz0), V(px1, -PitDepth, pz1), Surface.Plates, Surface.Plates, false);
-            foreach (var (xa, za, xb, zb) in new[] { (px0 - 14, pz0 + 14, px0 + 3, pz1 - 14), (px1 - 3, pz0 + 14, px1 + 14, pz1 - 14), (-380, pz0 + 14, px1 + 14, pz0 - 3), (px0 - 14, pz1 + 3, 380, pz1 - 14) })
-                b.Trim(V(xa, -12, za), V(xb, 2, zb), Surface.Hazard, Surface.Hazard);
-            b.Perimeter(x0, z0, x1, z1, 1400);
-            b.Windows(V(x0, 0, 1000), V(x0, 0, -5000), Vector3.right, 620, 1300, 30);
-            b.Windows(V(x1, 0, -5000), V(x1, 0, 1000), Vector3.left, 620, 1300, 31);
-            // Roof trusses, right across.
-            for (var z = 600; z > -5000; z -= 900)
-            {
-                b.Box(V(x0, 1340, z + 20), V(x1, 1390, z - 20), Surface.Plates, Surface.Plates, false);
-                foreach (var x in new[] { -1200, 1200 }) b.Hang(V(x, 1310, z));
-            }
-            // Only every other pair is a real light.
-            for (var i = b.lamps.Count - 1; i >= 0; i--) if (i / 2 % 2 == 1) b.lamps.RemoveAt(i);
-
-            // Ramps down into the pit from both ends.
-            b.Slope(V(-500, -PitDepth, -1840), V(-500, 0, pz0), 240, Surface.Planks);
-            b.Slope(V(500, -PitDepth, -2560), V(500, 0, pz1), 240, Surface.Planks);
-            // The furnace and its chimney.
-            b.Model("Furnace", V(0, -PitDepth, -2200));
-            b.Solid(V(-220, -PitDepth, -1980), V(220, 300, -2420));
-            b.Solid(V(-140, 300, -2060), V(140, 420, -2340));
-            b.Box(V(-100, 418, -2100), V(100, 1390, -2300), Surface.Plates, Surface.Plates, false);
-            foreach (var y in new[] { 560, 820, 1080 }) b.Trim(V(-108, y, -2092), V(108, y + 22, -2308), Surface.Hazard, Surface.Plates);
-            b.Light(V(-420, -190, -2200));
-            b.Light(V(420, -190, -2200));
-            b.Light(V(0, -190, -2660));
-            b.Light(V(0, -190, -1760));
-
-            // Catwalks round three sides, stairs up at the near ends, and the pillars holding them up.
-            foreach (var x in new[] { -1640, 1640 })
-            {
-                b.Stairs(x, 0, 16, (int)(Catwalk / 16), 160);
-                b.Box(V(x - 80, Catwalk - 20, -928), V(x + 80, Catwalk, -3600), Surface.Plates, Surface.Grating, false);
-                foreach (var z in new[] { -1700, -2600, -3500 }) b.Pillar(x, 0, z, Catwalk - 20);
-                var s = Mathf.Sign(x);
-                for (var z = -1010; z > -3560; z -= 164) b.Model("Rail", V(x - s * 77, Catwalk, z));
-                b.Hang(V(x, Catwalk + 230, -1500));
-                b.Hang(V(x, Catwalk + 230, -2900));
-                b.Trim(V(x - 1, Catwalk + 230, -1499), V(x + 1, 1390, -1501), Surface.Plates, Surface.Plates);
-                b.Trim(V(x - 1, Catwalk + 230, -2899), V(x + 1, 1390, -2901), Surface.Plates, Surface.Plates);
-                for (var z = 700; z > -4800; z -= 300) b.Model("Pipes", V(s * 2376, 210, z), s > 0 ? -90 : 90);
-            }
-            b.Box(V(-1720, Catwalk - 20, -3600), V(1720, Catwalk, -3760), Surface.Plates, Surface.Grating, false);
-            for (var x = -1460; x < 1500; x += 164) b.Model("Rail", V(x, Catwalk, -3757), 90);
-            foreach (var x in new[] { -800, 0, 800 }) b.Pillar(x, 0, -3680, Catwalk - 20);
-
-            // Low walls near the start, crates, and two long walls at the back for wall-running.
-            foreach (var s in new[] { -1, 1 })
-            {
-                b.Box(V(s * 1400, 0, -600), V(s * 600, 160, -640), Surface.Brick, Surface.Concrete);
-                b.Trim(V(s * 1406, 150, -594), V(s * 594, 164, -646), Surface.Concrete, Surface.Concrete);
-                b.Box(V(s * 1020, 0, -3900), V(s * 980, 400, -5000), Surface.Brick, Surface.Concrete);
-                b.Trim(V(s * 1026, 388, -3894), V(s * 974, 404, -5006), Surface.Concrete, Surface.Concrete);
-            }
-            b.Crate(-900, 0, 200, 96);
-            b.Crate(1000, 0, 100, 96);
-            b.Crate(-1100, 0, -4200, 96);
-            b.Crate(900, 0, -4700, 64);
-            b.Crate(0, 0, -4600, 96);
-            b.Thing("Cart", V(-420, 0, 300), new(100, 60, 70), 30);
-            b.Thing("Cart", V(700, 0, -950), new(100, 60, 70), 100);
-            b.Thing("Cart", V(-650, -PitDepth, -2450), new(100, 60, 70), 60);
-            b.Thing("Barrel", V(560, 0, 330), new(30, 46, 30));
-            b.Thing("Barrel", V(600, 0, 300), new(30, 46, 30), 90);
-            b.Thing("Barrel", V(-1250, 0, -4450), new(30, 46, 30), 200);
         }
     }
 }

@@ -39,7 +39,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 6)] int index)
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 5)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
@@ -49,7 +49,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 6)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 5)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -83,7 +83,7 @@ namespace PumpDump
 
         /// They come for you on foot, and the way out can be walked to. The roofs are the exception: up there you jump.
         [Test]
-        public void Everybody_can_walk_to_you_and_you_to_the_way_out([Values(0, 1, 2, 3, 4, 6)] int index)
+        public void Everybody_can_walk_to_you_and_you_to_the_way_out([Values(0, 1, 2, 3, 4)] int index)
         {
             Build(index);
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -257,7 +257,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 6)] int index)
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 5)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -387,8 +387,7 @@ namespace PumpDump
             Assert.AreEqual(3, Levels.Next(2));
             Assert.AreEqual(4, Levels.Next(3));
             Assert.AreEqual(5, Levels.Next(4));
-            Assert.AreEqual(6, Levels.Next(5));
-            Assert.AreEqual(0, Levels.Next(6));
+            Assert.AreEqual(0, Levels.Next(5));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
     }

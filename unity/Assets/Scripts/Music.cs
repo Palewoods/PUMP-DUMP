@@ -9,8 +9,8 @@ namespace PumpDump
         const float Loudest = 0.45f, Cool = 4;
         /// Any faster than this and the guitars get filthy.
         const int Racing = 100;
-        /// By level.
-        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops", "Foundry" };
+        /// By level. Training has the first one to itself.
+        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops" };
 
         AudioSource calm, fight;
         AudioLowPassFilter calmWall, fightWall;

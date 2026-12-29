@@ -1,4 +1,4 @@
-"""The rest of what dresses the levels: the freight yard, the rooftops and the foundry. Each stands on the
+"""The rest of what dresses the levels: the freight yard, the rooftops and the engine room. Each stands on the
 origin, sized to match the plain boxes the game collides with. Pieces that repeat end to end stay quiet;
 everything else has one idea, and they all belong to the same business."""
 from props import CREAM, INK, bar, finish, front, right, sack
@@ -350,7 +350,7 @@ def clock_parts():
     return parts
 
 
-# ---- the foundry ----
+# ---- iron and fire ----
 
 def furnace_parts():
     """440 across, 740 high. Four mouths, and it is fed."""
@@ -426,7 +426,7 @@ def pipes_parts():
 
 
 def cart_parts():
-    """An ore cart, 96 long (x), and what the foundry burns."""
+    """An ore cart, 96 long (x), and what the furnace burns."""
     parts = []
     outer = lambda y, w, d, c=7: [(x * (w - (c if j else 0)) if j else x * w, y, z * (d if j else d - c)) for x, z, js in ((1, 1, (0, 1)), (-1, 1, (1, 0)), (-1, -1, (0, 1)), (1, -1, (1, 0))) for j in js]
     parts.append(loft([outer(18, 33, 20), outer(26, 40, 26), outer(58, 48, 33), outer(58, 45, 30), outer(34, 40, 26)], "rust", 0))

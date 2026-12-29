@@ -19,7 +19,7 @@ at the camera. A man in a robe worries about his timesheet while the dead sit up
 - **You.** Trenchcoat, fedora, dead. Who you were is left open: nobody knows, and nobody at Morrow wrote it down
   properly. The paperwork just has you as a unit number. That leaves room to fill it in later.
 - **Morrow Freight.** The cult *is* the company. There's no secret temple behind a respectable front: the ritual is a
-  department, with a budget. It owns the docks, the trains, the city block, the foundry, the hospital, and most of the
+  department, with a budget. It owns the docks, the trains, the city block, the hospital, and most of the
   police. Its promise to staff is that nobody at Morrow ever has to retire. You're not fighting a cult, you're fighting
   an empire.
 - **Tom Morrow.** Founder, chairman, and the one who ran the ritual. Gets away. The name is the joke: everybody who has
@@ -55,7 +55,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Shotgun (Model 311) | The Suburbs, on a front lawn |
 | Revolver | The Yard, by the gatekeeper's hut |
 | Galil | The Ship, in an open container near the bow |
-| Rocket launcher | The Foundry, at the edge of the pit |
+| Rocket launcher | The City, in the police van on the square (until that's built, the Rooftops, in the street) |
 
 Some levels also hide an odd one, which stands in for a gun you know. It's a choice, not an upgrade: swap back whenever
 you like. Once found it's yours in every run after.
@@ -184,19 +184,18 @@ drawn and recorded by us: none of its pictures or sound.
 up; and ticket inspectors on the train. **Secret odd one:** a flare gun in lost property, standing in for the shotgun: one
 burning shot that sets people alight.
 
-## The other levels
+## Level 6: Morrow's Tower (to be planned)
 
-These are getting new maps, one at a time.
+The last level for now. In at the front doors, and up, floor by floor: post room, accounts, human resources, the board. This is where the demo ends; there's a lot more to come after it.
 
-| Level | What it is in the story |
-|---|---|
-| The Rooftops | Morrow's city. Every shop on the street is theirs. You steered the ship into it. You climb the clock tower to see where Tom Morrow went. |
-| The Foundry | Disposals. Where the ones that didn't wake up go. The "dump". |
+## Until those are built
+
+The Rooftops is the last level in the game: the old map of the same city. The City replaces it.
 
 ## After that (ideas, pick any)
 
 - **The Hospital.** Morrow's clean, public face. Upstairs is spotless, downstairs isn't.
-- **Head Office.** A tower, floor by floor: post room, accounts, human resources, the board.
+- **Disposals.** Where the ones that didn't wake up go. The "dump".
 - **Tom Morrow's last meeting.** They've had the procedure done on themself, by people who were in a hurry.
 
 **Endings to choose between (ideas):** you put your heart back in and finally rest; you crush it and take them all with
