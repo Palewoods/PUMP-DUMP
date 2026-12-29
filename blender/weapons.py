@@ -6,7 +6,8 @@ from one stretch of the Cold War, about 1960 to 1980. The knife is older than an
 from lib import *
 from remains import blob
 
-HINGE = (0, -1, 0.6)
+HINGE = (0, -1.15, 2.3)  # what the double barrel breaks open on, and the four-barrel
+QUAD_HINGE = (0, -2.0, 1.1)
 CYLINDER = (0, 0.1, 0.8)
 CRANE = (-0.3, -1.3, 0.8)  # what the revolver's cylinder swings out on, to the left
 SWUNG = 80  # degrees
@@ -148,58 +149,109 @@ def revolver():
 
 # ---- shotgun ----
 
-def shotgun(quad=False, held=True):
-    """Not `held`: only the gun's parts, for somebody else to hold."""
-    xs = (-1.86, -0.62, 0.62, 1.86) if quad else (-0.62, 0.62)
-    w = 2.46 if quad else 1.2
+def carrier(left, z=0.1):
+    """A leather holder laced to the left side of a gun, with the next four shells in it."""
+    parts = [slab([(z, 0.4, 0.2), (z, -1.2, 0.2), (z - 3.6, -1.2, 0.2), (z - 3.6, 0.35, 0.2)], left - 0.18, left + 0.05, "leather", 0.06)]
+    for k in range(4):
+        at, x = z - 0.52 - k * 0.88, left - 0.48
+        parts += [moved(o, (x, -0.55, at), rx(-90)) for o in shell((0, 0, -0.75), 2.1, 0.35)]
+        parts += [panel(tube([(left + 0.1, -0.45, at + s * 0.46) if q == 0 else (x - 0.38, -0.45, at + s * 0.2) for s, q in ((-1, 0), (-1, 1), (1, 1), (1, 0))], [(0.08, 0.38)] * 4, "leather", up=(0, 1, 0), exact=6), 40)]
+    return parts
+
+
+def shell_hand(y=0.0):
+    """The one that brings the next shells. Its arm has to come from the lower left of the screen, with the gun broken
+    open and tipped over."""
+    wrist = V(-3, 2 + y, -1.6) + SHELL_ARM.normalized() * 3.8  # out past the shell holder before it drops
+    return Hand((0, y, -0.7), (-1, 0, 0), (0, 0.35, -1), (0, 1, 0), (0.62, 0.66), wrist, wrist + SHELL_ARM, sweep=(112, 118, 118, 112), start=34,
+                thumb=(-35, -80), thumb_rise=0.5).build("shell hand", **TORN)
+
+
+def shotgun(held=True):
+    """A Model 311, the plain farm double sold by the million until the eighties: a flat-sided box of case-hardened steel
+    with nothing on it but two pins, a ball behind each barrel, one long guard round both triggers, and a full wooden
+    fore-end. The shells on its side are somebody's own idea. Not `held`: only the gun's parts, for somebody else to hold."""
+    xs, w = (-0.62, 0.62), 1.14
     barrels = []
     for x in xs:
-        barrels += [turned((x, 0, 0), (x, 0, 30), [(0, 0.42), (0, 0.66), (2.2, 0.65), (6, 0.56), (29.2, 0.48), (29.8, 0.48), (30, 0.45), (30, 0.4), (26, 0.4)], "blued", 24), cyl((x, 0, 0.01), (x, 0, -0.03), 0.42, "black", 16), cyl((x, 0, 28), (x, 0, 28.02), 0.41, "black", 16)]
-    for a, b in zip(xs, xs[1:]):
-        m = (a + b) / 2
-        barrels += [slab([(0, 0.66), (29.7, 0.5), (29.7, 0.2), (0, 0.2)], m - 0.17, m + 0.17, "blued", 0.05), box((m, -0.4, 14.7), (0.4, 0.34, 29.2), "blued", edge=0)]
-    barrels += [blob((0, 0.6, 29.2), 0.13, "gilt", 12)]
-    if quad:  # two guns' worth of barrels, held with fence wire twisted off on the left where you can see it
-        for z in (20.0, 20.5, 3.1):
-            oval = [(xs[-1] + math.cos(t) * 0.76 if math.cos(t) > 0 else xs[0] + math.cos(t) * 0.76, math.sin(t) * 0.76, z + 0.12 * math.sin(t * 2)) for t in (math.tau * k / 24 for k in range(25))]
-            barrels.append(panel(tube(oval, 0.12, "chrome", up=(0, 0, 1), exact=6), 80))
-        barrels.append(panel(tube([(xs[0] - 0.74, 0.1, 20.2), (xs[0] - 1.1, 0.45, 20.1), (xs[0] - 1.05, 0.85, 19.8), (xs[0] - 1.35, 1.1, 19.8)], 0.12, "chrome", exact=6), 80))
-    # Slim walnut, a little fuller under the hand, with a steel nose.
-    fore = loft([[(x * w * 0.88 * wide, -0.22 - y * deep, z) for x, y in ((-1, 0), (-1.05, 0.35), (-0.9, 0.72), (-0.55, 0.96), (0, 1.02), (0.55, 0.96), (0.9, 0.72), (1.05, 0.35), (1, 0), (0, -0.1))] for z, wide, deep in curve(((0.9, 0.9, 0.95), (2.4, 0.94, 1.12), (6, 1.0, 1.3), (9.5, 0.95, 1.15), (12.2, 0.84, 0.82), (13.8, 0.76, 0.6)), 0.8)], "wood", 0)
-    barrels += [panel(fore, 50), slab([(13.5, -0.3), (14.5, -0.35, 0.2), (14.2, -0.85, 0.25), (13.5, -0.95)], -w * 0.7, w * 0.7, "blued", 0.1)]
-    # Receiver: shallow, rounded behind the barrels, running down into the wrist of the stock.
-    narrow = lambda z, y: 1 if z > -1.6 else lerp(1, 0.55 if quad else 0.76, min(1, (-1.6 - z) / 4.0))
-    parts = [slab([(0.6, 0.76, 0.2), (0.6, -1.4, 0.3), (-1.5, -1.72, 0.4), (-3.9, -1.65, 0.5), (-5.7, -1.45, 0.3), (-5.9, -0.3, 0.35), (-4.6, 0.52, 0.7), (-2.9, 0.86, 0.5)], -w, w, "blued", 0.17, narrow)]
-    parts += [turned((-w - 0.1, -0.95, 0.1), (w + 0.1, -0.95, 0.1), [(0, 0.18), (0.08, 0.25), (2 * w + 0.12, 0.25), (2 * w + 0.2, 0.18)], "blued", 16)]
-    seams(parts[0], ((0, 0.82, -1.15), (2 * w - 0.7, 0.26, 0.09)), *(((s * w, -0.4, -1.15), (0.18, 2.2, 0.09)) for s in (-1, 1)))
-    for s in (-1, 1):  # lock plates
-        parts += [slab([(-1.4, 0.28, 0.25), (-3.4, 0.36, 0.4), (-5.2, -0.42, 0.35), (-3.8, -1.3, 0.4), (-1.4, -1.3, 0.25)], *sorted((s * (w - 0.5), s * (w + 0.08))), "blued", 0.06, narrow), *screw((s * (w + 0.05), -0.45, -2.1), s, 0.2)]
-    # No hammers: a clean top, with only the lever that opens it lying flush along the tang.
-    parts += [slab([(-2.3, 0.8, 0.1), (-2.3, 0.98, 0.1), (-3.4, 0.86, 0.3), (-4.6, 0.62, 0.15), (-4.6, 0.46, 0.1), (-3.4, 0.68, 0.2)], -0.2, 0.2, "blued", 0.06)]
-    parts += [circle((0, -2.1, -3.6), 1.25, (0.24, 0.14), "blued", 170, 378), trigger(-1.6, -3.0, 1.05), trigger(-1.6, -3.9, 1.05)]
-    # A leather carrier on the left with the next shells in it.
-    left = -w * 0.98
-    parts += [slab([(0.1, 0.4, 0.2), (0.1, -1.2, 0.2), (-3.5, -1.2, 0.2), (-3.5, 0.35, 0.2)], left - 0.18, left + 0.05, "leather", 0.06)]
-    for k in range(4):
-        z, x = -0.42 - k * 0.88, left - 0.48
-        parts += [moved(o, (x, -0.55, z), rx(-90)) for o in shell((0, 0, -0.75), 2.1, 0.35)]
-        parts += [panel(tube([(left + 0.1, -0.45, z + s * 0.46) if q == 0 else (x - 0.38, -0.45, z + s * 0.2) for s, q in ((-1, 0), (-1, 1), (1, 1), (1, 0))], [(0.08, 0.38)] * 4, "leather", up=(0, 1, 0), exact=6), 40)]
-    stock = rod([(0, -0.5, -5.1, 1.02, 0.95), (0, -1.05, -7.0, 0.82, 0.88), (0, -1.65, -9.6, 0.86, 1.1), (0, -2.45, -13.5, 0.95, 1.65), (0, -3.3, -19, 1.0, 2.25)], "wood", 16, (0, 1, 0))
-    parts += [stock, slab([(-18.8, -1.1, 0.3), (-18.8, -5.5, 0.3), (-19.6, -5.6, 0.4), (-19.6, -1.1, 0.4)], -1.04, 1.04, "blued", 0.14)]
+        s = math.copysign(1, x)
+        barrels += [turned((x, 0, 0), (x * 0.86, -0.02, 30), [(0, 0.42), (0, 0.65), (2.2, 0.63), (5, 0.55), (12, 0.48), (29.7, 0.45), (30, 0.42), (30, 0.38), (26, 0.38)], "blued", 24), cyl((x, 0, 0.01), (x, 0, -0.03), 0.42, "black", 16), cyl((x * 0.87, -0.02, 28), (x * 0.87, -0.02, 28.02), 0.39, "black", 16)]
+    # A raised rib between them, its top left dull so it doesn't shine in your eye, and a bead at the end.
+    rib = slab([(0.1, 0.76, 0.05), (2.5, 0.72), (29.6, 0.56, 0.05), (29.6, 0.1), (0.1, 0.2)], -0.19, 0.19, "gunmetal", 0.04)
+    barrels += [rib, box((0, -0.38, 14.9), (0.36, 0.34, 29.2), "blued", edge=0), blob((0, 0.62, 29.2), 0.12, "gilt", 12)]
+    barrels += [slab([(0.05, -0.4), (0.05, -1.35, 0.15), (1.5, -1.35, 0.3), (1.7, -0.4)], -0.21, 0.21, "blued", 0.04)]  # the lump that locks it shut
+    # The fore-end: full and squared, deeper than the barrels, rounded off at the tip, on a steel shoe that turns round the pin.
+    fore = loft([[(x * 1.06 * wide, -0.16 - y * deep, z) for x, y in ((-1, 0), (-1.06, 0.3), (-1.0, 0.66), (-0.72, 0.95), (-0.3, 1.04), (0.3, 1.04), (0.72, 0.95), (1.0, 0.66), (1.06, 0.3), (1, 0), (0, -0.1))] for z, wide, deep in curve(((3.0, 0.98, 1.42), (4.4, 1.0, 1.5), (8, 1.0, 1.46), (11, 0.95, 1.3), (12.6, 0.86, 1.02), (13.2, 0.7, 0.66), (13.45, 0.45, 0.3)), 0.25)], "wood", 0)
+    barrels += [panel(fore, 50), slab([(2.35, -0.4, 0.1), (3.1, -0.4), (3.1, -1.66, 0.1), (2.6, -1.68, 0.3)], -w * 0.96, w * 0.96, "blued", 0.1)]
+    # The action: slab sides, square in front, sloping off behind the balls into the wrist.
+    narrow = lambda z, y: 1 if z > -1.6 else lerp(1, 0.76, min(1, (-1.6 - z) / 3.2))
+    action = slab([(0, 0.5, 0.06), (0, -0.68, 0.04), (2.1, -0.68, 0.2), (2.72, -1.1, 0.4), (2.35, -1.72, 0.45), (-3.0, -1.74, 0.6), (-4.7, -1.5, 0.3), (-4.85, 0.24, 0.2), (-3.2, 0.5, 0.6), (-1.2, 0.72, 0.5)], -w, w, "casehard", 0.13, narrow)
+    cut(action, box((0, -1.0, 0.95), (0.52, 1.0, 1.9), "casehard", edge=0))
+    parts = [panel(action, 40)]
+    for x in xs:
+        parts += [turned((x, 0.0, -1.35), (x, 0.0, 0.0), [(0.12, 0.12), (0.2, 0.34), (0.45, 0.52), (0.85, 0.62), (1.35, 0.65)], "casehard", 24)]
+    parts += [turned((-w - 0.05, -1.15, 2.3), (w + 0.05, -1.15, 2.3), [(0, 0.24), (0.06, 0.3), (2 * w + 0.04, 0.3), (2 * w + 0.1, 0.24)], "blued", 16)]
+    for s in (-1, 1):
+        parts += [o for z, y, r in ((-1.5, -1.05, 0.13), (-3.5, -0.62, 0.11)) for o in screw((s * (w * narrow(z, y) - 0.02), y, z), s, r, "blued")]
+    # The lever that opens it, lying back along the top with a pad for the thumb, and the safety behind it on the tang.
+    parts += [slab([(-1.35, 0.62), (-1.45, 0.86, 0.1), (-2.6, 0.78, 0.4), (-3.7, 0.72, 0.1), (-4.25, 0.58, 0.1), (-4.2, 0.36), (-2.6, 0.5)], -0.36, 0.36, "blued", 0.05, lambda z, y: float(np.interp(z, (-4.25, -4.0, -3.5, -2.4, -1.6, -1.3), (0.7, 0.95, 0.9, 0.42, 0.8, 0.7))))]
+    parts += [slab([(-4.5, 0.3), (-4.6, 0.42, 0.1), (-7.2, -0.06, 0.1), (-7.4, -0.3)], -0.24, 0.24, "casehard", 0.04), slab([(-5.0, 0.3), (-5.05, 0.5, 0.05), (-5.8, 0.36, 0.05), (-5.8, 0.12)], -0.17, 0.17, "blued", 0.03)]
+    guard = curve([(0, -1.72, -1.5), (1, -2.45, -1.7), (2, -3.15, -2.5), (3, -3.36, -3.6), (4, -3.1, -4.8), (5, -2.3, -5.7), (6, -2.02, -6.4), (7, -2.18, -7.6)], 0.12)
+    parts += [panel(tube([(0, y, z) for _, y, z in guard], [(0.24, 0.09)] * len(guard), "blued", up=(1, 0, 0), exact=8), 60), trigger(-1.6, -2.9, 1.1), trigger(-1.6, -3.9, 1.05)]
+    parts += carrier(-w * 0.98)
+    # Straight-grained and plain: a slim wrist, a shallow pistol grip, and a dark plate on the butt.
+    stock = rod([(0, -0.62, -4.7, 0.9, 0.9), (0, -1.05, -6.9, 0.78, 0.86), (0, -1.62, -8.9, 0.82, 1.15), (0, -1.98, -10.3, 0.86, 1.34), (0, -2.25, -12.2, 0.9, 1.42), (0, -3.25, -19, 0.98, 2.3)], "wood", 18, (0, 1, 0))
+    parts += [stock, slab([(-18.8, -1.0, 0.3), (-18.8, -5.5, 0.3), (-19.5, -5.6, 0.4), (-19.5, -1.0, 0.4)], -1.0, 1.0, "rubber", 0.14)]
     if not held:
         return parts + barrels
-    parts += Hand((0, -1.2, -7.2), (0, -0.26, -1), (1, 0.35, 0), (0, -1, 0), (0.9, 1.0), (2.4, -3.1, -11.6), (5.2, -9.6, -23), sweep=(215, 240, 240, 230), start=54,
-                  index=[(1.45, -1.25, -5.5), (1.45, -1.75, -4.5), (0.9, -2.2, -3.8), (0.28, -2.35, -3.6)], thumb=(-55, -165), thumb_rise=0.9).build("shotgun hand")
-    hand = Hand((0, -0.7, 8.2), (0, 0, -1), (-0.15, -1, 0), (1, 0, 0), (0.95, w * 0.94), (-2.6, -4.0, 3.2), (-13.5, -9, -9), sweep=(155, 160, 160, 155), start=42,
+    parts += Hand((0, -1.2, -7.2), (0, -0.26, -1), (1, 0.35, 0), (0, -1, 0), (0.86, 0.98), (2.4, -3.1, -11.6), (5.2, -9.6, -23), sweep=(215, 240, 240, 230), start=54,
+                  index=[(1.42, -1.25, -5.5), (1.42, -1.75, -4.5), (0.9, -2.2, -3.8), (0.28, -2.35, -3.6)], thumb=(-55, -165), thumb_rise=0.9).build("shotgun hand")
+    hand = Hand((0, -0.74, 8.2), (0, 0, -1), (-0.15, -1, 0), (1, 0, 0), (0.94, 1.12), (-2.6, -4.0, 3.2), (-13.5, -9, -9), sweep=(155, 160, 160, 155), start=42,
                 thumb=(-60, -128), thumb_rise=0.4).build("fore hand", **TORN)
     shells = [o for x in xs for o in shell((x, 0, 0.3), 2.9, 0.44)]
-    # That arm has to come from the lower left of the screen, with the gun broken open and tipped over.
-    held = SHELL_ARM
-    wrist = V(-3, 2, -1.6) + held.normalized() * 3.8  # out past the shell holder before it drops
-    shell_hand = Hand((0, 0, -0.7), (-1, 0, 0), (0, 0.35, -1), (0, 1, 0), (0.62, 0.66), wrist, wrist + held, sweep=(112, 118, 118, 112), start=34,
-                   thumb=(-35, -80), thumb_rise=0.5).build("shell hand", **TORN)
-    finish({"Frame": join(parts, "Frame"), "Barrels": join(barrels, "Barrels", HINGE), "Shells": join(shells, "Shells", HINGE), "ShellHand": join(shell_hand, "ShellHand", HINGE),
-            "ForeHand": join(hand, "ForeHand", (0, -2.7, 9.5))}, "ShotgunQuad" if quad else "Shotgun", 2048, at=(4.6, -5.2, 13))
+    finish({"Frame": join(parts, "Frame"), "Barrels": join(barrels, "Barrels", HINGE), "Shells": join(shells, "Shells", HINGE), "ShellHand": join(shell_hand(), "ShellHand", HINGE),
+            "ForeHand": join(hand, "ForeHand", (0, -2.7, 9.5))}, "Shotgun", 2048, at=(4.6, -5.2, 13))
+
+
+def shotgun_quad():
+    """A Liberator, the third kind: four short shotgun barrels in a square, drawn up in the sixties to be dropped by the
+    thousand to people who had never held a gun, and never made in any number. A hunched steel body with a plate let into each side, a lever to open it, and a
+    second grip out by the muzzles. It's been given the double barrel's shell holder."""
+    mid = -0.32
+    axes = [(x, y) for x in (-0.56, 0.56) for y in (-1.0, 0.36)]
+    soft = lambda v: math.copysign(abs(v) ** 0.45, v)
+    ring = lambda w, h, z: [(soft(math.cos(t)) * w, mid + soft(math.sin(t)) * h, z) for t in (math.tau * (i + 0.5) / 40 for i in range(40))]
+    barrels = []
+    for x, y in axes:
+        barrels += [turned((x, y, 0), (x, y, 15.6), [(0, 0.38), (0, 0.5), (2.4, 0.5), (2.6, 0.48), (15.45, 0.46), (15.6, 0.43), (15.6, 0.38), (12, 0.38)], "blued", 24), cyl((x, y, 0.01), (x, y, -0.03), 0.38, "black", 16), cyl((x, y, 13.4), (x, y, 13.42), 0.39, "black", 16)]
+    # What holds the four together: the block they're set in, a plate near the muzzles, a strap for the second grip.
+    barrels += [panel(loft([ring(*r) for r in ((1.12, 1.17, 0.03), (1.17, 1.23, 0.1), (1.17, 1.23, 1.9), (1.13, 1.18, 2.3), (1.05, 1.1, 2.4))], "blued", 0), 40)]
+    barrels += [panel(loft([ring(*r) for r in ((1.08, 1.2, z), (1.14, 1.27, z + 0.06), (1.14, 1.27, z + long - 0.06), (1.08, 1.2, z + long))], "blued", 0), 40) for z, long in ((14.3, 0.55), (10.7, 1.5))]
+    barrels += [slab([(14.35, 0.9), (14.4, 1.18, 0.05), (14.75, 1.18, 0.05), (14.8, 0.9)], -0.07, 0.07, "blued", 0.02), *(slab([(14.3, 0.9), (14.25, 1.24, 0.15), (14.9, 1.24, 0.15), (14.85, 0.9)], *sorted((s * 0.24, s * 0.32)), "blued", 0.02) for s in (-1, 1))]
+    fore = [(0, -1.5, 11.5, 0.6, 1.0), (0, -2.1, 11.35, 0.64, 0.86), (0, -3.6, 10.9, 0.66, 0.84), (0, -5.2, 10.35, 0.72, 0.98), (0, -5.5, 10.25, 0.6, 0.84)]
+    barrels += [rod(fore, "rubber", 16)]
+    # The body: one smooth hump, thinner towards the back, and a tray under the barrels that they turn on.
+    narrow = lambda z, y: 1 if z > -2.6 else lerp(1, 0.74, min(1, (-2.6 - z) / 3.4))
+    hump = [(-0.04, 0.95, 0.08), (-0.04, -1.56, 0.02), (1.2, -1.56, 0.1), (1.75, -1.85, 0.3), (1.5, -2.5, 0.4), (-0.4, -2.42, 0.4), (-2.4, -2.3, 0.4), (-5.5, -2.5, 0.4), (-6.2, -1.3, 0.8), (-5.7, 0.45, 1.3), (-3.4, 1.22, 1.3), (-1.0, 1.12, 0.6)]
+    parts = [slab(hump, -1.16, 1.16, "blued", 0.36, narrow), turned((-1.24, *QUAD_HINGE[1:]), (1.24, *QUAD_HINGE[1:]), [(0, 0.26), (0.08, 0.34), (2.4, 0.34), (2.48, 0.26)], "blued", 16)]
+    parts += [turned((x, y, -0.06), (x, y, 0.0), [(0, 0.5), (0.05, 0.5)], "honed", 20) for x, y in axes]
+    for s in (-1, 1):
+        parts += [slab([(-0.7, 0.7, 0.2), (-1.2, -1.9, 0.2), (-4.9, -2.0, 0.3), (-4.5, 0.5, 0.4)], *sorted((s * 0.9, s * 1.23)), "darksteel", 0.05, narrow)]
+        parts += [o for z, y in ((-1.1, 0.4), (-1.55, -1.6), (-4.45, -1.65), (-4.15, 0.2)) for o in screw((s * 1.21 * narrow(z, y), y, z), s, 0.15, "blued")]
+    # The lever, a long flat arm lying down the right side; and a block with a notch to look through.
+    parts += [turned((1.1, -0.45, -2.2), (1.5, -0.45, -2.2), [(0, 0.5), (0.3, 0.5), (0.4, 0.4)], "blued", 20), panel(tube([(1.38, -0.45, -2.2), (1.31, -0.3, -3.4), (1.17, -0.1, -4.6), (1.09, 0.05, -5.3), (1.05, 0.1, -5.6)], [(0.34, 0.1), (0.27, 0.1), (0.27, 0.1), (0.38, 0.11), (0.28, 0.1)], "blued", up=(1, 0, 0), exact=10), 60)]
+    sight = slab([(-2.1, 1.0), (-2.1, 1.5, 0.08), (-1.2, 1.5, 0.15), (-0.9, 1.0)], -0.34, 0.34, "blued", 0.04)
+    cut(sight, box((0, 1.5, -1.5), (0.14, 0.26, 2), "black", edge=0))
+    parts += [panel(sight, 30), circle((0, -2.9, -1.1), 1.02, (0.22, 0.1), "blued", 160, 392), trigger(-2.3, -1.15, 1.0)]
+    keys = [(0, -2.0, -3.7, 0.7, 1.1), (0, -2.9, -3.95, 0.7, 0.92), (0, -4.2, -4.4, 0.7, 0.92), (0, -5.8, -5.05, 0.74, 1.08), (0, -6.7, -5.4, 0.78, 1.16), (0, -6.95, -5.5, 0.62, 0.96)]
+    parts += [rod(keys, "rubber", 18)] + [o for s in (-1, 1) for y, z in ((-3.1, -4.4), (-6.0, -5.2)) for o in screw((s * 0.66, y, z), s, 0.14, "honed")]
+    parts += carrier(-1.2, -0.5)
+    parts += pistol_hand((0, -4.05, -4.35), "shotgun hand", (1.0, -4.6, -8.2), (4.5, -11.5, -19.5), [(0.98, -2.65, -3.8), (1.05, -2.6, -2.7), (0.82, -2.75, -1.75), (0.3, -2.95, -1.35)], size=(0.95, 0.88))
+    hand = Hand((0, -3.7, 10.85), (0, -1, -0.32), (-0.45, 0, -1), (-1, 0, 0), (0.9, 0.78), (-2.3, -4.7, 6.8), (-13.5, -10, -5), sweep=(225, 240, 240, 230), start=60,
+                thumb=(-55, -160), thumb_rise=1.4).build("fore hand", **TORN)
+    shells = [o for x, y in axes for o in shell((x, y, 0.3), 2.9, 0.41)]
+    finish({"Frame": join(parts, "Frame"), "Barrels": join(barrels, "Barrels", QUAD_HINGE), "Shells": join(shells, "Shells", QUAD_HINGE), "ShellHand": join(shell_hand(mid), "ShellHand", QUAD_HINGE),
+            "ForeHand": join(hand, "ForeHand", (0, -2.7, 9.5))}, "ShotgunQuad", 2048, at=(4.6, -5.2, 13))
 
 
 # ---- Galil ----
@@ -397,8 +449,9 @@ def flash():
 # ---- ritual knife ----
 
 def blade_parts(grand=False):
-    """What they opened you up with, minutes ago: a hand-forged double-edged dagger of a real one's size, the edge
-    nicked and the steel dirty. The grand one is longer and wavy. The blood is painted (`spilt` in weather.py)."""
+    """What they opened you up with, minutes ago: a quillon dagger of the fifteenth century, copied from ones dug up: a
+    faceted pommel, a short iron guard with flared ends and a block in the middle, a blade that tapers all the way. The edge is
+    nicked, the steel dirty, and the thong round the grip newer than the rest. The grand one is longer and wavy. The blood is painted (`spilt` in weather.py)."""
     grip = [(0.45, -1.75, 0.5, 0.6), (-0.6, -1.75, 0.58, 0.8), (-2.2, -1.82, 0.64, 0.9), (-3.8, -1.98, 0.6, 0.84), (-5.4, -2.2, 0.52, 0.7), (-6.0, -2.3, 0.55, 0.74)]
     rows = curve(grip, 0.2)
     along = lambda z: [float(np.interp(z, [q[0] for q in rows], [q[k] for q in rows])) for k in (1, 2, 3)]
@@ -414,11 +467,11 @@ def blade_parts(grand=False):
         size.append((0.11, 0.19 + 0.03 * math.sin(t * 57)))
     parts.append(panel(tube(wound, size, "leather", up=(0, 0, 1), exact=8), 60))
     # Black iron, hammered: a cap where the tang is peened over, and a slim bar for the guard.
-    parts += [turned((0, -2.29, -5.8), (0, -2.42, -6.75), [(0, 0.6), (0.08, 0.72), (0.3, 0.8), (0.55, 0.74), (0.75, 0.5), (0.82, 0.26), (0.92, 0.22), (0.95, 0.12)], "usediron", 22, 50)]
+    parts += [turned((0, -2.29, -5.8), (0, -2.42, -6.75), [(0, 0.5), (0.1, 0.66), (0.34, 0.92), (0.6, 0.92), (0.8, 0.62), (0.86, 0.26), (0.95, 0.22), (0.98, 0.12)], "usediron", 8, 20)]
     middle, tip = -1.75, 14.5 if grand else 11.0
     guard = [(0, middle + h, z) for h, z in ((-1.95, 0.98), (-1.75, 0.84), (-1.2, 0.6), (-0.6, 0.5), (0, 0.48), (0.6, 0.5), (1.2, 0.58), (1.8, 0.82), (2.05, 1.0))]
-    parts.append(panel(tube(guard, [(0.2, 0.13), (0.27, 0.17), (0.24, 0.17), (0.33, 0.2), (0.42, 0.23), (0.33, 0.2), (0.25, 0.17), (0.28, 0.17), (0.2, 0.12)], "usediron", up=(1, 0, 0), exact=14), 60))
-    parts.append(panel(tube([(0, middle, 0.6), (0, middle, 0.8), (0, middle, 0.95)], [(0.3, 0.62), (0.26, 0.58), (0.15, 0.5)], "usediron", up=(0, 1, 0), exact=16), 50))
+    parts.append(panel(tube(guard, [(0.36, 0.17), (0.4, 0.22), (0.25, 0.18), (0.29, 0.2), (0.42, 0.24), (0.29, 0.2), (0.26, 0.18), (0.4, 0.21), (0.34, 0.16)], "usediron", up=(1, 0, 0), exact=14), 60))
+    parts.append(panel(tube([(0, middle, 0.02), (0, middle, 0.2), (0, middle, 0.75), (0, middle, 1.0), (0, middle, 1.35)], [(0.4, 0.56), (0.48, 0.68), (0.46, 0.64), (0.3, 0.48), (0.13, 0.12)], "usediron", up=(0, 1, 0), exact=16), 50))
     half = ((0.6, 0.5), (1.6, 0.56), (tip * 0.4, 0.74), (tip * 0.62, 0.76), (tip * 0.78, 0.62), (tip * 0.92, 0.3), (tip, 0.015))
     rows = curve(half, 0.08)
     wave = lambda z: 0.27 * math.sin(z * 1.5) * smoothstep(1.5, 4, z) * (1 - smoothstep(tip - 4, tip, z)) if grand else 0
@@ -470,6 +523,6 @@ def bits():
 
 
 ALL = {
-    "revolver": revolver, "shotgun": shotgun, "shotgun_quad": lambda: shotgun(True), "rifle": rifle, "rifle_big": lambda: rifle(True),
+    "revolver": revolver, "shotgun": shotgun, "shotgun_quad": shotgun_quad, "rifle": rifle, "rifle_big": lambda: rifle(True),
     "launcher": launcher, "launcher_quad": flash, "knife": knife, "knife_grand": lambda: knife(True), "rocket": rocket, "bits": bits,
 }

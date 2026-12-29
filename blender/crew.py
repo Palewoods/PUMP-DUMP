@@ -34,29 +34,40 @@ def carbine():
 
 
 def pump():
-    """A plain steel riot gun with a slide: 39 long, no rib, no heat shield."""
-    parts = stock(((-0.85, -3.6, 0.8, 0.8),))
-    parts += [slab([(-5.0, 0.2, 0.3), (-4.2, 0.95, 0.5), (3.4, 0.85, 0.2), (3.4, -1.85, 0.3), (-4.6, -1.7, 0.4)], -0.8, 0.8, "blued", 0.16), slab([(-1.6, 0.35, 0.2), (1.6, 0.35, 0.2), (1.6, -0.35, 0.2), (-1.6, -0.35, 0.2)], 0.74, 0.83, "steel", 0.03)]
-    parts += [turned((0, 0.1, 3.2), (0, 0.1, 22), [(0, 0.62), (1.5, 0.54), (18.8, 0.5)], "blued", 18), turned((0, -1.15, 3.2), (0, -1.15, 18.8), [(0, 0.52), (14.8, 0.52), (15.4, 0.4), (15.6, 0.2)], "blued", 16)]
-    parts += [slab([(17.6, 0.3), (18.4, 0.3), (18.4, -1.3), (17.6, -1.3)], -0.34, 0.34, "blued", 0.05), blob((0, 0.72, 21.4), 0.15, "gilt", 10)]
-    parts += [turned((0, -1.15, 6.6), (0, -1.15, 13.2), [(0, 0.75)] + [(0.5 + 0.7 * k + d, r) for k in range(8) for d, r in ((0, 1.0), (0.4, 1.0), (0.5, 0.9))] + [(6.6, 0.75)], "wood", 18)]
-    return parts + [moved(muzzle(22, 0.56), by=(0, 0.1, 0))], 22.2
+    """An Ithaca 37 with the short riot barrel: 39 long, a smooth-sided action that loads and throws out underneath, a slim
+    ringed slide. The ship's own, so its butt has been dipped in red paint and nobody can say they thought it was theirs."""
+    parts = stock(((-0.85, -3.8, 0.76, 0.8),))
+    paint(parts[0], "red", lambda c: c.z < -13)
+    parts += [slab([(-5.2, -0.05, 0.4), (-3.8, 0.8, 1.2), (3.6, 0.72, 0.2), (3.6, -1.75, 0.2), (-4.4, -1.6, 0.5)], -0.7, 0.7, "gunmetal", 0.24), slab([(-1.0, -1.6), (3.0, -1.6), (2.8, -1.86, 0.1), (-0.9, -1.86, 0.1)], -0.42, 0.42, "black", 0.04)]
+    for s in (-1, 1):
+        parts += [turned((s * 0.66, y, z), (s * 0.76, y, z), [(0, 0.17), (0.06, 0.17), (0.1, 0.1)], "blued", 12) for y, z in ((-0.55, -3.3), (0.1, 2.4))]
+    parts += [turned((0, 0.1, 3.4), (0, 0.1, 22), [(0, 0.62), (1.2, 0.54), (18.6, 0.48)], "gunmetal", 18), turned((0, -1.1, 3.4), (0, -1.1, 15.6), [(0, 0.5), (9.6, 0.5), (9.7, 0.62)] + [(9.8 + 0.3 * k + d, r) for k in range(6) for d, r in ((0, 0.64), (0.2, 0.64), (0.25, 0.58))] + [(11.9, 0.6), (12.2, 0.35)], "gunmetal", 18)]
+    parts += [slab([(13.2, 0.3), (14.2, 0.3), (14.2, -1.2), (13.2, -1.2)], -0.3, 0.3, "gunmetal", 0.05), blob((0, 0.66, 21.4), 0.13, "gilt", 10)]
+    parts += [turned((0, -1.1, 5.4), (0, -1.1, 12.2), [(0, 0.7)] + [(0.3 + 0.48 * k + d, r * (0.9 + 0.1 * math.sin(math.pi * k / 12))) for k in range(13) for d, r in ((0, 1.0), (0.36, 1.0), (0.4, 0.86), (0.46, 0.86))] + [(6.8, 0.7)], "wood", 18)]
+    return parts + [moved(muzzle(22, 0.52), by=(0, 0.1, 0))], 22.2
+
+
+def dart(tuft="kapok"):
+    """A flying syringe, pointing down z from its tail: a tuft to steady it, a glass barrel between steel ends, a needle."""
+    return [turned((0, 0, 0), (0, 0, 1.3), [(0, 0.42), (0.1, 0.5), (0.9, 0.36), (1.3, 0.22)], tuft, 12), turned((0, 0, 1.2), (0, 0, 1.9), [(0, 0.3), (0.08, 0.42), (0.7, 0.42)], "steel", 16), turned((0, 0, 1.8), (0, 0, 4.4), [(0, 0.37), (2.6, 0.37)], "wet", 16), turned((0, 0, 3.2), (0, 0, 4.4), [(0, 0.38), (1.2, 0.38)], "sheet", 16),
+            turned((0, 0, 4.3), (0, 0, 7.9), [(0, 0.42), (0.6, 0.42), (0.8, 0.2), (1.1, 0.16), (1.2, 0.07), (3.3, 0.06), (3.6, 0.01)], "steel", 14)]
 
 
 def syringe():
-    """For horses, by the look of it: a glass barrel in a steel cage, half full, on a frame with two grips."""
-    y = 1.35
-    parts = [turned((0, y, 0.6), (0, y, 8.2), [(0, 1.18), (7.6, 1.18)], "wet", 24), turned((0, y, 8.2), (0, y, 13), [(0, 1.18), (4.8, 1.18)], "sheet", 24)]
-    parts += [turned((0, y, z), (0, y, z + 0.9), [(0, 1.2), (0.05, 1.5), (0.75, 1.5), (0.9, 1.25)], "steel", 24) for z in (-0.3, 6.2, 12.6)]
-    parts += [turned((1.36 * math.cos(a), y + 1.36 * math.sin(a), 0), (1.36 * math.cos(a), y + 1.36 * math.sin(a), 13), [(0, 0.14), (13, 0.14)], "steel", 8) for a in (0.79, 2.36, 3.93, 5.5)]
-    parts += [turned((0, y, 13.4), (0, y, 27.6), [(0, 1.2), (0.7, 0.75), (1.0, 0.5), (2.2, 0.42), (2.3, 0.2), (13.2, 0.17), (14.2, 0.03)], "steel", 14)]
-    # The rod, drawn right back, and the ring a thumb goes through.
-    parts += [turned((0, y, -13), (0, y, 0.6), [(0, 0.3), (13, 0.3), (13.05, 1.1), (13.6, 1.1)], "steel", 12), circle((0, y, -14.1), 1.1, (0.26, 0.26), "steel", 0, 360)]
-    # What it's held by.
-    parts += [slab([(-5.2, 0.55, 0.3), (12.6, 0.3, 0.3), (12.6, -0.3, 0.2), (-3.2, -0.5, 0.4), (-5.6, -0.3, 0.3)], -0.34, 0.34, "darksteel", 0.1)]
-    parts += [panel(rod([(0, y_, z, w, d) for y_, z, w, d in ((-0.1, -4.2, 0.7, 0.75), (-1.35, -7.2, 0.78, 0.9), (-2.2, -10.4, 0.86, 1.05), (-2.5, -11.4, 0.7, 0.8))], "wood", 16, (0, 1, 0)), 60)]
-    parts += [turned((0, -1.0, 5.2), (0, -1.0, 11.8), [(0, 0.6), (0.3, 0.95), (3.3, 1.0), (6.3, 0.95), (6.6, 0.6)], "wood", 16), circle((0, -2.05, -3.1), 1.15, (0.24, 0.12), "blued", 172, 376), trigger(-1.4, -3.0, 1.0)]
-    return parts + [moved(muzzle(27.2, 0.2), by=(0, y, 0))], 27.4
+    """The gas gun that vets and zoos have shot darts from since 1959: a barrel over a fat tube of carbon dioxide, a bolt
+    for the dart and another for the gas, each with a ball on it. Three more darts are clipped to its side."""
+    y = 0.75
+    parts = stock(((-0.8, 12.2, 0.66, 0.6), (-0.85, 9, 0.9, 0.85), (-0.95, 2, 0.98, 0.98)))
+    parts += [turned((0, y, -5.4), (0, y, 21.5), [(0, 0.5), (0.1, 0.62), (11.0, 0.62), (11.1, 0.5), (26.8, 0.48), (26.9, 0.42)], "gunmetal", 20), turned((0, -0.35, 1.5), (0, -0.35, 16), [(0, 0.6), (13.6, 0.6), (13.7, 0.7), (14.3, 0.7), (14.5, 0.5)], "gunmetal", 20)]
+    parts += [slab([(14.6, y), (15.6, y), (15.6, -0.4), (14.6, -0.4)], -0.66, 0.66, "blued", 0.08), slab([(20.2, y + 0.4), (20.4, y + 0.95, 0.1), (20.9, y + 0.95, 0.1), (21.1, y + 0.4)], -0.1, 0.1, "blued", 0.03)]
+    parts += [slab([(-3.6, y + 0.5, 0.1), (-0.4, y + 0.5, 0.1), (-0.4, y + 0.1, 0.1), (-3.6, y + 0.1, 0.1)], 0.2, 0.64, "black", 0.02)]
+    for z, lean in ((-4.0, -0.5), (0.4, 0.1)):
+        parts += [panel(tube([(0.45, y + 0.15, z), (1.3, y + 0.5, z + lean * 0.4), (1.75, y + 0.62, z + lean)], [0.15, 0.13, 0.13], "steel", exact=8), 60), blob((1.9, y + 0.68, z + lean), 0.34, "steel", 12)]
+    # The spares, in spring clips; and the one that's for you.
+    parts += [slab([(1.2, 0.95, 0.1), (1.7, 0.95, 0.1), (1.7, -1.5, 0.1), (1.2, -1.5, 0.1)], -1.12, -0.6, "leather", 0.05), slab([(4.2, 0.95, 0.1), (4.7, 0.95, 0.1), (4.7, -1.5, 0.1), (4.2, -1.5, 0.1)], -1.12, -0.6, "leather", 0.05)]
+    parts += [moved(o, by=(-1.35, h, -0.4)) for h in (0.55, -0.3, -1.15) for o in dart()]
+    parts += [moved(o, by=(0, y, 19.3)) for o in dart()]
+    return parts + [moved(muzzle(27.2, 0.12), by=(0, y, 0))], 27.4
 
 
 def scrubbed(skull):

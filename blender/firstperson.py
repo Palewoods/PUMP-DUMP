@@ -9,7 +9,7 @@ from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
 from variants import DRUM
-from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
+from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
 MODELS_OUT = os.path.join(ROOT, "unity", "Assets", "Models")
@@ -252,13 +252,13 @@ def found(name):
 
 
 def shotgun(name="Shotgun"):
-    base = held(3.7, -4.6, 12.2, 2.5, -1.5)
+    hinge, base, muzzle = (HINGE, held(3.7, -4.6, 12.2, 2.5, -1.5), 31) if name == "Shotgun" else (QUAD_HINGE, held(3.9, -3.7, 15, 2.5, -1.5), 16.5)
     over = place((0.6, -1.4, 19.5), turn(6, -24, 27) @ turn(3, -15, 7))
     back = (over.to_3x3() @ rx(44)).transposed()
 
     def reload_pose(t):
         # Flicked down so hard the barrels drop by themselves, and up so hard they clap shut.
-        barrels = place((0, 0, 0), rx(44 * whip(t, 0.08, OPEN, 0.3) * (1 - whip(t, SHUT - 0.07, SHUT, 0.12))), HINGE)
+        barrels = place((0, 0, 0), rx(44 * whip(t, 0.08, OPEN, 0.3) * (1 - whip(t, SHUT - 0.07, SHUT, 0.12))), hinge)
         # The hand comes in along its own arm, behind the open breech, and drives them at it. It stops short of the gun;
         # the shells don't.
         come, push, leave = 1 - span(t, 0.2, 0.42), 1 - whip(t, 0.4, LOAD, 0), span(t, LOAD + 0.02, 0.72)
@@ -271,7 +271,7 @@ def shotgun(name="Shotgun"):
         return {"Barrels": barrels, "Shells": shells, "ShellHand": hand, "ForeHand": arc((-7, -24, -6), away, (-5, 0, -2), (-15, 0, -35))}, gone, {"Shells": span(come, 0.1, 0.7), "ShellHand": max(span(come, 0.1, 0.7), span(leave, 0.0, 0.3)), "ForeHand": span(away, 0.1, 0.8)}
     # Tossed up, cracked over a wrist and swung across to the left; dropped low to the right, and thrown shut on the way up.
     weapon(name, base, 1.15, [(0.07, held(4.6, -2.0, 11, 20, 4, -14)), (0.17, held(0.6, -5.0, 14.5, -16, -16, 22)), (0.31, held(-1.8, -0.4, 18, 20, -38, 44)), (0.46, over), (0.57, held(1.2, -4.0, 18, -2, -30, 20)),
-                              (0.7, held(5.0, -7.2, 12.5, -26, -4, -16)), (0.8, held(3.6, -1.0, 11.5, 24, 3, -24))], reload_pose, (0, 0.1, 31),
+                              (0.7, held(5.0, -7.2, 12.5, -26, -4, -16)), (0.8, held(3.6, -1.0, 11.5, 24, 3, -24))], reload_pose, (0, 0.1, muzzle),
            [(OPEN, (0, -50, 20, -420, -40, 160)), (LOAD, (10, -30, 60, -230, 0, 90)), (SHUT, (0, 60, -45, 460, 30, -260))], over, ("Shells", "ShellHand"), kick=(11, 0.9, 5), flash=19)
 
 

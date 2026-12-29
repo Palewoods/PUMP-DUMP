@@ -9,7 +9,7 @@ them by turning the bones.
 from glyphs import lines, text
 from lib import *
 from remains import blob, bone, limp_hand
-from weapons import circle
+from weapons import circle, shotgun, trigger
 from weather import fbm, stamp
 from hands import pose
 
@@ -489,53 +489,103 @@ def soaked(seed, size=(150, 110), spots=()):
 MUZZLE = {"robe": (0.5, 56, 38), "grill": (3.5, 47, 36), "nightie": (0.5, 53, 38), "hoa": (0.5, 56, 42), "butcher": (3.5, 48, 38), "soldier": (0.5, 56, 42), "docker": (0.5, 58, 41), "fisher": (0.5, 55, 42)}
 
 
+# How long the ones are that end short of that, and where on each his right hand goes, if not at the usual place.
+LONG = {"butcher": 30.5}
+GRIP = {"hoa": (10.9, -3.4), "nightie": (10.6, -2.0)}
+
+
+def gunstock(mat="wood", comb=0.9, toe=-4.6, plate="rubber"):
+    """A wooden stock from the butt at z = 1 to the back of the action at 13: a comb, a shallow pistol grip, a plate."""
+    deep = (comb - toe) / 2
+    return [panel(rod([(0, comb - deep, 1.7, 0.92, deep), (0, comb - deep * 0.92, 5, 0.9, deep * 0.86), (0, -1.45, 8.2, 0.84, 1.6), (0, -1.9, 10.2, 0.84, 1.75), (0, -1.15, 12, 0.82, 1.35), (0, -0.45, 13.4, 0.72, 1.1)], mat, 14, (0, 1, 0), 0.34), 60),
+            flat([(1.8, comb + 0.05, 0.3), (0.9, comb + 0.05, 0.3), (0.9, toe - 0.05, 0.3), (1.8, toe - 0.05, 0.3)], -0.94, 0.94, plate, 0.2)]
+
+
 def firearm(kind, butt):
-    """Each hunter's own gun, from his shoulder to its muzzle: a scoped rifle, a
-    bell-mouthed elephant gun, a lever gun with its stock roped together, a harpoon gun off a whaler."""
+    """Each hunter's own gun, from his shoulder to its muzzle. All of them are real ones from between 1950 and 1980, each
+    with one thing done to it by whoever owns it."""
     a, b = V(*butt), V(*MUZZLE[kind])
     along = (b - a).normalized()
     side, up = frame(along)
     p = lambda z, y=0.0, x=0.0: a + along * z + up * y + side * x
     put = in_gun(a, along)
-    end = (b - a).length
-    pistol = flat([(11.2, -1.2), (13.6, -1.4), (11.7, -6.0, 0.8), (8.6, -5.8, 0.8)], -0.95, 0.95, "wood", 0.3)
-    guard = None if kind == "docker" else panel(tube([(0, -1.4, 12.8), (0, -3.2, 13.4), (0, -3.4, 15.0), (0, -1.5, 16.2)], [(0.4, 0.18)] * 4, "blued", up=(1, 0, 0), exact=6), 60)
-    if kind in ("robe", "grill", "nightie"):  # the pump gun from over the mantelpiece
-        parts = [flat([(1.6, 1.2, 0.5), (1.6, -4.6, 0.8), (5, -3.8, 1.5), (8.6, -1.8, 1.2), (12.5, -1.6), (12.5, 1.0), (7, 0.8, 1.5)], -1.05, 1.05, "wood", 0.35), flat([(1.5, 1.3, 0.3), (0.8, 1.3, 0.3), (0.8, -4.8, 0.3), (1.5, -4.8, 0.3)], -1.0, 1.0, "rubber", 0.2),
-                 flat([(11.5, 1.6, 0.4), (21, 1.5, 0.3), (21, -1.7, 0.3), (11.5, -1.9, 0.4)], -1.2, 1.2, "blued", 0.3), pistol, guard, turned((0, 0.8, 20), (0, 0.8, end), [(0, 0.95), (end - 21, 0.82), (end - 20.6, 0.95), (end - 20, 0.95)], "blued", 12),
-                 turned((0, -0.9, 20), (0, -0.9, end - 5), [(0, 0.75), (end - 26, 0.75), (end - 25.4, 0.5)], "blued", 10), rod([(0, -0.9, 20.5, 1.35, 1.35), (0, -0.9, 25, 1.5, 1.45), (0, -0.9, 29, 1.3, 1.3)], "wood", 12, step=0.5)]
-        parts += [turned((0, -0.9, z), (0, -0.9, z + 0.5), [(0, 1.3), (0.1, 1.62), (0.4, 1.62), (0.5, 1.3)], "wood", 12) for z in (21.6, 23.2, 24.8, 26.4, 28.0)] + [blob((0, 1.9, end - 1.2), 0.3, "gilt", 6)]
-        sight, lip = 1.9, 0.95
-    elif kind in ("soldier", "hoa"):
-        parts = [flat([(1.6, 1.4, 0.5), (1.6, -4.4, 0.8), (5, -3.6, 1.5), (8.6, -1.7, 1.2), (12.5, -1.6), (12.5, 1.1), (7, 0.9, 1.5)], -1.05, 1.05, "wood", 0.35), flat([(1.5, 1.5, 0.3), (0.9, 1.5, 0.3), (0.9, -4.6, 0.3), (1.5, -4.6, 0.3)], -1.15, 1.15, "gilt", 0.15),
-                 flat([(11.5, 1.5, 0.4), (20.5, 1.4, 0.3), (20.5, -1.6, 0.3), (11.5, -1.8, 0.4)], -1.2, 1.2, "blued", 0.3), pistol, guard, flat([(15.6, -1.3), (18.8, -1.3), (19.6, -5.2, 0.5), (16.6, -5.8, 0.5)], -0.75, 0.75, "blued", 0.2),
-                 rod([(0, -0.3, 20, 1.15, 1.3), (0, -0.4, 26, 1.2, 1.35), (0, -0.2, 33.5, 0.95, 1.0)], "wood", 10, step=0.5), turned((0, 0.2, 20), (0, 0.2, end), [(0, 0.7), (13, 0.62), (13.2, 0.85), (14.2, 0.85), (14.3, 0.55), (end - 24, 0.52), (end - 23.9, 0.95), (end - 20.6, 1.0), (end - 20.3, 0.8)], "blued", 10),
-                 turned((0, 2.9, 8.5), (0, 2.9, 22.5), [(0, 1.0), (0.1, 1.3), (2.2, 1.25), (3.2, 0.85), (9.8, 0.85), (11, 1.4), (13.9, 1.45), (14, 1.2), (13.6, 1.1)], "gilt", 14), cyl((0, 2.9, 22.0), (0, 2.9, 22.2), 1.1, "glass", 10)]
-        parts += [flat([(z - 0.6, 0.8), (z - 0.6, 2.4), (z + 0.6, 2.4), (z + 0.6, 0.8)], -0.5, 0.5, "blued", 0.1) for z in (12.6, 17.8)] + [panel(tube([(1.2, 0.8, 14.0), (2.4, 0.7, 13.9), (2.9, 0.2, 13.5)], [0.3, 0.3, 0.45], "chrome", exact=6), 60)]
-        sight, lip = 2.9, 0.75
+    end = LONG.get(kind, (b - a).length)
+    y = 0.4  # the middle of the barrel
+    tube_ = lambda z0, z1, r, mat="blued", h=y, n=14: turned((0, h, z0), (0, h, z1), [(0, r * 0.9), (0.08, r), (z1 - z0 - 0.08, r), (z1 - z0, r * 0.9)], mat, n)
+    bow = lambda z0, z1, low, mat="blued": panel(tube([(0, -1.3, z0), (0, low + 0.5, z0 + 0.15), (0, low, z0 + 0.9), (0, low, z1 - 0.9), (0, low + 0.5, z1 - 0.1), (0, -1.3, z1)], [(0.34, 0.13)] * 6, mat, up=(1, 0, 0), exact=6), 60)
+    finger = trigger(-1.3, 14.4, 1.1, "blued")
+    post = lambda z, h, mat="blued": flat([(z - 0.5, y), (z - 0.2, h, 0.05), (z + 0.2, h, 0.05), (z + 0.3, y)], -0.12, 0.12, mat, 0.03)
+    if kind in ("robe", "grill"):
+        # An 870, the pump gun in every hall cupboard. His is held together with parcel tape; the cook's has a cuff of shells.
+        parts = gunstock() + [flat([(12.8, 0.7, 0.5), (14.2, 1.3, 0.8), (21.4, 1.3, 0.2), (21.4, -1.45, 0.2), (13.4, -1.45, 0.4), (12.8, -0.9, 0.3)], -0.84, 0.84, "blued", 0.22), flat([(17.0, 0.75, 0.2), (20.4, 0.75, 0.2), (20.4, -0.1, 0.2), (17.0, -0.1, 0.2)], 0.78, 0.9, "steel", 0.04),
+                 bow(13.3, 16.3, -2.9), finger, tube_(21, end, 0.54), turned((0, -0.85, 21), (0, -0.85, end - 6), [(0, 0.55), (end - 28.4, 0.55), (end - 28.3, 0.64), (end - 27.4, 0.64), (end - 27, 0.4)], "blued", 14), flat([(end - 7.6, y), (end - 6.9, y), (end - 6.9, -0.9), (end - 7.6, -0.9)], -0.3, 0.3, "blued", 0.05)]
+        parts += [turned((0, -0.85, 22.6), (0, -0.85, 30.2), [(0, 0.8), (0.1, 1.02)] + [(0.8 + 0.6 * k + d, r) for k in range(10) for d, r in ((0, 1.08), (0.36, 1.08), (0.42, 0.98), (0.56, 0.98))] + [(7.3, 1.02), (7.6, 0.85)], "wood", 14), blob((0, y + 0.62, end - 0.7), 0.17, "gilt", 6)]
+        if kind == "robe":
+            parts += [panel(rod([(0, -1.5 + 0.02 * k, z, 0.98, 1.72), (0, -1.55 + 0.02 * k, z + 0.75, 0.98, 1.76)], "enamel", 12, (0, 1, 0)), 50) for k, z in enumerate((7.0, 7.9, 8.6))]
+        else:
+            parts += [panel(rod([(0, -1.85, 3.6, 1.0, 2.62), (0, -1.7, 7.0, 0.98, 2.2)], "leather", 14, (0, 1, 0)), 50)]
+            parts += [moved(turned((0, 0, 0), (0, 2.5, 0), [(0, 0.42), (0.1, 0.42), (0.12, 0.36), (0.75, 0.36), (0.8, 0.37), (2.5, 0.35)], "red", 10), by=(-1.2, -2.2, 3.9 + 0.76 * q)) for q in range(4)]
+        sight, lip = 1.4, 0.54
+    elif kind == "nightie":  # the same Model 311 as the one lying on the lawn, a size too big for her
+        parts = [moved(moved(o, scale=0.8), by=(0, 0.3, 17)) for o in shotgun(held=False)]
+        end, sight, lip = 17 + 24, 1.2, 0.36
+    elif kind == "soldier":
+        # A 700, the deer rifle the army made a sniper's gun of: turned-down bolt, long scope, and sacking wound round it.
+        parts = gunstock() + [panel(rod([(0, -0.4, 13, 0.86, 1.15), (0, -0.55, 16, 0.92, 1.2), (0, -0.55, 21, 0.95, 1.05), (0, -0.4, 27, 0.85, 0.85), (0, -0.2, 30.5, 0.66, 0.6)], "wood", 14, (0, 1, 0), 0.34), 60), bow(13.4, 16.2, -2.9), finger]
+        parts += [turned((0, y, 13.2), (0, y, end), [(0, 0.35), (0.1, 0.6), (8, 0.66), (8.1, 0.62), (11, 0.5), (end - 13.4, 0.4), (end - 13.2, 0.34)], "blued", 14), panel(tube([(0.5, y + 0.1, 14.6), (1.3, y - 0.2, 14.4), (1.8, y - 0.9, 14.0)], [0.2, 0.18, 0.18], "steel", exact=8), 60), blob((1.95, y - 1.15, 13.9), 0.36, "steel", 10)]
+        h = y + 1.75
+        parts += [turned((0, h, 8.6), (0, h, 22.2), [(0, 0.6), (0.1, 0.78), (1.6, 0.76), (2.6, 0.5), (9.6, 0.5), (11.0, 0.9), (13.5, 0.94), (13.6, 0.8), (13.2, 0.7)], "gunmetal", 16), cyl((0, h, 21.7), (0, h, 21.8), 0.72, "glass", 12), cyl((0, h, 8.62), (0, h, 8.66), 0.55, "glass", 12), turned((0, h, 15.3), (0, h + 1.05, 15.3), [(0, 0.42), (0.9, 0.42), (1.05, 0.34)], "gunmetal", 12), turned((0, h, 15.3), (1.05, h, 15.3), [(0, 0.42), (0.9, 0.42), (1.05, 0.34)], "gunmetal", 12)]
+        parts += [flat([(z - 0.4, y + 0.3), (z - 0.4, h + 0.56, 0.2), (z + 0.4, h + 0.56, 0.2), (z + 0.4, y + 0.3)], -0.55, 0.55, "blued", 0.12) for z in (13.2, 18.2)]
+        for z0, z1, h_, r0, r1 in ((25.6, 28.8, -0.1, 1.05, 0.95), (32.5, 35.0, y, 0.56, 0.52), (19.0, 20.6, h, 0.8, 0.98)):
+            n = 14 * round((z1 - z0) / 0.55)
+            parts.append(panel(tube([(math.cos(math.tau * i / 14) * lerp(r0, r1, i / n), h_ + math.sin(math.tau * i / 14) * lerp(r0, r1, i / n), lerp(z0, z1, i / n)) for i in range(n + 1)], [(0.1, 0.34)] * (n + 1), "canvas", up=(0, 0, 1), exact=6), 70))
+        sight, lip = h, 0.42
+    elif kind == "hoa":
+        # An SP1: aluminium and black plastic, a handle along the top, three-cornered hand guards. The white sling is for parades.
+        parts = [flat([(1.0, 0.75, 0.2), (1.0, -4.3, 0.4), (1.6, -4.35, 0.3), (11.7, -1.1, 0.3), (11.7, 0.75, 0.2)], -0.66, 0.66, "rubber", 0.18), flat([(11.5, 0.95, 0.2), (20.6, 0.95, 0.1), (20.6, -0.35, 0.1), (11.5, -0.35, 0.2)], -0.6, 0.6, "gunmetal", 0.2), flat([(11.6, -0.3), (20.0, -0.3), (20.0, -2.0, 0.1), (16.6, -2.1, 0.2), (16.4, -1.3, 0.2), (12.0, -1.3, 0.3)], -0.5, 0.5, "gunmetal", 0.1)]
+        handle = flat([(12.2, 0.8), (12.4, 2.5, 0.3), (13.2, 2.75, 0.2), (18.2, 2.3, 0.3), (19.6, 0.8)], -0.36, 0.36, "gunmetal", 0.1)
+        cut(handle, plate(rounded([(13.6, 1.05, 0.2), (13.7, 2.1, 0.3), (17.9, 1.85, 0.3), (18.5, 1.05, 0.2)], 3), -2, 2, "gunmetal"))
+        parts += [panel(handle, 40), turned((-0.55, 2.4, 13.0), (0.55, 2.4, 13.0), [(0, 0.34), (1.1, 0.34)], "blued", 12), flat([(16.8, 0.75, 0.1), (19.4, 0.75, 0.1), (19.4, -0.15, 0.1), (16.8, -0.15, 0.1)], 0.54, 0.66, "blued", 0.03), turned((0.5, 0.0, 15.9), (0.95, 0.0, 15.9), [(0, 0.3), (0.45, 0.26)], "blued", 10)]
+        parts += [flat([(17.0, -1.9), (19.6, -1.9), (19.9, -5.0, 0.2), (17.3, -5.3, 0.2)], -0.36, 0.36, "darksteel", 0.08), panel(rod([(0, -1.0, 12.3, 0.5, 0.75), (0, -2.6, 11.6, 0.56, 0.7), (0, -4.6, 10.4, 0.6, 0.8), (0, -4.9, 10.2, 0.5, 0.7)], "rubber", 12), 60), bow(13.6, 16.8, -2.6), finger]
+        tri = lambda r, z: [(math.cos(t) * r * (1 - 0.13 * math.cos(3 * (t + math.pi / 2))), y - 0.05 + math.sin(t) * r * (1 - 0.13 * math.cos(3 * (t + math.pi / 2))), z) for t in (math.tau * i / 24 for i in range(24))]
+        parts += [panel(loft([tri(r, z) for z, r in ((20.6, 0.95), (20.8, 1.3), (21.4, 1.36), (31.2, 0.98), (31.4, 0.7))], "rubber", 0), 50), tube_(20, end - 2, 0.36), flat([(31.2, y), (31.6, 0.8), (32.6, 2.6, 0.15), (33.0, 2.6, 0.15), (33.6, y)], -0.2, 0.2, "gunmetal", 0.06), turned((0, y, end - 2.1), (0, y, end), [(0, 0.4), (0.1, 0.5), (1.4, 0.5), (2.0, 0.42)], "gunmetal", 10)]
+        parts += [panel(tube([(0, -3.9, 2.6), (-0.9, -5.2, 6), (-1.3, -6.2, 13), (-1.2, -5.0, 22), (-0.7, -2.2, 29.5), (0, -0.2, 32.6)], [(0.07, 0.6)] * 6, "polowhite", up=(0, 1, 0), exact=6), 70)]
+        sight, lip = 2.7, 0.44
     elif kind == "butcher":
-        parts = [flat([(1.2, 1.5, 0.6), (1.2, -5.4, 0.9), (5, -4.4, 1.6), (9, -1.9, 1.2), (12.5, -1.9), (12.5, 1.4), (7, 1.1, 1.5)], -1.35, 1.35, "wood", 0.45), flat([(11.5, 1.9, 0.7), (18.5, 1.9, 0.4), (18.5, -2.1, 0.4), (11.5, -2.0, 0.5)], -1.6, 1.6, "blued", 0.4), pistol, guard,
-                 rod([(0, -1.0, 18, 1.7, 1.7), (0, -1.2, 24, 1.9, 1.9), (0, -0.7, 30, 1.5, 1.4)], "wood", 12, step=0.5), turned((0, 0.6, 18), (0, 0.4, end), [(0, 1.9), (0.5, 2.0), (6, 1.65), (end - 25, 1.55), (end - 22, 1.9), (end - 19.2, 2.9), (end - 18.4, 3.15), (end - 18, 3.0), (end - 19, 2.2)], "gilt", 18)]
-        parts += [turned((0, 0.55, z), (0, 0.55, z + 1.2), [(0, 1.6), (0.05, 1.95), (1.15, 1.95), (1.2, 1.6)], "blued", 16) for z in (22, 32)]
-        sight, lip = 2.6, 2.15
+        # An M79: a barrel you could drop an egg down, on a stock like a duck gun's. Its wrist cracked, so he sewed it up in hide.
+        parts = [flat([(1.2, 1.7, 0.4), (1.2, -4.6, 0.5), (2.2, -4.6, 0.3), (6.0, -3.0, 1.5), (9.2, -2.9, 0.8), (10.8, -2.5, 0.8), (12.0, -1.7, 0.4), (13.4, -1.6), (13.4, 1.1, 0.3), (9.4, -0.1, 1.5), (6.4, 0.6, 1.2), (3.6, 1.6, 0.8)], -0.95, 0.95, "wood", 0.4), flat([(1.9, 1.75, 0.3), (0.6, 1.75, 0.3), (0.6, -4.7, 0.3), (1.9, -4.7, 0.3)], -1.0, 1.0, "rubber", 0.22)]
+        parts += [flat([(12.4, 1.0, 0.5), (13.8, 1.7, 0.5), (17.4, 1.7, 0.2), (17.4, -1.6, 0.2), (12.4, -1.6, 0.3)], -1.05, 1.05, "blued", 0.22), bow(13.2, 16.4, -3.1), finger, flat([(12.2, 1.2), (12.0, 1.75, 0.1), (13.4, 2.0, 0.2), (14.6, 1.75), (13.8, 1.4)], -0.24, 0.24, "blued", 0.06)]
+        parts += [turned((0, y + 0.15, 17), (0, y + 0.15, end), [(0, 1.1), (0.1, 1.24), (3.4, 1.24), (3.6, 1.16), (end - 17.2, 1.12), (end - 17, 1.02), (end - 17, 0.86), (end - 21, 0.86)], "darksteel", 22), cyl((0, y + 0.15, end - 1.6), (0, y + 0.15, end - 1.55), 0.88, "black", 16), flat([(17.2, -0.5), (25.6, -0.55), (26.2, -1.0, 0.3), (25.4, -1.8, 0.5), (17.2, -2.0, 0.3)], -1.0, 1.0, "wood", 0.32)]
+        parts += [flat([(21.6, 1.5), (21.6, 1.95, 0.1), (25.2, 1.9, 0.1), (25.2, 1.5)], -0.4, 0.4, "blued", 0.08), flat([(end - 1.7, 1.4), (end - 1.5, 2.3, 0.1), (end - 1.0, 2.3, 0.1), (end - 0.8, 1.4)], -0.14, 0.14, "blued", 0.04)]
+        hide = panel(rod([(0, -1.25, 7.2, 1.06, 1.95), (0, -1.45, 9.4, 1.04, 1.62), (0, -0.75, 11.8, 1.04, 1.5)], "leather", 14, (0, 1, 0)), 60)
+        parts += [hide] + [rod([(-1.1, -0.6 - 0.5 * (k % 2), 7.7 + 0.45 * k, 0.09), (-1.1, -1.1 + 0.5 * (k % 2), 8.1 + 0.45 * k, 0.09)], "canvas", 5) for k in range(8)]
+        sight, lip = 2.1, 0.95
     elif kind == "docker":
-        parts = [flat([(1.6, 1.0, 0.5), (1.6, -4.6, 0.8), (5, -4.0, 1.5), (8.6, -1.9, 1.2), (12.5, -1.7), (12.5, 1.0), (7, 0.6, 1.5)], -1.1, 1.1, "wood", 0.35), flat([(11.5, 1.6, 0.3), (19.5, 1.6, 0.3), (19.5, -1.9, 0.3), (11.5, -1.9, 0.5)], -1.25, 1.25, "gilt", 0.3), pistol,
-                 turned((0, 0.8, 19), (0, 0.8, end), [(0, 1.0), (end - 19.5, 0.85), (end - 19, 0.7)], "blued", 8, 30), turned((0, -0.9, 19), (0, -0.9, 37), [(0, 0.8), (17.6, 0.75), (18, 0.5)], "blued", 12), rod([(0, -0.6, 19.5, 1.3, 1.5), (0, -0.7, 24, 1.4, 1.6), (0, -0.6, 29, 1.2, 1.4)], "wood", 12, step=0.5),
-                 panel(tube([(0, -1.6, 17.4), (0, -3.6, 17.2), (0, -5.6, 15.6), (0, -6.0, 13.0), (0, -4.6, 11.2), (0, -2.6, 13.0)], [(0.42, 0.2)] * 6, "blued", up=(1, 0, 0), exact=6), 60), flat([(36.5, 1.3), (37.2, 2.7, 0.2), (38, 1.3)], -0.22, 0.22, "blued", 0.05)]
+        # A 336, the lever gun: flat blued sides, a loop for the whole hand, a tube of cartridges as long as the barrel.
+        parts = gunstock(comb=0.7) + [flat([(12.6, 0.3, 0.3), (14.2, 1.35, 0.4), (20.0, 1.25, 0.1), (20.0, -1.5, 0.1), (13.2, -1.5, 0.3)], -0.76, 0.76, "blued", 0.12), flat([(15.4, 0.95, 0.2), (18.8, 0.95, 0.2), (18.8, 0.2, 0.2), (15.4, 0.2, 0.2)], 0.7, 0.82, "steel", 0.03), flat([(17.0, -0.3, 0.2), (18.8, -0.3, 0.2), (18.8, -0.9, 0.2), (17.0, -0.9, 0.2)], 0.7, 0.8, "darksteel", 0.03)]
+        parts += [bow(13.8, 17.4, -3.0), finger, panel(tube([(0, -2.6, 14.3), (0, -3.4, 13.2), (0, -5.0, 10.4), (0, -5.3, 9.0), (0, -4.6, 8.4), (0, -3.9, 9.0), (0, -2.8, 11.8), (0, -1.9, 13.9)], [(0.34, 0.14)] * 8, "blued", up=(1, 0, 0), exact=6), 60), flat([(12.4, 0.8), (11.9, 1.6, 0.1), (12.3, 1.75, 0.1), (13.3, 0.9)], -0.16, 0.16, "blued", 0.04)]
+        parts += [tube_(19.8, end, 0.46), tube_(19.8, end - 1.2, 0.42, h=-0.62), panel(rod([(0, -0.25, 20, 0.88, 1.1), (0, -0.3, 24, 0.94, 1.15), (0, -0.25, 29, 0.82, 0.98)], "wood", 14, (0, 1, 0), 0.34), 60), post(20.8, 1.35), post(end - 1.4, 1.5)]
+        parts += [panel(rod([(0, -0.1, z, 0.62, 1.08), (0, -0.1, z + 0.6, 0.62, 1.08)], "blued", 14, (0, 1, 0)), 40) for z in (29, end - 3.4)]
         for k in range(6):  # split once, and whipped with cord
-            z = 5.2 + k * 0.62
-            parts.append(panel(tube([(math.cos(t) * 1.25, -1.2 - 0.12 * (5 - k) + math.sin(t) * (2.55 - 0.2 * k), z) for t in (math.tau * q / 14 for q in range(15))], 0.33, "canvas", up=(0, 0, 1), exact=5), 80))
-        parts += [turned((0, 0.1, z), (0, 0.1, z + 0.9), [(0, 1.5), (0.05, 1.9), (0.85, 1.9), (0.9, 1.5)], "gilt", 14) for z in (29.2, 35.4)]
-        sight, lip = 2.3, 0.8
+            z = 4.8 + k * 0.62
+            parts.append(panel(tube([(math.cos(t) * 1.06, -1.72 + 0.03 * k + math.sin(t) * (2.45 - 0.14 * k), z) for t in (math.tau * q / 14 for q in range(15))], 0.33, "canvas", up=(0, 0, 1), exact=5), 80))
+        sight, lip = 1.5, 0.48
     else:
-        parts = [flat([(1.6, 1.1, 0.5), (1.6, -5.0, 0.8), (5, -4.0, 1.5), (8.6, -1.8, 1.2), (30, -1.4, 0.6), (30, 0.1, 0.4), (12.5, 0.4), (7, 0.7, 1.5)], -1.1, 1.1, "wood", 0.4), pistol, guard, turned((0, 1.0, 10), (0, 1.0, 31), [(0, 1.1), (0.4, 1.3), (6, 1.25), (6.2, 0.95), (20, 0.9), (20.2, 1.2), (21, 1.2)], "blued", 14)]
-        # The harpoon sits up the barrel, barbed, its line wound on a drum underneath.
-        parts += [turned((0, 1.0, 30), (0, 0.5, end - 1.5), [(0, 0.5), (end - 31.5, 0.42)], "chrome", 8), hull([(0, 0.5, end + 3.0), (0.75, 0.5, end - 2.6), (-0.75, 0.5, end - 2.6), (0, 1.0, end - 2.2), (0, 0.0, end - 2.2)], "chrome", 0.0)]
-        parts += [hull([(x * 0.4, 0.5, end - 2.4), (x * 2.5, 0.5, end - 6.2), (x * 2.1, 0.5, end - 6.4), (x * 0.4, 0.75, end - 3.8), (x * 0.4, 0.25, end - 3.8)], "chrome") for x in (-1, 1)]
-        parts += [turned((-1.5, -3.2, 18), (1.5, -3.2, 18), [(0, 2.6), (0.3, 2.6), (0.35, 1.9), (2.65, 1.9), (2.7, 2.6), (3.0, 2.6)], "gilt", 16), turned((-1.1, -3.2, 18), (1.1, -3.2, 18), [(0, 2.0), (0.35, 2.35), (0.7, 2.1), (1.1, 2.35), (1.5, 2.1), (1.85, 2.35), (2.2, 2.0)], "canvas", 16)]
-        parts += [panel(tube([(0.3, -1.4, 19.8), (1.2, -2.0, 25), (1.3, -1.2, 32), (0.3, 0.4, end - 7)], [0.2] * 4, "canvas", exact=5), 80)]
-        sight, lip = 2.6, 0.62
-    parts.append(turned((0, 0.3, end - 0.6), (0, 0.3, end + 0.1), [(0, lip * 0.9), (0.1, lip * 1.06), (0.6, lip * 1.06), (0.7, lip * 0.5)], "glow_muzzle", 12))
+        # Greener's light harpoon gun, made for shooting a line into a whale: a dropping-block action in the white, a loop behind
+        # the guard, a slim barrel with the harpoon's sleeve over it, and a frame slung under it with the line wound to and fro.
+        parts = gunstock() + [flat([(12.4, -0.3, 0.4), (14.2, 1.3, 0.6), (18.2, 1.3, 0.2), (18.2, -1.5, 0.2), (12.8, -1.5, 0.4)], -0.84, 0.84, "steel", 0.16), bow(13.6, 16.6, -2.9, "steel"), finger, panel(tube([(0, -1.9, 13.5), (0, -2.7, 12.4), (0, -4.2, 10.4), (0, -4.6, 8.8), (0, -4.3, 8.2)], [(0.3, 0.12)] * 5, "steel", up=(1, 0, 0), exact=6), 60), turned((-0.92, 0.3, 14.6), (0.92, 0.3, 14.6), [(0, 0.2), (0.08, 0.3), (1.76, 0.3), (1.84, 0.2)], "blued", 10)]
+        parts += [tube_(18, 32, 0.54, "darksteel"), flat([(18.0, 0.3), (27.4, 0.3), (27.4, -2.2, 0.3), (23.4, -2.3, 0.5), (21.6, -1.5, 0.8), (18.0, -1.4)], -0.92, 0.92, "wood", 0.3), flat([(26.0, 0.75, 0.1), (27.2, 0.75, 0.1), (27.2, -2.4, 0.1), (26.0, -2.4, 0.1)], -1.0, 1.0, "blued", 0.1)]
+        parts += [turned((-5.6, -2.7, 26.6), (5.6, -2.7, 26.6), [(0, 0.3), (0.1, 0.38), (11.1, 0.38), (11.2, 0.3)], "blued", 10)] + [turned((s * 5.2, -2.7, 26.4), (s * 5.2, -3.3, 32.2), [(0, 0.36), (4.6, 0.36), (4.65, 0.46), (5.5, 0.46), (5.7, 0.36)], "blued", 10) for s in (-1, 1)]
+        for k in range(8):  # the line, wound flat between the two arms
+            z, h = 27.6 + 0.5 * k, -2.8 - 0.05 * k
+            parts.append(panel(tube([(s * 5.2 + math.cos(t) * 0.62 * s, h + math.sin(t) * 0.62, z) for s, ts in ((1, (-1.57, 0, 1.57)), (-1, (1.57, 0, -1.57))) for t in ts] + [(5.2, h - 0.62, z + 0.5)], 0.25, "canvas", up=(0, 0, 1), exact=5), 80))
+        parts += [panel(tube([(5.2, -3.6, 31.6), (3.4, -4.6, 33), (1.2, -2.4, 33.6), (0.3, 0.1, 33.2)], [0.2] * 4, "canvas", exact=5), 80), turned((0, y, 31.6), (0, y, 34), [(0, 0.6), (0.1, 0.74), (0.6, 0.74), (0.7, 0.58), (2.3, 0.54)], "gilt", 12)]
+        parts += [turned((0, y, 33), (0, y, end - 0.5), [(0, 0.5), (end - 34, 0.46), (end - 33.5, 0.3)], "steel", 12), hull([(0, y, end + 2.4), (0.6, y, end - 1.6), (-0.6, y, end - 1.6), (0, y + 0.45, end - 1.4), (0, y - 0.45, end - 1.4)], "steel")]
+        parts += [hull([(x * 0.35, y, end - 1.2), (x * 1.9, y, end - 4.2), (x * 1.6, y, end - 4.4), (x * 0.4, y + 0.2, end - 2.6), (x * 0.4, y - 0.2, end - 2.6)], "steel") for x in (-1, 1)]
+        sight, lip = 1.5, 0.46
+    parts.append(turned((0, y, end - 0.5), (0, y, end + 0.1), [(0, lip * 0.9), (0.1, lip * 1.08), (0.5, lip * 1.08), (0.6, lip * 0.5)], "glow_muzzle", 12))
+    at = a + along * end
+    print("MUZZLE", kind, tuple(round(c, 1) for c in at), "of", round((b - a).length, 1))
     return [put(o) for o in parts], p, along, side, up, sight
 
 
@@ -594,7 +644,7 @@ def hunter(name, kind, skin, hair):
     gun, p, along, side, up, sight = firearm(kind, pocket)
     if not hip:
         shape.sight(p(5.4, sight + 0.1))
-    grip, fore = p(10.6, -3.4), p(22.5, -0.6)
+    grip, fore = p(*GRIP.get(kind, (10.6, -2.9))), p(22.5, -0.6)
     rw, lw = grip - along * 2.8 + side * 2.2 - up * 1.2, fore - along * 1.8 - up * 3.6 - side * 1.2
     thick, upper, lower = k["arm"]
     bare = skin if kind in ("butcher", "grill", "nightie", "hoa") else None

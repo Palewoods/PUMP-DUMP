@@ -154,7 +154,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
 # What each material is made of underneath: (kind, colour in linear light). The brightness and hue here are what
 # the thing really has; nothing is painted to look lit.
 REAL = {
-    "galvanised": ("used", (0.125, 0.122, 0.112)),
+    "galvanised": ("used", (0.125, 0.122, 0.112)), "casehard": ("steel", (0.1, 0.098, 0.095)),
     "blued": ("steel", (0.055, 0.058, 0.065)), "deepblue": ("steel", (0.02, 0.022, 0.028)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
     "steel": ("steel", (0.3, 0.29, 0.28)), "darksteel": ("steel", (0.12, 0.12, 0.12)), "iron": ("steel", (0.1, 0.09, 0.085)), "gilt": ("brass", (0.3, 0.19, 0.075)), "usedsteel": ("used", (0.15, 0.147, 0.14)), "usededge": ("used", (0.27, 0.265, 0.25)), "usediron": ("used", (0.035, 0.034, 0.034)), "brass": ("brass", (0.3, 0.19, 0.075)),
     "crate": ("wood", (0.17, 0.095, 0.045)), "wood": ("wood", (0.11, 0.052, 0.024)), "woodup": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
@@ -236,6 +236,10 @@ def real(maps, names, seed=1, spills=()):
             hair = value(p, (14, 14, 0.5), seed + 9)  # rubbed lengthways by years of rag and holster
             c *= (0.8 + 0.4 * mid)[..., None]
             c = mix(c, np.array((0.42, 0.41, 0.39)) if kind == "steel" else np.array((0.5, 0.35, 0.15)), outer * step(0.22, 0.5, mid) + 0.12 * step(0.72, 0.85, hair))
+            if n == "casehard":  # cooked in bone and charcoal: straw, brown and blue run into each other like oil on water
+                cloud = fbm(p + 1.3 * fbm(p, 0.8, seed + 18, 3)[..., None], 0.75, seed + 19, 4)
+                c = mix(c, (0.045, 0.058, 0.085), 0.85 * step(0.5, 0.6, cloud))
+                c = mix(c, (0.115, 0.075, 0.04), 0.7 * step(0.5, 0.42, cloud) * step(0.34, 0.4, cloud))
             scratch = ridge(p, (1.1, 1.1, 0.5), seed + 14, 70) * step(0.5, 0.62, fbm(p, 0.7, seed + 15, 2))
             c = mix(c, np.array(base) * 2.4 + 0.05, 0.6 * scratch)
             old = step(0.46, 0.66, fbm(p, (0.5, 0.5, 0.25), seed + 16, 4)) * (0.3 if n == "deepblue" else 1)  # the blue gone brown where hands and rain have been

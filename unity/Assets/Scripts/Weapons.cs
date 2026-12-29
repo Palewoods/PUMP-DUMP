@@ -104,7 +104,7 @@ namespace PumpDump
         public static string Name(WeaponKind kind, Upgrades upgrades = null) => kind switch
         {
             WeaponKind.Knife when Odd.Used(kind) => "ANCHOR", WeaponKind.Revolver when Odd.Used(kind) => "NAIL GUN",
-            WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => "SHOTGUN", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
+            WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         };
 
         /// Which model shows it.

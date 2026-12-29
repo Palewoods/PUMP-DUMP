@@ -102,7 +102,7 @@ namespace PumpDump
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),
             (WeaponKind.Revolver, _) => ("RICOCHET", "A bullet that hits someone bounces on to the next one nearby."),
-            (WeaponKind.Shotgun, 1) => ("QUAD BARREL", "Four barrels: four shots before a reload."),
+            (WeaponKind.Shotgun, 1) => ("LIBERATOR", "Four short barrels in a square: four shots before a reload."),
             (WeaponKind.Shotgun, _) => ("BOOMSTICK", "Harder-hitting shells, and every shot throws you backwards. Shoot the floor to fly."),
             (WeaponKind.Rifle, 1) => ("TAPED MAGAZINES", "Two magazines taped together: 100 rounds."),
             (WeaponKind.Rifle, _) => ("PIERCING ROUNDS", "Harder-hitting bullets that go straight through people."),

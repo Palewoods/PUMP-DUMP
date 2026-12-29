@@ -52,7 +52,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Gun | Where |
 |---|---|
 | Ritual knife | The Forest, in your own chest |
-| Shotgun | The Suburbs, on a front lawn |
+| Shotgun (Model 311) | The Suburbs, on a front lawn |
 | Revolver | The Yard, by the gatekeeper's hut |
 | Galil | The Ship, in an open container near the bow |
 | Rocket launcher | The Foundry, at the edge of the pit |
@@ -64,6 +64,27 @@ you like. Once found it's yours in every run after.
 |---|---|---|---|
 | Nail gun | Revolver | The Yard, behind the tall stack by the left wall, where the parcels get their lids nailed down | Thirty nails, fired for as long as you hold the trigger, but only close up |
 | Anchor | Ritual knife | The Ship, right up in the bow, behind where you come aboard | Slow and heavy. Reaches further, hits everybody in front of you and knocks them back |
+
+### What they're copied from
+
+Every weapon is a real one, from between 1950 and 1980 except for the knife, and each has one thing done to it that makes it
+somebody's own.
+
+| Weapon | The real one | What's been done to it |
+|---|---|---|
+| Ritual knife | A quillon dagger of the fifteenth century | A newer leather thong round the grip; the grand one is wavy |
+| Shotgun | Model 311 double barrel | A leather holder of shells on the side |
+| Its upgrade | Liberator, the four-barrelled one nobody bought | The same shell holder |
+| Revolver | Python, six inch | None: it speaks for itself |
+| Rifle | Galil | Two magazines taped together, as its upgrade |
+| Rocket launcher | RPG-7, then M202 | A clip that loads all four at once |
+| Nail gun | N80 coil nailer | Somebody's pencil taped to it |
+| Anchor | Admiralty pattern | Whipped with cord to be held |
+| Neighbours | 870 pump guns, and another 311 | Parcel tape; a cuff of shells |
+| Homeowners Association | SP1 | A white parade sling |
+| Loss Prevention | 700 with a scope, M79, 336 lever gun, light harpoon gun | Sacking; a stock sewn up in hide; a stock bound with rope; its own line |
+| The crew | SKS, and a 37 riot gun | A butt dipped in the ship's red paint |
+| The ship's doctor | The gas gun zoos shoot darts from | Three spare darts clipped to the side |
 
 ## Opening: The Ritual
 
