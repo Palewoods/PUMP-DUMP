@@ -212,6 +212,7 @@ namespace PumpDump
         void Fresh(int level)
         {
             Game.I.Upgrades = new Upgrades();
+            Game.I.Secrets.Clear();
             Game.I.Woken = false;
             Game.I.LevelIndex = level;
             Show(Screen.HeartRate);
@@ -355,7 +356,7 @@ namespace PumpDump
                 case Screen.Cleared:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.45f));
                     var next = Levels.Next(game.LevelIndex);
-                    Report(game.Level.done, ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
+                    Report(game.Level.done, ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), ("SECRETS", game.Level.Hidden == 0 ? "NONE HERE" : $"{game.SecretsFound} OF {game.Level.Hidden}"), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
                     break;
             }
         }

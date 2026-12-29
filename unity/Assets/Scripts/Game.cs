@@ -34,6 +34,26 @@ namespace PumpDump
         public Music Music { get; private set; }
         /// The opening, while it's on.
         public Ritual Ritual { get; private set; }
+        /// What's been found this run that was hidden, by level and place. Spare hearts stay found when you start a level again.
+        public readonly HashSet<(int level, Vector3 at)> Secrets = new();
+        public int SecretsFound
+        {
+            get
+            {
+                var found = 0;
+                foreach (var (level, _) in Secrets) if (level == LevelIndex) found++;
+                return found;
+            }
+        }
+        int Hearts
+        {
+            get
+            {
+                var found = 0;
+                foreach (var (level, at) in Secrets) if (System.Array.IndexOf(Levels.All[level].hearts, at) >= 0) found++;
+                return found;
+            }
+        }
         /// You've seen it, this run.
         public bool Woken { get; set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
@@ -106,7 +126,8 @@ namespace PumpDump
             Weapons = new Weapons(LevelIndex);
             Heart = new HeartRules { bpm = Tier.bpm };
             Boosts = Boosts.Of(Tier, 1);
-            Health.Reset(Tier.health, Tier.health);
+            var most = Tier.health + Found.Spare * Hearts;
+            Health.Reset(most, most);
             Health.flash = 0;
             revives = 0;
             untilBeat = 0;
@@ -169,9 +190,10 @@ namespace PumpDump
             Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
             if (Level.exit is { } exit) Exit.Put(exit);
-            Found.latest = null;
+            Found.when = -99;
             foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
             foreach (var (gun, at) in Level.secrets) Found.Put(gun, at, true);
+            foreach (var at in Level.hearts) if (!Secrets.Contains((LevelIndex, at))) Found.Put(null, at);
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             Kills = 0;
             Clock = 0;
@@ -448,20 +470,25 @@ namespace PumpDump
         const float Reach = 75, Above = 100, Below = -60, Size = 1.4f, Lift = 42;
 
         /// The last one picked up, and when, for the HUD.
+        /// Nothing if it was a heart.
         public static WeaponKind? latest;
         public static float when;
-        WeaponKind gun;
+        /// Whether it was hidden.
+        public static bool secret;
+        /// What a spare heart adds to your health.
+        public const float Spare = 10;
+        WeaponKind? gun;
         /// The one that stands in for it.
         bool odd;
         Vector3 feet;
 
-        public static void Put(WeaponKind gun, Vector3 feet, bool odd = false)
+        public static void Put(WeaponKind? gun, Vector3 feet, bool odd = false)
         {
             var found = new GameObject("Found").AddComponent<Found>();
             (found.gun, found.feet, found.odd) = (gun, feet, odd);
-            var model = Instantiate(Kit.I.Prop("Found" + (odd ? Odd.Of(gun) : gun.ToString())), found.transform);
-            model.transform.localScale *= Size;
-            var warm = new Color(1, 0.7f, 0.35f);
+            var model = Instantiate(Kit.I.Prop("Found" + (gun is not { } kind ? "Heart" : odd ? Odd.Of(kind) : gun.ToString())), found.transform);
+            model.transform.localScale *= gun == null ? 3 : Size;
+            var warm = gun == null ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(found.transform, false);
@@ -478,15 +505,23 @@ namespace PumpDump
             if (!game.Playing) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
-            game.Weapons.Take(gun, odd);
-            (latest, when) = (gun, game.Clock);
+            if (gun is { } kind) game.Weapons.Take(kind, odd);
+            else
+            {
+                game.Health.max += Spare;
+                game.Health.Heal(game.Health.max);
+                Sfx.Play("Squelch");
+            }
+            (latest, when, secret) = (gun, game.Clock, odd || gun == null);
+            if (secret) game.Secrets.Add((game.LevelIndex, feet));
             Destroy(gameObject);
         }
 
-        public static string Remark(WeaponKind gun) => gun switch
+        public static string Remark(WeaponKind? gun) => gun switch
         {
+            null => "SOMEBODY'S. IT STILL WORKS",
             WeaponKind.Knife => "SHE WASN'T PLANNING TO STOP ANYWAY",
-            WeaponKind.Revolver when Odd.Used(gun) => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
+            WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
             WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
             WeaponKind.Rifle => "FELL OUT OF A CONTAINER",

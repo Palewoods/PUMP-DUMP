@@ -174,6 +174,18 @@ def sack(at, r, seed, mat="bag", lean=(0, 0)):
     return [panel(loft([ring(h, w, i) for i, (h, w) in enumerate(rows)], mat, 0), 48), lathe(neck[0], neck[1], [(0, r * 0.2), (r * 0.06, r * 0.25), (r * 0.13, r * 0.2)], "red", exact=8, up=(0, 0, 1))]
 
 
+def leg(hip, knee, ankle, toe):
+    """A trouser leg, a red sock and a shoe, on somebody who's mostly out of sight. `toe`: which way it points (x, z)."""
+    h, k, a = V(*hip), V(*knee), V(*ankle)
+    shin = (a - k).normalized()
+    out = (V(toe[0], 0.1, toe[1]) - shin * V(toe[0], 0.1, toe[1]).dot(shin)).normalized()
+    parts = [panel(prism([(h, 7.6, 7.4, 0.3), (k - (k - h).normalized() * 4, 6.4, 6.2, 0.3), (k + (shin + (k - h).normalized()) * 0.6, 6.4, 6.4, 0.3), (k + shin * 6, 5.8, 5.8, 0.3), (a - shin * 5, 5.6, 5.6, 0.3)], "denim"), 50),
+              panel(tube([a - shin * 6, a + shin * 1.5], [3.5, 3.2], "red", 13), 50)]
+    across = shin.cross(out)
+    foot = lambda f, s, w: [a + shin * s + out * f + across * w, a + shin * s + out * f - across * w]
+    return parts + [hull(foot(-5, 0, 3.4) + foot(-5.4, 6, 3.4) + foot(3, -0.6, 3.4) + foot(9, 3, 4) + foot(14, 4.4, 3.4) + foot(14, 6.4, 3.2) + foot(6, 6.2, 3.9), "leather", 0.7), hull(foot(-5.8, 6, 3.7) + foot(-5.8, 7.8, 3.7) + foot(14.6, 6.2, 3.7) + foot(14.6, 7.8, 3.7), "rubber", 0.3)]
+
+
 def dumpster_parts():
     """90 (x) by 160 (z), 80 high. Overfull, a castor gone, and somebody's leg over the side."""
     wall = lambda grow: hull([(x * (w + grow), y, z * (d + grow)) for x in (-1, 1) for z in (-1, 1) for w, d, y in ((33, 64, 9), (40, 74, 22), (45, 80, 71))], "paint_green", 0 if grow else 2.2)
@@ -202,14 +214,7 @@ def dumpster_parts():
     # Three bags that can be told apart, and him: head first, legs in the air.
     parts += sack((22, 54, 58), 19, 8, "bag", (0.15, 0.1)) + sack((-22, 54, 60), 18, 3, "bag_grey", (-0.1, 0.05)) + sack((27, 54, 14), 16, 5, "bag_pink", (0.2, -0.1))
     for hip, knee, ankle, toe in (((-6, 62, 30), (3, 92, 24), (24, 103, 22), (1, 0.2)), ((-12, 62, 41), (-10, 95, 46), (-3, 122, 51), (0.75, 0.5))):
-        h, k, a = V(*hip), V(*knee), V(*ankle)
-        shin = (a - k).normalized()
-        out = (V(toe[0], 0.1, toe[1]) - shin * V(toe[0], 0.1, toe[1]).dot(shin)).normalized()
-        parts += [panel(prism([(h, 7.6, 7.4, 0.3), (k - (k - h).normalized() * 4, 6.4, 6.2, 0.3), (k + (shin + (k - h).normalized()) * 0.6, 6.4, 6.4, 0.3), (k + shin * 6, 5.8, 5.8, 0.3), (a - shin * 5, 5.6, 5.6, 0.3)], "denim"), 50),
-                  panel(tube([a - shin * 6, a + shin * 1.5], [3.5, 3.2], "red", 13), 50)]
-        across = shin.cross(out)
-        foot = lambda f, s, w: [a + shin * s + out * f + across * w, a + shin * s + out * f - across * w]
-        parts += [hull(foot(-5, 0, 3.4) + foot(-5.4, 6, 3.4) + foot(3, -0.6, 3.4) + foot(9, 3, 4) + foot(14, 4.4, 3.4) + foot(14, 6.4, 3.2) + foot(6, 6.2, 3.9), "leather", 0.7), hull(foot(-5.8, 6, 3.7) + foot(-5.8, 7.8, 3.7) + foot(14.6, 6.2, 3.7) + foot(14.6, 7.8, 3.7), "rubber", 0.3)]
+        parts += leg(hip, knee, ankle, toe)
     # Round the back: hinges, crossed braces, and a drain that is not letting out water.
     for z in (-68, -14, 14, 68):
         parts += [box((-48.5, 73, z), (6, 9, 8), "darksteel", edge=0.8)]

@@ -67,7 +67,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("Heart", new Vector3(-8.2f, 1.4f, 2.5f)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
         };
 
         static readonly Dictionary<string, Poses> read = new();
@@ -223,7 +223,11 @@ namespace PumpDump
                 foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0 || (part == "Rocket" && state.Gun.loaded == 0));
 
             at += aside;
-            if (game.Heart.held && !centred) Wring(game.Heart, ref at, ref turn);
+            if (game.Heart.held && !centred)
+            {
+                turn = Quaternion.Euler(-22, 14, 0) * turn; // up and in from an elbow at your side
+                Wring(game.Heart, ref at, ref turn);
+            }
 
             // Slammed back in an instant, flung a little past where it was, and shivering still.
             var fresh = !game.Heart.held && !swinging && state.sinceShot < state.drawnFor;

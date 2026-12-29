@@ -70,6 +70,11 @@ namespace PumpDump
                 Assert.IsTrue(Fits(at), $"the {Odd.Of(gun)} is stuck in something");
                 Assert.IsNotNull(Kit.I.Prop("Found" + Odd.Of(gun)));
             }
+            foreach (var at in level.hearts)
+            {
+                Assert.Less(Mathf.Abs(Drop(at)), 3, $"heart at {at}");
+                Assert.IsTrue(Fits(at), $"the heart at {at} is stuck in something");
+            }
         }
 
         /// They come for you on foot, and the way out can be walked to. The roofs are the exception: up there you jump.
@@ -85,13 +90,23 @@ namespace PumpDump
             var lost = "";
             void Walk(Vector3 from, Vector3 to, string who)
             {
-                var found = Routes.Find(from, to, path);
-                var end = found ? path.corners[^1] : from;
+                // A long way is worked out a stretch at a time, as it is when they walk it.
+                var end = from;
+                var found = false;
+                for (var i = 0; i < 4 && Routes.Find(end, to, path); i++)
+                {
+                    found = true;
+                    var gone = Vector3.Distance(end, path.corners[^1]);
+                    end = path.corners[^1];
+                    if (gone < 100) break;
+                }
                 if (!found || Movement.Flat(end - to).magnitude > 60 || Mathf.Abs(end.y - to.y) > 60) lost += $"{who} from {from} gets to {end}\n";
             }
             for (var i = 0; i < level.hunters.Length; i++) Walk(level.hunters[i], level.spawn, $"hunter {i}");
             if (level.exit is { } exit) Walk(level.spawn, exit, "you");
             foreach (var (gun, at) in level.guns) Walk(level.spawn, at, $"you, to the {gun},");
+            foreach (var (gun, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {gun},");
+            foreach (var at in level.hearts) Walk(level.spawn, at, "you, to the heart,");
             Assert.IsEmpty(lost);
         }
 

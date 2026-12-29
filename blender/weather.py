@@ -166,7 +166,7 @@ REAL = {
     "robe": ("cloth", (0.075, 0.007, 0.008)), "robe_dark": ("cloth", (0.026, 0.005, 0.006)), "suit": ("cloth", (0.03, 0.032, 0.038)), "rope": ("cloth", (0.2, 0.14, 0.075)), "living": ("skin", (0.4, 0.215, 0.145)), "lip": ("skin", (0.27, 0.095, 0.08)),
     "iris": ("wet", (0.03, 0.05, 0.06)), "hair_grey": ("hair", (0.12, 0.115, 0.105)), "wax": ("horn", (0.48, 0.42, 0.3)), "sheet": ("paper", (0.5, 0.48, 0.42)),
     "peacoat": ("cloth", (0.017, 0.022, 0.038)), "watchcap": ("cloth", (0.03, 0.026, 0.024)), "jersey": ("cloth", (0.2, 0.18, 0.135)), "denim": ("cloth", (0.03, 0.042, 0.068)), "beard": ("hair", (0.06, 0.032, 0.018)),
-    "oilskin": ("hide", (0.05, 0.056, 0.03)), "kapok": ("cloth", (0.42, 0.105, 0.02)), "tape": ("cloth", (0.3, 0.27, 0.2)), "hardhat": ("paint", (0.36, 0.34, 0.28)),
+    "oilskin": ("hide", (0.05, 0.056, 0.03)), "kapok": ("cloth", (0.42, 0.105, 0.02)), "tape": ("cloth", (0.3, 0.27, 0.2)), "hardhat": ("paint", (0.36, 0.34, 0.28)), "whitecoat": ("cloth", (0.44, 0.42, 0.35)), "scrubs": ("cloth", (0.13, 0.2, 0.165)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
 }
 
@@ -402,8 +402,8 @@ WORLD = {
     "steel": "metal", "darksteel": "metal", "iron": "metal", "brass": "metal", "chrome": "chrome", "rust": "rust", "wood": "wood", "stave": "wood", "crate": "wood",
     "red": "paint", "yellow": "paint", "olive": "paint", "lid": "paint", "primer": "paint", "trim": "board", "trimup": "board", "sidingmint": "board", "sidingpink": "board", "sidingbutter": "board", "sidingblue": "board",
     "shuttergreen": "board", "shutterwhite": "board", "frontdoor": "board", "shingle": "shingle", "shinglered": "shingle", "brickwork": "stone", "concrete": "stone", "flowerpot": "stone",
-    "stone": "rock", "altarstone": "rock", "bark": "bark", "leaves": "leaf", "needles": "leaf", "glass": "glass", "rubber": "rubber", "leather": "rubber", "bag": "film", "bag_grey": "film", "bag_pink": "film",
-    "canvas": "cloth", "denim": "cloth", "curtain": "cloth", "gore": "wet", "flamingo": "plastic", "enamel": "plastic", "clockface": "plastic",
+    "stone": "rock", "altarstone": "rock", "bark": "bark", "brush": "bark", "leaves": "leaf", "needles": "leaf", "glass": "glass", "rubber": "rubber", "leather": "rubber", "bag": "film", "bag_grey": "film", "bag_pink": "film",
+    "canvas": "cloth", "bunting": "cloth", "hemp": "cloth", "tarpaulin": "cloth", "denim": "cloth", "curtain": "cloth", "gore": "wet", "flamingo": "plastic", "enamel": "plastic", "clockface": "plastic",
 }
 
 

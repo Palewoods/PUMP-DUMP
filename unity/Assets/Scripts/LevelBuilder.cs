@@ -319,6 +319,15 @@ namespace PumpDump
             return go;
         }
 
+        /// Somebody made of straw and sacking, for want of a real one.
+        public void Family(Vector3 at, float yaw, float scale)
+        {
+            var go = Object.Instantiate(Kit.I.dummy, root);
+            go.name = "Family";
+            go.transform.SetPositionAndRotation(Moved(at), Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
+            go.transform.localScale *= scale;
+        }
+
         /// A model with a box to bump into, `size` across and high.
         public void Thing(string name, Vector3 at, Vector3 size, float yaw = 0, float scale = 1)
         {
@@ -397,7 +406,7 @@ namespace PumpDump
                 Trim(V(x - face * (deep - 22), 0, z + s * 176), V(x - face * (deep - 28), 24, z + s * 136), Surface.Planks, Surface.Planks);
                 Trim(V(x - face * 26, 0, z + s * 176), V(x - face * 32, 24, z + s * 136), Surface.Planks, Surface.Planks);
                 for (var k = 0; k < 6; k++) // the gable, a log at a time
-                    Trim(V(x - deep * (1 - k / 6f), high + 14 * k, z + s * half), V(x + deep * (1 - k / 6f), high + 14 * (k + 1), z + s * (half - 14)), Surface.Planks, Surface.Planks);
+                    Trim(V(x - 205 * (1 - (14 * k + 32) / 110f), high + 14 * k, z + s * half), V(x + 205 * (1 - (14 * k + 32) / 110f), high + 14 * (k + 1), z + s * (half - 14)), Surface.Planks, Surface.Planks);
             }
             Wall(-deep, -deep + 16, half, -half, 0, high);
             Wall(deep, deep - 16, 55, -55, 110, high);

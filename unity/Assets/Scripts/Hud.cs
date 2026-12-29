@@ -122,11 +122,13 @@ namespace PumpDump
                 var fade = Mathf.Clamp01((IntroTime - game.Clock) * 1.5f);
                 Paint.Text(game.Level.name, middle, 72, "Ink", new Color(0.72f, 0.06f, 0.06f, fade), 0.5f, new Color(0.03f, 0.01f, 0.01f, fade * 0.8f));
             }
-            if (Found.latest is { } gun && game.Clock - Found.when < FoundTime)
+            if (game.Clock - Found.when < FoundTime && game.Clock >= Found.when)
             {
-                Say($"{Weapons.Name(gun)}  [{(int)gun + 1}]", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                var gun = Found.latest;
+                Say(gun is { } kind ? $"{Weapons.Name(kind)}  [{(int)kind + 1}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                if (Found.secret) Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", Mathf.Round(Paint.Height / 2) + 30, new Color(0.95f, 0.2f, 0.16f));
                 Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
-                if (Odd.Used(gun)) Say("[X] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
+                if (gun is { } odd && Odd.Used(odd)) Say("[X] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
             if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)

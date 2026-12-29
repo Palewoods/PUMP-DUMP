@@ -437,7 +437,7 @@ def heart():
     objs = load("Heart")
     base = place((-0.6, -3.6, 14), turn(4, 5, 2))
     write("Heart", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[])
-    base = place((-8.8, -2.2, 16.5), turn(4, 5, 2))  # where Held.cs moves it, out to the side
+    base = place((-5.4, -3.8, 19), turn(4, 5, 2))  # about where Held.cs moves it, in front of your left shoulder
     keys = [o.data.shape_keys.key_blocks for o in objs.values()]
     look("Heart", objs, [(base, {}, ())])
     for k in keys:
@@ -446,7 +446,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
     "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_anchor": anchor, "v_nail_gun": nail_gun,
 }
