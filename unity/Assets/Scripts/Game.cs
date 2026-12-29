@@ -162,6 +162,7 @@ namespace PumpDump
             if (Level.exit is { } exit) Exit.Put(exit);
             Found.latest = null;
             foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
+            foreach (var (gun, at) in Level.secrets) Found.Put(gun, at, true);
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             Kills = 0;
             Clock = 0;
@@ -431,13 +432,15 @@ namespace PumpDump
         public static WeaponKind? latest;
         public static float when;
         WeaponKind gun;
+        /// The one that stands in for it.
+        bool odd;
         Vector3 feet;
 
-        public static void Put(WeaponKind gun, Vector3 feet)
+        public static void Put(WeaponKind gun, Vector3 feet, bool odd = false)
         {
             var found = new GameObject("Found").AddComponent<Found>();
-            (found.gun, found.feet) = (gun, feet);
-            var model = Instantiate(Kit.I.Prop("Found" + gun), found.transform);
+            (found.gun, found.feet, found.odd) = (gun, feet, odd);
+            var model = Instantiate(Kit.I.Prop("Found" + (odd ? Odd.Of(gun) : gun.ToString())), found.transform);
             model.transform.localScale *= Size;
             var warm = new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
@@ -456,13 +459,15 @@ namespace PumpDump
             if (!game.Playing) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
-            game.Weapons.Take(gun);
+            game.Weapons.Take(gun, odd);
             (latest, when) = (gun, game.Clock);
             Destroy(gameObject);
         }
 
         public static string Remark(WeaponKind gun) => gun switch
         {
+            WeaponKind.Knife => "SHE WASN'T PLANNING TO STOP ANYWAY",
+            WeaponKind.Revolver when Odd.Used(gun) => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
             WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
             WeaponKind.Rifle => "FELL OUT OF A CONTAINER",

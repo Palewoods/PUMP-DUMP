@@ -9,13 +9,13 @@ namespace PumpDump
         public static Fx I { get; private set; }
         public const int DebrisLayer = 9;
 
-        const int MaxSplats = 220, MaxHoles = 120, MaxDebris = 90;
+        const int MaxSplats = 220, MaxHoles = 120, MaxDebris = 90, MaxNails = 80;
 
         ParticleSystem puffs, drops, bursts, sprays, sparks, explosions;
         readonly List<Light> lights = new();
         readonly List<(Light light, float left, float time, float power)> flashes = new();
         readonly List<(LineRenderer line, float left)> tracers = new();
-        readonly Queue<GameObject> debris = new();
+        readonly Queue<GameObject> debris = new(), nails = new();
         readonly Queue<MeshRenderer> splats = new(), holes = new();
         Mesh quad;
         Material[] splatLooks, holeLooks;
@@ -270,6 +270,18 @@ namespace PumpDump
             body.angularVelocity = Random.insideUnitSphere * 18;
             debris.Enqueue(go);
             Destroy(go, life * Random.Range(0.8f, 1.2f));
+        }
+
+        /// Stuck where it went in, until there are too many.
+        public void Nail(Vector3 at, Vector3 way)
+        {
+            if (nails.Count >= MaxNails && nails.Dequeue() is { } old && old) Destroy(old);
+            var nail = new GameObject("Nail");
+            nail.transform.SetParent(transform);
+            nail.transform.SetPositionAndRotation(at, Quaternion.LookRotation(way) * Quaternion.Euler(Random.Range(-18, 18), Random.Range(-18, 18), 0));
+            nail.transform.localScale = Vector3.one * 2.4f; // true to size it would be a single pixel
+            Instantiate(Kit.I.bits.transform.Find("Nail").gameObject, nail.transform).transform.localPosition = Vector3.zero;
+            nails.Enqueue(nail);
         }
 
         public void Casing(string which, Vector3 at, Vector3 velocity) => Throw(Kit.I.bits.transform.Find(which), at, velocity, 3);

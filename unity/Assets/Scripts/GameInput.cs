@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 namespace PumpDump
 {
-    public enum Act { Jump, Dash, Slide, Fire, Heart, Melee, Weapon1, Weapon2, Weapon3, Weapon4, Weapon5, Next, Previous, Reload, View, Restart, Grapple, Hang, Count }
+    public enum Act { Jump, Dash, Slide, Fire, Heart, Melee, Weapon1, Weapon2, Weapon3, Weapon4, Weapon5, Next, Previous, Reload, View, Restart, Grapple, Hang, Swap, Count }
 
     /// Named actions, so gameplay never asks about keys. Presses are remembered until a fixed tick
     /// has seen them, however many frames or ticks pass.
@@ -56,6 +56,7 @@ namespace PumpDump
                 Act.View => On(k?.vKey) || On(g?.dpad.up),
                 Act.Restart => On(k?.backspaceKey) || On(g?.selectButton),
                 Act.Grapple => On(k?.eKey) || On(m?.backButton) || On(g?.leftShoulder),
+                Act.Swap => On(k?.xKey) || On(g?.dpad.right),
                 Act.Hang => On(m?.rightButton) || On(g?.leftTrigger),
                 _ => false,
             };

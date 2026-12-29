@@ -18,7 +18,7 @@ namespace PumpDump
         {
             ("W A S D", "RUN"), ("SPACE", "JUMP, IN THE AIR OR OFF A WALL TOO"), ("SHIFT", "DASH: NOTHING CAN TOUCH YOU"), ("CTRL OR C", "SLIDE, OR SLAM DOWN FROM THE AIR"),
             ("E", "GRAPPLING HOOK"), ("RIGHT MOUSE", "HANG ON A WALL"), ("LEFT MOUSE", "SHOOT, OR SQUEEZE YOUR HEART"), ("Q", "HEART OUT, HEART AWAY"),
-            ("F", "KNIFE"), ("1 TO 5, WHEEL", "WEAPONS"), ("R", "RELOAD"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
+            ("F", "KNIFE"), ("1 TO 5, WHEEL", "WEAPONS"), ("X", "SWAP FOR THE ODD ONE YOU FOUND"), ("R", "RELOAD"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
         };
 
         public Screen Current { get; private set; } = Screen.Title;

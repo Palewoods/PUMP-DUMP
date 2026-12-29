@@ -16,6 +16,9 @@ MonoBehaviour:
   weapons: {fileID: 11400000, guid: 3a497589f6191e14e8630d62aef3ea49, type: 2}
   heart: {fileID: 11400000, guid: d67957c37d1e4ff4e8e46fce1023dbc7, type: 2}
   held:
+  - name: Anchor
+    model: {fileID: 919132149155446097, guid: 61099e88658c9f4468152c715d778789, type: 3}
+    poses: {fileID: 4900000, guid: 1fc7d0b6883fa0a40bc4457cb75ee772, type: 3}
   - name: Heart
     model: {fileID: 919132149155446097, guid: 226d36c93451a1f4ab769eb39adcd3de, type: 3}
     poses: {fileID: 4900000, guid: 180157e1ba4d59641b2edda230b32b26, type: 3}
@@ -31,6 +34,9 @@ MonoBehaviour:
   - name: LauncherQuad
     model: {fileID: 919132149155446097, guid: 3fd9c514ef0bc9a42bd68b4997152ae2, type: 3}
     poses: {fileID: 4900000, guid: 8f0329f5a73a1a04ab02da55dcf8dc78, type: 3}
+  - name: NailGun
+    model: {fileID: 919132149155446097, guid: 7dd5d3c0d1c616e499bcfa6e366e7ec7, type: 3}
+    poses: {fileID: 4900000, guid: b0290f98cf5a9eb4aaee7f7c05d436e3, type: 3}
   - name: Revolver
     model: {fileID: 919132149155446097, guid: 09763cea75986ce4f8bccb5fd10aaa85, type: 3}
     poses: {fileID: 4900000, guid: 6af277c2dcb77fa459b91b3e685bbc4a, type: 3}
@@ -64,6 +70,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: b043b4ba813e5334cab40a1a9c49e7c7, type: 3}
   - {fileID: 8300000, guid: fb15d4d655f2e0b42adbd72973a340ab, type: 3}
   - {fileID: 8300000, guid: e350be35332278a46b7f00b70c8e0d14, type: 3}
+  - {fileID: 8300000, guid: 4f36c59214c314c4a816f5d23cfe5ea3, type: 3}
+  - {fileID: 8300000, guid: 68989080f1d62e44795bff5b8faf5f8c, type: 3}
   - {fileID: 8300000, guid: 7469b3c1157189748bf23fc26ed36aae, type: 3}
   - {fileID: 8300000, guid: 69fbbc8b5e2a67b46842a4a14b7b0634, type: 3}
   - {fileID: 8300000, guid: ed3688f480511ec429c9e2dde7274766, type: 3}
@@ -77,6 +85,8 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 982342cd783eea542a7f92b1438bc64c, type: 3}
   - {fileID: 8300000, guid: dc575aed87ee88643a7106366b976e3d, type: 3}
   - {fileID: 8300000, guid: 1ef39ee3dbbe8db4f9c5e2b6cc057496, type: 3}
+  - {fileID: 8300000, guid: 83445221b8b3f1b44ba1f67487ddfe2b, type: 3}
+  - {fileID: 8300000, guid: 1633becb7e27a5949ae1a79c470014b8, type: 3}
   - {fileID: 8300000, guid: 692881f687b65784886e4692d8d34e1e, type: 3}
   - {fileID: 8300000, guid: a4baa1024cc34ce4db37fade6b8f9613, type: 3}
   - {fileID: 8300000, guid: cfa6300bcb4278b4bace3a984952132e, type: 3}
@@ -88,6 +98,12 @@ MonoBehaviour:
   - {fileID: 8300000, guid: dfcf61b2e73ff514f85d8d7a2f1de2e5, type: 3}
   - {fileID: 8300000, guid: cb52fc56efb10e142b153a0a2600c9e1, type: 3}
   - {fileID: 8300000, guid: 3ce6528501d44f742a0cbea8361f6a1f, type: 3}
+  - {fileID: 8300000, guid: 7fbfa2cd9fcac6e438fdf6b9fb007c8a, type: 3}
+  - {fileID: 8300000, guid: 531d6f1989b921042a9745e9775c60f1, type: 3}
+  - {fileID: 8300000, guid: 705511d683997c94994f791386765f8e, type: 3}
+  - {fileID: 8300000, guid: 719191325aed3f84984b06d129bc7d0b, type: 3}
+  - {fileID: 8300000, guid: c7f0ad46d63d5754690b4aa121117f7e, type: 3}
+  - {fileID: 8300000, guid: 8af7aa659ca9e664db17ad86047e9a6e, type: 3}
   - {fileID: 8300000, guid: 380500f1893650d479d2db8e1a7588a5, type: 3}
   - {fileID: 8300000, guid: 42d7957d95ad6fe438ae2994dbcd06ce, type: 3}
   - {fileID: 8300000, guid: d78823ebc6bbbef43bbbbd391b63290b, type: 3}
@@ -224,7 +240,9 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: e0c0087e71de18840b9ea7011e3498b1, type: 3}
   - {fileID: 919132149155446097, guid: c5a98570a38a1b64fb96541ea673731c, type: 3}
   - {fileID: 919132149155446097, guid: 23075926dcdef3d46abf5ba8de9464b3, type: 3}
+  - {fileID: 919132149155446097, guid: 4046ec7a8d957cc46b1359cb23d588de, type: 3}
   - {fileID: 919132149155446097, guid: 5cc76d96034d63946828c27fbbbb1b96, type: 3}
+  - {fileID: 919132149155446097, guid: eea8be074e72e514c9c7f0bae9aac711, type: 3}
   - {fileID: 919132149155446097, guid: 55a0acb6413600141bfd420d020f5e1f, type: 3}
   - {fileID: 919132149155446097, guid: 6de632610feb1ba4d88b68be83d1cd65, type: 3}
   - {fileID: 919132149155446097, guid: bffa998491746144eaea730a62368a9a, type: 3}

@@ -59,15 +59,21 @@ namespace PumpDump
             }
         }
 
-        public MeleeTuning Knife(WeaponsTuning t) => !Has(WeaponKind.Knife, 1) ? t.knife : new MeleeTuning
+        public MeleeTuning Knife(WeaponsTuning t)
         {
-            damage = t.knife.damage * 1.6f, reach = t.knife.reach + 40, arc = Mathf.Max(t.knife.arc, 110), interval = t.knife.interval,
-        };
+            var knife = Odd.Used(WeaponKind.Knife) ? t.anchor : t.knife;
+            if (!Has(WeaponKind.Knife, 1)) return knife;
+            knife = knife.Copy();
+            knife.damage *= 1.6f;
+            knife.reach += 40;
+            knife.arc += 30;
+            return knife;
+        }
 
         /// A bullet gun's numbers with this run's upgrades. Null for the knife and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) ? t.nailGun : t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -89,6 +95,9 @@ namespace PumpDump
 
         public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
         {
+            (WeaponKind.Knife, 1) when Odd.Used(kind) => ("DEAD WEIGHT", "Hits much harder and reaches further, in a wider arc."),
+            (WeaponKind.Revolver, 1) when Odd.Used(kind) => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
+            (WeaponKind.Revolver, _) when Odd.Used(kind) => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
             (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "For board meetings. Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),

@@ -55,6 +55,14 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Galil | The Ship, in an open container near the bow |
 | Rocket launcher | The Foundry, at the edge of the pit |
 
+Some levels also hide an odd one, which stands in for a gun you know. It's a choice, not an upgrade: swap back whenever
+you like. Once found it's yours in every run after.
+
+| Odd one | Stands in for | Where it's hidden | What's different |
+|---|---|---|---|
+| Nail gun | Revolver | The Yard, behind the tall stack by the left wall, where the parcels get their lids nailed down | Thirty nails, fired for as long as you hold the trigger, but only close up |
+| Anchor | Ritual knife | The Ship, right up in the bow, behind where you come aboard | Slow and heavy. Reaches further, hits everybody in front of you and knocks them back |
+
 ## Opening: The Ritual
 
 The clearing in the woods behind Morrow Heights. Candles in jam jars, robes over work clothes, folding chairs, a coffee

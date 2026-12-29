@@ -17,6 +17,17 @@ MonoBehaviour:
     reach: 130
     arc: 80
     interval: 0.42
+    swing: 0.28
+    lands: 0
+    shove: 0
+  anchor:
+    damage: 65
+    reach: 165
+    arc: 130
+    interval: 0.95
+    swing: 0.62
+    lands: 0.24
+    shove: 420
   revolver:
     magazine: 6
     automatic: 0
@@ -26,6 +37,15 @@ MonoBehaviour:
     spread: 0
     damage: 65
     range: 9000
+  nailGun:
+    magazine: 30
+    automatic: 1
+    interval: 0.12
+    reloadTime: 1.6
+    pellets: 1
+    spread: 1.6
+    damage: 26
+    range: 2200
   shotgun:
     magazine: 2
     automatic: 0

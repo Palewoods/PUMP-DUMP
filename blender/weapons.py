@@ -465,7 +465,8 @@ def bits():
         path = [V(*q) for q in joints]
         claw = [panel(tube([path[0], path[0].lerp(path[1], 0.5), path[1], path[1].lerp(path[2], 0.5), path[2], path[2].lerp(path[3], 0.5), path[3]], [0.42, 0.4, 0.4, 0.36, 0.32, 0.22, 0.03], "blued", exact=8), 60)]
         hook += [moved(o, rot=rz(90 * k + 45)) for o in claw]
-    finish({"ShellCase": case, "Casing": casing, "Hook": join(hook, "Hook")}, "Bits", 512, views=((1, 0.4, 0.3), (-0.6, 0.6, 1)))
+    nail = join([turned((0, 0, -2.2), (0, 0, 0.6), [(0, 0.1), (0.04, 0.34), (0.16, 0.34), (0.22, 0.13), (2.8, 0.13)], "gilt", 8)], "Nail")  # head first, and most of it still showing
+    finish({"ShellCase": case, "Casing": casing, "Nail": nail, "Hook": join(hook, "Hook")}, "Bits", 512, views=((1, 0.4, 0.3), (-0.6, 0.6, 1)))
 
 
 ALL = {

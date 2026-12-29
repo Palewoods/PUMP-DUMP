@@ -92,7 +92,7 @@ namespace PumpDump
             var magazine = weapons.Rules(weapons.current).magazine;
             var loaded = Mathf.Min(weapons.Gun.loaded, magazine);
             Paint.Art("Rail", x, y);
-            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun => (2, 26, 4), WeaponKind.Rifle => (3, 11, 10), _ => (4, 26, 4) };
+            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver when Odd.Used(weapons.current) => (3, 11, 10), WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun => (2, 26, 4), WeaponKind.Rifle => (3, 11, 10), _ => (4, 26, 4) };
             // The rifle's magazine holds more than the rail: each round on it stands for a share.
             var shown = Mathf.Min(magazine, most);
             var full = Mathf.CeilToInt((float)loaded / magazine * shown);
@@ -126,6 +126,7 @@ namespace PumpDump
             {
                 Say($"{Weapons.Name(gun)}  [{(int)gun + 1}]", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
+                if (Odd.Used(gun)) Say("[X] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
             if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)

@@ -11,6 +11,10 @@ namespace PumpDump
         public float damage, reach;
         [Tooltip("How wide the slash sweeps, degrees")] public float arc;
         public float interval;
+        [Tooltip("Seconds a swing takes, and how far into it the blow lands")] public float swing = 0.28f, lands;
+        [Tooltip("How hard it knocks people back, units/s")] public float shove;
+
+        public MeleeTuning Copy() => (MeleeTuning)MemberwiseClone();
     }
 
     [Serializable]
@@ -42,7 +46,11 @@ namespace PumpDump
     public class WeaponsTuning : ScriptableObject
     {
         public MeleeTuning knife = new() { damage = 35, reach = 130, arc = 80, interval = 0.42f };
+        /// Stands in for the knife: slower, but it reaches further, takes everybody in front of you and knocks them back.
+        public MeleeTuning anchor = new() { damage = 65, reach = 165, arc = 130, interval = 0.95f, swing = 0.62f, lands = 0.24f, shove = 420 };
         public GunTuning revolver = new() { magazine = 6, interval = 0.3f, reloadTime = 1.4f, damage = 65, range = 9000 };
+        /// Stands in for the revolver: the same damage over a second, but in nails, and only close up.
+        public GunTuning nailGun = new() { magazine = 30, automatic = true, interval = 0.12f, reloadTime = 1.6f, spread = 1.6f, damage = 26, range = 2200 };
         public GunTuning shotgun = new() { magazine = 2, interval = 0.22f, reloadTime = 1.15f, pellets = 12, spread = 5.5f, damage = 12, range = 6000 };
         public GunTuning rifle = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 2.2f, damage = 12, range = 7000 };
         public LauncherTuning launcher = new() { interval = 0.2f, reloadTime = 1.1f, rocketSpeed = 2200, directDamage = 100, splashDamage = 90, splashRadius = 260, knockback = 1500 };

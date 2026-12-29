@@ -63,6 +63,7 @@ namespace PumpDump
                     case "page": game.Menu.Page = (int)N(1); break;
                     case "upgrade": game.Upgrades.Take(new Upgrades.Offer { weapon = (WeaponKind)(int)N(1) }); break;
                     case "arm": for (var i = 0; i < 5; i++) game.Weapons.Take((WeaponKind)i); break;
+                    case "odd": game.Weapons.Take((WeaponKind)(int)N(1), true); break;
                     case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;
                     case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (Target.All[i] is Hunter) Target.All[i].Damage(999, Vector3.forward, N(1) > 0 ? Wound.Blast : Wound.Blade); break;
                     case "say":

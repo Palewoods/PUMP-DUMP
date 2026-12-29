@@ -154,6 +154,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
 # What each material is made of underneath: (kind, colour in linear light). The brightness and hue here are what
 # the thing really has; nothing is painted to look lit.
 REAL = {
+    "galvanised": ("used", (0.125, 0.122, 0.112)),
     "blued": ("steel", (0.055, 0.058, 0.065)), "deepblue": ("steel", (0.02, 0.022, 0.028)), "chrome": ("steel", (0.3, 0.29, 0.275)), "honed": ("steel", (0.36, 0.36, 0.36)), "gunmetal": ("steel", (0.09, 0.09, 0.095)),
     "steel": ("steel", (0.3, 0.29, 0.28)), "darksteel": ("steel", (0.12, 0.12, 0.12)), "iron": ("steel", (0.1, 0.09, 0.085)), "gilt": ("brass", (0.3, 0.19, 0.075)), "usedsteel": ("used", (0.15, 0.147, 0.14)), "usededge": ("used", (0.27, 0.265, 0.25)), "usediron": ("used", (0.035, 0.034, 0.034)), "brass": ("brass", (0.3, 0.19, 0.075)),
     "crate": ("wood", (0.17, 0.095, 0.045)), "wood": ("wood", (0.11, 0.052, 0.024)), "woodup": ("wood", (0.11, 0.052, 0.024)), "leather": ("hide", (0.045, 0.025, 0.015)), "boot": ("hide", (0.04, 0.024, 0.016)), "hair_dark": ("hide", (0.014, 0.011, 0.009)),
@@ -255,6 +256,11 @@ def real(maps, names, seed=1, spills=()):
             c = mix(c, (0.055, 0.022, 0.009), np.clip(0.75 * pits + 0.8 * deep, 0, 1))
             m, g = 0.9 * (1 - 0.35 * old) * (1 - 0.85 * np.clip(pits + deep, 0, 1)), 0.5 - 0.24 * old - 0.12 * hair - 0.2 * pits
             h = -0.012 * pits - 0.003 * step(0.75, 0.9, cross) - 0.003 * hair + 0.012 * mid * (n == "usediron")
+            if n == "galvanised":  # a rough casting, dipped in zinc years ago, and the sea has been getting through it since
+                rust = step(0.5, 0.6, fbm(p, (0.42, 0.42, 0.3), seed + 13, 5) + 0.12 * outer + 0.1 * deep)
+                c = mix(c, np.array((0.115, 0.042, 0.015)) * (0.5 + 0.9 * fine)[..., None], 0.94 * rust)
+                m, g = m * (1 - 0.9 * rust), g * (1 - 0.75 * rust)
+                h = h + 0.022 * mid - 0.016 * rust + 0.012 * rust * fine
         elif kind == "wood":
             p = p[..., [0, 2, 1]] if n == "woodup" else p  # a grip: its grain stands up
             warp = p + 0.7 * np.stack([fbm(p, (0.5, 0.5, 0.12), seed + k, 2) - 0.5 for k in (1, 2, 3)], -1)

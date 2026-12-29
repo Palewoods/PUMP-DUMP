@@ -67,7 +67,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Heart", new Vector3(-8.2f, 1.4f, 2.5f)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("Heart", new Vector3(-8.2f, 1.4f, 2.5f)),
         };
 
         static readonly Dictionary<string, Poses> read = new();
@@ -180,7 +180,7 @@ namespace PumpDump
             var game = Game.I;
             var state = game.Weapons;
             // A slash takes over from whatever's out, and the heart from everything.
-            var swinging = state.sinceSwing < Weapons.SwingTime;
+            var swinging = state.Swinging;
             var name = game.Heart.held ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
             var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf);
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
@@ -209,7 +209,7 @@ namespace PumpDump
             else if (swinging || (state.Gun.Reloading && poses.reload.Length > 0))
             {
                 var frames = swinging ? poses.swing : poses.reload;
-                var t = Mathf.Clamp01(swinging ? state.sinceSwing / Weapons.SwingTime : state.Gun.reloading / state.Rules(state.current).reload) * (frames.Length - 1);
+                var t = Mathf.Clamp01(swinging ? state.sinceSwing / state.SwingTime : state.Gun.reloading / state.Rules(state.current).reload) * (frames.Length - 1);
                 Pose a = frames[(int)t], b = frames[Mathf.Min((int)t + 1, frames.Length - 1)];
                 var f = t - (int)t;
                 at = Vector3.Lerp(At(a.whole), At(b.whole), f);
@@ -237,7 +237,7 @@ namespace PumpDump
             Sway(game, mirrored ? -1 : 1, (centred ? 1 : 1.5f) * Settings.Sway.Value, ref at, ref turn);
             if (centred && !game.Heart.held) at += new Vector3(-idle.x, -0.6f, 0);
             // Snatched up from below when it's brought out, or put back in your hands after a slash.
-            var up = swinging ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - Weapons.SwingTime), 12, 13);
+            var up = swinging ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime), 12, 13);
             at += new Vector3(1.5f, -10, -2) * up;
             weapon.root.localPosition = at;
             weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (game.Heart.held ? 24 : -24)) * turn;

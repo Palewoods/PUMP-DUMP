@@ -35,6 +35,8 @@ namespace PumpDump
         public Vector3[] hunters, dummies = { };
         /// Guns lying about, waiting for you.
         public (WeaponKind gun, Vector3 at)[] guns = { };
+        /// The odd weapons, hidden: each stands in for the usual one of its kind.
+        public (WeaponKind gun, Vector3 at)[] secrets = { };
         public Mood mood;
         public System.Action<LevelBuilder> build;
         /// What stands at the way out, what you're told once it's open, and what it says when you've taken it.
@@ -127,6 +129,7 @@ namespace PumpDump
                 },
                 looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2 },
                 guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
+                secrets = new[] { (WeaponKind.Revolver, V(-1425, 0, -2150)) },
                 mood = new Mood
                 {
                     fog = new(0.38f, 0.38f, 0.36f), top = new(0.06f, 0.085f, 0.125f), cloud = new(0.8f, 0.62f, 0.42f), sun = new(1, 0.74f, 0.42f), sunPower = 2.7f, sunWay = V(0.8f, -0.5f, -0.3f),
@@ -147,6 +150,7 @@ namespace PumpDump
                 },
                 looks = new[] { 11, 10, 11, 10, 10, 11, 10, 10, 11, 11, 10, 11, 11, 10, 10, 11, 11, 11, 10, 11, 10, 11, 11, 10, 11, 10, 11, 10, 10, 11, 10 },
                 guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
+                secrets = new[] { (WeaponKind.Knife, V(0, 0, 1290)) },
                 calls = new[]
                 {
                     (0f, "GOOD EVENING, CREW. TOM MORROW HERE. WE SEEM TO HAVE BROUGHT HIM WITH US"),
@@ -550,6 +554,10 @@ namespace PumpDump
             b.Car(-1050, -420, 1);
             // Today's delivery, waiting for the crane.
             void Cargo(float x, float z, float yaw = 180, float y = 0) => b.Thing("Cargo", V(x, y, z), new(50, 84, 48), yaw);
+            // Behind the tall stack, where the lids get nailed down, and where the nail gun was left.
+            Cargo(-1452, -2245, 172);
+            Cargo(-1400, -2325, 190);
+            b.Crate(-1456, 0, -2070, 48);
             foreach (var (x, z, yaw) in new[] { (20, -2010, 174), (100, -2020, 187), (182, -2004, 180), (24, -2110, 180), (-560, -1840, 200), (330, -1240, 165), (-1080, -1900, 150), (900, -1300, 190), (-1330, -420, 160) }) Cargo(x, z, yaw);
             b.Model("Crane", V(0, 0, -2230));
             b.Solid(V(-860, 640, -2170), V(860, 720, -2290), true);

@@ -8,6 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
+from variants import DRUM
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -396,6 +397,42 @@ def knife(name="Knife"):
     look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (3, 6, 8, 10, 12, 14, 17))])
 
 
+def anchor():
+    """Far too heavy for one hand: hauled back slowly, then its own weight takes it all the way round."""
+    objs = load("Anchor")
+    base = bladed((6.6, -4.0, 14), (0.12, 0.55, 0.82), (-0.55, -0.62, 0.45))
+    keys = [(0, base), (0.13, bladed((8.6, -2.8, 12.5), (0.26, 0.78, 0.57), (-0.6, -0.2, 0.7))), (0.25, bladed((10, 0.2, 10.5), (0.5, 0.86, -0.08), (-0.2, 0.1, 0.97))), (0.33, bladed((7.5, 1.2, 13), (0.62, 0.42, 0.66), (-0.75, 0, 0.65))),
+            (0.41, bladed((0.8, -1.4, 16), (-0.1, 0.12, 1), (-1, -0.2, -0.05))), (0.5, bladed((-7.5, -3.8, 14), (-0.86, -0.08, 0.5), (-0.5, -0.2, -0.85))), (0.64, bladed((-12.5, -6.5, 10), (-0.97, -0.3, -0.1), (0.1, -0.3, -0.95))),
+            (1, bladed((-13, -17, 8), (-0.8, -0.6, 0), (0, -0.4, -0.9)))]
+    swing = [flow(keys, k / 40) for k in range(41)]
+    write("Anchor", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing])
+    look("Anchor", objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (5, 10, 13, 15, 17, 20, 25))])
+
+
+def nail_gun():
+    back = RAISED.transposed()
+    base = held(3.2, -4.6, 17, 3.5, -2)
+    over = place((2.2, 0.4, 19), RAISED)
+
+    def reload_pose(t):
+        # The empty drum is twisted off its catch and thrown down to the left; the next is slammed in from the same side,
+        # and wrenched round until it locks.
+        turned_ = whip(t, 0.05, 0.12, 0) * (1 - whip(t, 0.66, SHUT, 0.12))
+        if t < 0.34:
+            out, far = whip(t, 0.09, OPEN, 0), whip(t, OPEN, 0.31, 0)
+        else:
+            out, far = 1 - whip(t, 0.42, LOAD, 0), 1 - span(t, 0.32, 0.46)
+        bow = math.sin(math.pi * far)
+        drum = place(V(-4.6 * out, 0, 0) + back @ V(-9 * far - 1.5 * bow, -15 * far - 2 * bow, -3 * far), rz(32 * turned_ + 12 * far) @ ry(20 * far), DRUM)
+        reach = max(1 - span(t, 0.0, 0.09), span(t, SHUT + 0.02, 0.93))
+        hand = drum @ place(V(-2.5 * bump(reach, 0, 0.7), 0, 0) + back @ V(-9 * reach, -15 * reach, -4 * reach), rz(16 * reach), DRUM)
+        return {"Magazine": drum, "MagazineHand": hand}, () if 0.01 < t < 0.92 else ("MagazineHand",), {"Magazine": span(far, 0.1, 0.8), "MagazineHand": max(span(far, 0.1, 0.8), span(reach, 0.1, 0.8))}
+    # Wrenched over on its side so the drum flies off it, held up for the next, knocked across by it, and twisted against it.
+    weapon("NailGun", base, 1.6, [(0.07, held(2.6, -4.6, 15.5, -10, -6, 12)), (0.15, place((3.6, 0.4, 17), turn(6, 6, 12) @ RAISED)), (0.27, place((1.2, -1.0, 19), turn(-5, -8, -10) @ RAISED)), (0.4, place((2.6, -0.2, 18.5), turn(3, 2, 4) @ RAISED)),
+                                  (0.48, over), (0.57, place((3.6, 0.0, 18.5), turn(2, 10, 8) @ RAISED)), (0.68, place((2.0, 0.6, 19), turn(3, -4, 12) @ RAISED)), (0.8, place((2.8, -0.8, 18), turn(0, 4, -8) @ RAISED))], reload_pose, (0, 1.6, 6.8),
+           [(OPEN, (45, 20, -10, 120, 160, -240)), (LOAD, (90, 10, 0, 60, 260, 160)), (SHUT, (30, 50, 0, 160, 60, -380))], over, ("MagazineHand",), kick=(3.4, 0.35, 1.5), scale=0.82, flash=0, knocks=(-0.8, -0.9, 1.3))
+
+
 def heart():
     objs = load("Heart")
     base = place((-0.6, -3.6, 14), turn(4, 5, 2))
@@ -409,7 +446,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_anchor": anchor, "v_nail_gun": nail_gun,
 }

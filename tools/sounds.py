@@ -110,6 +110,10 @@ def guns():
     save("Revolver1", shot("Smith & Wesson 642", "V_27P", 0.8, ("1917", "B_16P"), 0.6, (190, 55, 0.28), 1.4, 0.86), 0.92, 3.6, 1.2)
     save("Revolver2", shot("Smith & Wesson 642", "V_27P", 6.2, ("1917", "B_16P"), 5.95, (190, 55, 0.28), 1.4, 0.86), 0.92, 3.6, 1.2)
     save("Revolver3", shot("1911", "A_42P", 0.9, ("1917", "B_16P"), 0.6, (185, 55, 0.28), 1.4, 0.88), 0.92, 3.6, 1.2)
+    # The nail gun: a slap of air, the piston, and a nail into something.
+    for i, (bang, knock) in enumerate((("hammer_01", "wood_hit_08"), ("hammer_02", "wood_hit_07"), ("hammer_04", "wood_hit_05"))):
+        puff = cut(clip(BANG + "cannon_03.ogg", 0, 0.12, 1.5), "high", 500)
+        save(f"Nail{i + 1}", mix((0, puff, 1), (0.004, clip(METAL + bang + ".ogg", 0, 0.12, 1.15), 0.8), (0.012, clip(METAL + knock + ".ogg", 0, 0.15, 1.1), 0.5), (0, thump(170, 70, 0.07), 0.8)), 0.75, 2.6, 0.26)
     # The Galil is an AK with its papers in order. Ten a second, so the tail is short.
     for i, at in enumerate((0.6, 3.25, 6.0, 9.15)):
         save(f"Automatic{i + 1}", shot("AK-47", "C_28P", at, ("AK-47", "C_31P"), (0.35, 4.4)[i % 2], (170, 60, 0.13), 0.6, 1, 0.6, 0.6), 0.8, 4.5, 0.5)
@@ -141,6 +145,10 @@ def reloads():
     save("RifleLoad", mix((0, click(11.434, 0.25, 0.7), 0.7), (0.05, clip(rifle, 1.0, 0.17, 0.85), 1), (0.05, metal("metal_hit_03", 0.7), 0.5), (0.05, thump(170, 80, 0.08), 0.3)), 0.75, 1.6)
     save("RiflePull", clip(rifle, 1.17, 0.1, 0.9), 0.65, 1.5)
     save("RifleClose", mix((0, clip(rifle, 1.25, 0.3, 0.85), 1), (0, metal("hammer_03", 0.8), 0.35), (0, metal("metal_slam_01", 1.2), 0.4)), 0.8, 1.9)
+    # The nail gun: its drum twisted off, a full one rattling home, and locked.
+    save("NailGunOpen", mix((0, metal("lock_open_01", 0.9), 0.8), (0.02, metal("tools_08", 0.75), 0.8), (0.07, metal("keys_04", 0.8), 0.5)), 0.65, 1.5)
+    save("NailGunLoad", mix((0, metal("metal_slam_01", 1.0), 1), (0.02, metal("keys_03", 0.85), 0.6), (0, thump(160, 70, 0.1), 0.5)), 0.75, 1.7, 0.6)
+    save("NailGunClose", mix((0, metal("metal_hit_03", 0.75), 1), (0, click(1.482, 0.3, 0.75), 0.6), (0.03, metal("keys_04", 1.0), 0.35), (0, thump(180, 80, 0.09), 0.5)), 0.75, 1.8, 0.5)
     save("LauncherOpen", mix((0, metal("metal_open_01", 0.7), 1), (0.02, metal("lock_open_01", 0.7), 0.6)), 0.7, 1.4, 0.8)
     save("LauncherLoad", mix((0, metal("metal_slam_01", 0.6), 1), (0, metal("wood_slam_02", 0.7), 0.7), (0.1, metal("misc_09", 0.7), 0.3), (0, thump(130, 55, 0.15), 0.6)), 0.8, 1.7, 0.8)
     save("LauncherClose", mix((0, metal("metal_close_01", 0.7), 1), (0, metal("metal_slam_01", 0.7), 0.7), (0, click(16.253, 0.3, 0.7), 0.5)), 0.8, 1.8, 0.8)
@@ -182,6 +190,11 @@ def moving():
         save(f"Whoosh{i + 1}", clip(SWISH.format(swish), pitch=0.85), 0.55, 1.5, 0.6)
     for i, swish in enumerate((22, 17, 12, 20)):
         save(f"Swish{i + 1}", clip(SWISH.format(swish), pitch=1.1), 0.55, 1.5, 0.3)
+    # The anchor going round, and stopping.
+    for i, swish in enumerate((38, 26)):
+        save(f"Heave{i + 1}", mix((0, clip(SWISH.format(swish), pitch=0.62), 1), (0.05, clip(METAL + "keys_04.ogg", pitch=0.6), 0.18)), 0.6, 1.7, 0.75)
+    for i, (punch, crunch) in enumerate(((21, 1), (22, 3))):
+        save(f"Clobber{i + 1}", mix((0, clip(PUNCH.format(punch), pitch=0.7), 1), (0, clip(CRUNCH.format(crunch), 0, 0.5, 0.8), 0.7), (0, clip(METAL + "hammer_03.ogg", pitch=0.6), 0.5), (0, thump(110, 42, 0.2), 0.9)), 0.9, 2, 0.8)
     save("Clank", mix((0, clip(METAL + "metal_hit_05.ogg", pitch=0.8), 1), (0.01, clip(METAL + "hammer_01.ogg", pitch=0.7), 0.6), (0.05, clip(METAL + "metal_falling_02.ogg", pitch=1.1), 0.3)), 0.65, 1.6, 0.6)
     for i, punch in enumerate((2, 34)):
         save(f"Thud{i + 1}", mix((0, clip(PUNCH.format(punch), pitch=0.7), 1), (0, clip(METAL + "wood_slam_02.ogg", pitch=0.6), 0.6), (0, thump(110, 35, 0.35), 0.9)), 0.9, 2, 0.8)

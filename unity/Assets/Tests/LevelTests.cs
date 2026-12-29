@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 
@@ -63,6 +64,12 @@ namespace PumpDump
                 Assert.IsTrue(Fits(at), $"the {gun} is stuck in something");
                 Assert.IsNotNull(Kit.I.Prop("Found" + gun));
             }
+            foreach (var (gun, at) in level.secrets)
+            {
+                Assert.Less(Mathf.Abs(Drop(at)), 3, Odd.Of(gun));
+                Assert.IsTrue(Fits(at), $"the {Odd.Of(gun)} is stuck in something");
+                Assert.IsNotNull(Kit.I.Prop("Found" + Odd.Of(gun)));
+            }
         }
 
         [Test]
@@ -105,6 +112,38 @@ namespace PumpDump
         public void One_stab_is_never_enough()
         {
             foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.knife.damage * tier.damage, Hunter.Full / 1.5f, tier.name);
+            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.anchor.damage * tier.damage, Hunter.Full, $"{tier.name}, with the anchor");
+        }
+
+        /// The odd ones: hidden, one of a kind, and only swapped in when you say so.
+        [Test]
+        public void An_odd_weapon_stands_in_only_once_found_and_only_when_picked()
+        {
+            var hidden = Levels.All.SelectMany(level => level.secrets).Select(s => s.gun).ToArray();
+            CollectionAssert.AllItemsAreUnique(hidden);
+            foreach (var gun in hidden)
+            {
+                int found = PlayerPrefs.GetInt("OddFound"), used = PlayerPrefs.GetInt("OddUsed");
+                var had = Odd.Used(gun);
+                Odd.Use(gun, false);
+                string usual = Weapons.Model(gun, new Upgrades()), name = Weapons.Name(gun);
+                if (!Odd.Found(gun))
+                {
+                    Odd.Use(gun, true);
+                    Assert.IsFalse(Odd.Used(gun), $"swapped to an {Odd.Of(gun)} nobody's found");
+                }
+                Odd.Find(gun);
+                Assert.IsTrue(Odd.Used(gun));
+                Assert.AreEqual(Odd.Of(gun), Weapons.Model(gun, new Upgrades()));
+                Assert.AreNotEqual(name, Weapons.Name(gun));
+                Assert.IsTrue(System.Array.Exists(Kit.I.held, h => h.name == Odd.Of(gun)), $"nothing to hold for the {Odd.Of(gun)}");
+                Odd.Use(gun, false);
+                Assert.AreEqual(usual, Weapons.Model(gun, new Upgrades()));
+                Assert.IsTrue(Odd.Found(gun), "putting it away lost it");
+                Odd.Use(gun, had);
+                PlayerPrefs.SetInt("OddFound", found);
+                PlayerPrefs.SetInt("OddUsed", used);
+            }
         }
 
         [Test]
