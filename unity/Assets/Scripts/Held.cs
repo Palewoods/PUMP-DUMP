@@ -11,7 +11,7 @@ namespace PumpDump
     public class Held : MonoBehaviour
     {
         public const int Layer = 8;
-        /// The rendering layer only what's held is on.
+        /// The rendering layer only what's held is on. It needs its name in the project's tags and layers, or its light is ignored.
         const uint LitBy = 1 << 1;
         /// Degrees up and down, as in firstperson.py.
         const float Lens = 58;
@@ -122,7 +122,7 @@ namespace PumpDump
             lamp.transform.localRotation = Quaternion.LookRotation(new Vector3(0.55f, -0.75f, 0.6f));
             lamp.type = LightType.Directional;
             held.lamp = lamp;
-            lamp.intensity = 1.5f;
+            lamp.intensity = 1.1f;
             lamp.GetUniversalAdditionalLightData().renderingLayers = LitBy;
 
             // As many pixels as it covers of the 640 x 360 screen, on nothing.
@@ -194,11 +194,12 @@ namespace PumpDump
             var weapon = Get(name);
             weapon.root.gameObject.SetActive(true);
             var poses = weapon.poses;
-            // Steel only mirrors, so under an orange sky it would turn to rust: take most of the sun's colour back out.
+            // Steel only mirrors, so under an orange sky it would turn to rust: take some of the sun's colour back out.
             var sun = game.Level.mood.sun;
             var grey = (sun.r + sun.g + sun.b) / 3;
-            var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.65f);
+            var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.2f);
             foreach (var paint in weapon.paint) paint.SetColor("_BaseColor", tint);
+            foreach (var soft in weapon.soft) soft.renderingLayerMask = 1 | LitBy;
 
             var centred = Settings.Side == Side.Centre;
             var aside = centred ? Vector3.zero : Array.Find(Out, o => name.StartsWith(o.name)).by;
@@ -262,6 +263,7 @@ namespace PumpDump
             Vector3 at = new Vector3(0.7f, -0.9f + 0.12f * Mathf.Sin(time * 1.1f), 14.8f);
             var turn = Quaternion.Euler(2 * Mathf.Sin(time * 0.7f), 4 * Mathf.Sin(time * 0.5f), 2 * Mathf.Sin(time * 0.9f)) * Turn(heart.poses.idle);
             foreach (var paint in heart.paint) paint.SetColor("_BaseColor", Color.white);
+            foreach (var soft in heart.soft) soft.renderingLayerMask = LitBy; // not by whatever burns in the level behind the menu
             Beat(heart, onShow, Color.white, ref at, ref turn);
             heart.root.localPosition = at;
             heart.root.localRotation = turn;

@@ -219,6 +219,10 @@ namespace PumpDump
             Assert.IsTrue(System.Array.Exists(level.looks, l => l == 8), "nobody to fight");
         }
 
+        /// The pipeline drops lights on layers without a name, and then guns and hands go black at night.
+        [Test]
+        public void What_you_hold_has_a_light_of_its_own() => Assert.AreEqual("Held", RenderingLayerMask.RenderingLayerToName(1));
+
         /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
         [Test]
         public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie")] string name)

@@ -400,6 +400,7 @@ def heart():
     objs = load("Heart")
     base = place((-0.6, -3.6, 14), turn(4, 5, 2))
     write("Heart", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[])
+    base = place((-8.8, -2.2, 16.5), turn(4, 5, 2))  # where Held.cs moves it, out to the side
     keys = [o.data.shape_keys.key_blocks for o in objs.values()]
     look("Heart", objs, [(base, {}, ())])
     for k in keys:

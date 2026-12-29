@@ -172,7 +172,7 @@ def heart():
 
     def squeeze(p):
         w = smooth(1.2, 0.1, p.y)
-        q = towards_axis(p, w, 0.7, 0.72) + V(-0.05, 0, 0.3) * w  # crushed back against the palm
+        q = towards_axis(p, w, 0.7, 0.72) + palm * 0.3 * w  # crushed back against the palm
         q.y += -0.3 * smooth(-0.5, -2.5, p.y) + 0.16 * smooth(0.5, 1.6, p.y)
         up = smooth(0.4, 0.9, p.y) * smooth(2.0, 1.4, p.y)
         return V(q.x * (1 + 0.1 * up), q.y, q.z * (1 + 0.1 * up))
@@ -181,7 +181,12 @@ def heart():
         w = smooth(1.2, -2.3, p.y)
         return V(p.x * (1 + 0.1 * w) + 0.2 * w, p.y * 0.93 - 0.12 * w, p.z * (1 - 0.07 * w))
 
-    grip = Clasp((0.3, -0.8, 0), (0.24, -1, 0.06), (-0.2, -0.12, 1), (1, 0, 0.2), (1.32, 1.5), (-3.1, -2.7, 2.7), (-10.8, -10.8, -5.6), sweep=(166, 176, 184, 186), start=40,
+    # Held out at arm's length: the hand carries straight on from the arm, away from you. The palm is on its left, the
+    # fingers go round the far side and come back on the right, and the thumb lies across the front.
+    palm, ahead = V(-0.9, -0.25, 0.42).normalized(), V(0.35, 0.35, 0.87).normalized()
+    middle, arm = V(0.3, -0.8, 0), V(0.4, 0.5, 0.77).normalized()
+    wrist = middle + palm * 1.5 - ahead * 3.3
+    grip = Clasp(middle, ahead.cross(palm), palm, ahead, (1.32, 1.5), wrist, wrist - arm * 14, sweep=(170, 180, 186, 186), start=40,
                  thumb=(-48, -142), thumb_rise=1.4, scale=0.98, spread=-0.035)
     bare = [V(-v.co.x, v.co.z, -v.co.y) for v in body.data.vertices]
     faces = [tuple(q.vertices) for q in body.data.polygons]
