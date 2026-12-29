@@ -76,6 +76,14 @@ def container(paint, name):
     finish(container_parts(paint), name, 1536, 1.1, 12, (1, 0.35, 0.8), [right(logo, (47.4, 60, -66), 130, INK, depth=4), drip((45, 92, 40), 30, 2.4), drip((-45, 92, 150), 40, 2.4)], 2.0)
 
 
+def bogie(x, s, z=62):
+    """One side of a wagon's running gear, `z` out from the middle: a frame, its springs and two wheels."""
+    parts = [hull([(x + dx, y, s * z + dz) for dz in (-4, 4) for dx, y in ((-78, 22), (-70, 28), (70, 28), (78, 22), (30, 12), (-30, 12))], "darksteel", 1), *(rod((x + dx, 16, s * (z + 1)), (x + dx, 31, s * (z + 1)), 4.6, "rust") for dx in (-10, 10))]
+    for dx in (-48, 48):
+        parts += [disc((x + dx, 18, s * (z - 12)), (x + dx, 18, s * z), [(0, 21), (3, 21), (4, 18), (10.6, 18), (12, 16.4), (9, 14), (8.4, 6), (12, 5)], "steel", 20), box((x + dx, 19, s * (z + 5)), (13, 11, 6), "darksteel", edge=1.4)]
+    return parts
+
+
 def boxcar_parts():
     """150 high, 160 wide, 1000 long (x): a cattle wagon, and not for cattle."""
     rng = random.Random(2)
@@ -94,11 +102,8 @@ def boxcar_parts():
         parts += [box((open_, 86, s * 76), (150, 94, 4), "rust", edge=0.8)] + [box((open_, y, s * 79), (146, 8, 2.6), "rust", edge=0.7) for y in (46, 86, 126)] + [box((open_ + x, 86, s * 79), (8, 90, 2.6), "rust", edge=0.7) for x in (-69, 69)]
         parts += [box((0, y, s * 80), (330, 4, 5), "darksteel", edge=0.6) for y in (135, 39)] + [box((open_ - 58, 82, s * 81), (3.4, 26, 3.4), "steel", edge=0.7)]
         parts += [disc((open_ + x, 135, s * 80), (open_ + x, 135, s * 84), [(0, 5), (2.6, 5), (3.6, 3.4)], "steel", 12) for x in (-56, 56)]
-        # Running gear.
         for x in (-370, 370):
-            parts += [hull([(x + dx, y, s * 62 + dz) for dz in (-4, 4) for dx, y in ((-78, 22), (-70, 28), (70, 28), (78, 22), (30, 12), (-30, 12))], "darksteel", 1), *(rod((x + dx, 16, s * 63), (x + dx, 31, s * 63), 4.6, "rust") for dx in (-10, 10))]
-            for dx in (-48, 48):
-                parts += [disc((x + dx, 18, s * 50), (x + dx, 18, s * 62), [(0, 21), (3, 21), (4, 18), (10.6, 18), (12, 16.4), (9, 14), (8.4, 6), (12, 5)], "steel", 20), box((x + dx, 19, s * 67), (13, 11, 6), "darksteel", edge=1.4)]
+            parts += bogie(x, s)
     # Curved roof with seams.
     arc = lambda x, lift=0: [(x, 137 + lift, 79 + lift * 0.3)] + [(x, 137 + lift + 11.5 * math.sin(a), (79 + lift * 0.3) * math.cos(a)) for a in (math.pi * k / 10 for k in range(1, 10))] + [(x, 137 + lift, -79 - lift * 0.3), (x, 133, -76), (x, 133, 76)]
     parts.append(panel(loft([arc(-496), arc(496)], "darksteel", 0), 40))
@@ -108,7 +113,7 @@ def boxcar_parts():
             parts += [box((e * 488, y, 0), (6, 17, 140), "paint_red", edge=0.9)] + [rod((e * 496, y, 30), (e * 496, y, 54), 1.3, "steel", 6)]
         parts += [rod((e * 496, 40, z), (e * 496, 132, z), 1.5, "steel", 6) for z in (30, 54)] + [box((e * 498, 34, 0), (10, 12, 18), "darksteel", edge=1.6), disc((e * 494, 60, -46), (e * 500, 60, -46), [(0, 13), (2, 14), (4, 13), (4, 10.6), (1, 10)], "rust", 16)]
     # The freight.
-    out = lambda x, y, s, tilt, k=1.35: arm((x - tilt * 6, y + 3, s * 60), (x, y, s * 74), (x + tilt * 10, y - 7, s * 92), (tilt * 0.4, -0.9, s * 0.45), (tilt * 0.2, -0.3, -s), "canvas" if x % 3 else "denim", 0.3, k)
+    out = lambda x, y, s, tilt, k=1.35: arm((x - tilt * 6, y + 3, s * 60), (x, y, s * 74), (x + tilt * 10, y - 7, s * 92), (tilt * 0.4, -0.9, s * 0.45), (tilt * 0.2, -0.3, -s), "canvas" if x % 3 else "denim", 0.3, k * 0.8)
     for x, y, s, tilt in ((-236, 85.4, 1, 1), (-342, 101, 1, -0.6), (229, 69.8, 1, 0.5), (-226, 85.4, -1, -1), (306, 101, -1, 0.8), (236, 69.8, -1, 0.2)):
         parts += out(x, y, s, tilt)
     reach = arm((-52, 70, 56), (-57, 74, 76), (-61, 69, 96), (-0.2, 0.1, 1), (0, -1, 0.1), "canvas", 0.22, 1.35)
@@ -179,9 +184,15 @@ def crane_parts():
     for a in (20, 92, 164, 236, 308):
         t = math.radians(a)
         q = lambda r, y: (330 + math.cos(t) * r, y, math.sin(t) * r)
-        parts += [tube([q(36, 322), q(82, 300), q(94, 246)], [(9, 12), (11, 13), (8, 10)], "darksteel", 6), tube([q(94, 250), q(88, 206), q(58, 172)], [(9, 11), (7, 9), (2, 3)], "darksteel", 6), disc(V(*q(94, 248)) - V(-math.sin(t), 0, math.cos(t)) * 14, V(*q(94, 248)) + V(-math.sin(t), 0, math.cos(t)) * 14, [(0, 11), (28, 11)], "steel", 12), rod(q(26, 338), q(80, 306), 4, "steel")]
-    parts += [blob((330, 246, 0), (66, 62, 60), "canvas", 12, 3, 0.1)] + [panel(tube([(330 + math.cos(k * math.tau / 14) * 66, y + 5 * math.sin(k), math.sin(k * math.tau / 14) * 62) for k in range(15)], [3] * 15, "leather", 4), 60) for y in (238,)]
-    parts += arm((318, 210, 34), (322, 178, 56), (314, 132, 58), (-0.1, -1, 0.1), (0, 0.1, -1), "denim", 0.25, 4.2) + arm((356, 214, -22), (384, 184, -36), (390, 140, -34), (0.1, -1, 0), (-1, 0, 0), "canvas", 0.25, 4.2)
+        parts += [tube([q(36, 322), q(74, 300), q(80, 246)], [(9, 12), (11, 13), (8, 10)], "darksteel", 6), tube([q(80, 250), q(72, 206), q(38, 176)], [(9, 11), (7, 9), (2, 3)], "darksteel", 6), disc(V(*q(80, 248)) - V(-math.sin(t), 0, math.cos(t)) * 14, V(*q(80, 248)) + V(-math.sin(t), 0, math.cos(t)) * 14, [(0, 11), (28, 11)], "steel", 12), rod(q(26, 338), q(72, 306), 4, "steel")]
+    # Seven at a time, stood on end and strapped.
+    from yard import band, shrouded
+    for i in range(7):
+        a, r = math.tau * i / 6, 0 if i == 6 else 22
+        turned = ry(90 - math.degrees(a))
+        body = shrouded(lambda x, y, z: V(330 + math.cos(a) * r, 178 + 5 * math.sin(i * 2.6), math.sin(a) * r) + turned @ V(x, y, z) * 1.05, i)
+        parts += [thin(body[0], 2600), *body[1:]]
+    parts += [band([V(330 + math.cos(t) * 32, y, math.sin(t) * 32) for t in (math.tau * k / 36 for k in range(36))], 4, 1, "paint_ochre") for y in (198, 226)]
     return parts
 
 

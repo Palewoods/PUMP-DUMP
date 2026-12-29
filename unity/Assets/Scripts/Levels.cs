@@ -107,19 +107,21 @@ namespace PumpDump
             },
             new()
             {
-                name = "THE YARD", blurb = "A rail yard at dusk. Stacks of containers, a loading shed, and the gate out.",
-                spawn = V(0, 1, 800), exit = V(0, 0, -6900),
+                name = "THE YARD", toll = "HANDLERS KILLED", blurb = "Where the company sends its parcels from. The parcels are breathing.",
+                spawn = V(0, 1, 1000), exit = V(0, 0, -7420),
                 hunters = new[]
                 {
-                    V(-950, 0, -1400), V(950, 0, -1800), V(0, 0, -2400), V(-1250, 204, -2700), V(-400, 0, -4300),
-                    V(300, 0, -4600), V(0, 444, -4400), V(1300, 64, -4000), V(-600, 0, -5950), V(900, 0, -5950),
+                    V(-90, 0, -340), V(130, 0, -430), V(60, 0, -1150), V(-700, 0, -1000), V(1030, 204, -800), V(-1010, 204, -1560), V(-200, 0, -2250), V(1050, 0, -2050),
+                    V(-225, 0, -3300), V(675, 0, -3150), V(0, 300, -3900), V(-675, 0, -4400), V(450, 158, -4300),
+                    V(-560, 64, -5700), V(400, 64, -5900), V(-400, 64, -6350), V(560, 64, -6400),
+                    V(-120, 0, -7060), V(560, 0, -7200), V(90, 0, -7330),
                 },
-                looks = new[] { 2, 3, 2, 2, 3, 2, 3, 2, 2, 3 },
-                guns = new[] { (WeaponKind.Revolver, V(0, 0, 400)) },
+                looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2 },
+                guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
                 mood = new Mood
                 {
-                    fog = new(0.4f, 0.21f, 0.18f), top = new(0.1f, 0.08f, 0.2f), cloud = new(1.3f, 0.45f, 0.22f), sun = new(1, 0.6f, 0.36f), sunPower = 2.4f, sunWay = V(0.6f, -0.55f, -0.5f),
-                    sky = new(0.36f, 0.3f, 0.46f), ground = new(0.22f, 0.14f, 0.13f), lamp = new(1, 0.78f, 0.45f), hands = new(1, 0.95f, 0.9f), wet = 1,
+                    fog = new(0.38f, 0.38f, 0.36f), top = new(0.06f, 0.085f, 0.125f), cloud = new(0.8f, 0.62f, 0.42f), sun = new(1, 0.74f, 0.42f), sunPower = 2.7f, sunWay = V(0.8f, -0.5f, -0.3f),
+                    sky = new(0.36f, 0.42f, 0.52f), ground = new(0.2f, 0.19f, 0.17f), lamp = new(1, 0.8f, 0.5f), hands = new(1, 0.97f, 0.92f), wet = 1,
                 },
                 build = BuildYard,
             },
@@ -415,110 +417,234 @@ namespace PumpDump
             b.Thing("Tyres", V(-330, 0, 120), new(42, 43, 42));
         }
 
+        /// The company's freight yard: a gate, a maze of containers under a crane, the sidings, the shed where parcels are
+        /// sorted, and the tunnel the trains leave by.
         static void BuildYard(LevelBuilder b)
         {
-            const float x0 = -1800, z0 = 1200, x1 = 1800, z1 = -7200;
-            Ground(b, x0, z0, x1, z1, Surface.Asphalt);
-            b.Perimeter(x0, z0, x1, z1, 500);
-            // The yard is hemmed in by warehouses.
-            b.Windows(V(x0, 0, 1100), V(x0, 0, -7100), Vector3.right, 250, 330, 1);
-            b.Windows(V(x1, 0, -7100), V(x1, 0, 1100), Vector3.left, 250, 330, 2);
-            for (var z = -900f; z > -7000; z -= 1500)
-            {
-                b.Picture("Shutter", V(x0, 90, z), Vector3.right, 240);
-                b.Picture("Shutter", V(x1, 90, z - 400), Vector3.left, 240);
-            }
+            const float edge = 1500, gate = -150, stones = -2750, shed = -5200, back = -6700, end = -7500, wide = 800, roof = 420;
+            var random = new System.Random(17);
+            float Some(float low, float high) => Mathf.Lerp(low, high, (float)random.NextDouble());
 
-            // The lot you start in: a wall across with a gate in the middle, wired along the top.
+            // The road in, out of the last of the woods.
             foreach (var s in new[] { -1, 1 })
             {
-                b.Box(V(s * 1800, 0, -380), V(s * 220, 240, -420), Surface.Brick, Surface.Concrete);
-                b.Trim(V(s * 1800, 236, -374), V(s * 220, 246, -426), Surface.Concrete, Surface.Concrete);
-                b.Box(V(s * 260, 0, -360), V(s * 200, 300, -440), Surface.Concrete);
-                b.Trim(V(s * 266, 292, -354), V(s * 194, 306, -446), Surface.Concrete, Surface.Concrete);
-                for (var x = 380; x < 1800; x += 240) b.Model("Wire", V(s * x, 246, -400));
+                b.Box(V(s * 190, -16, 1500), V(s * 2400, 0, gate + 20), Surface.Grass, Surface.Grass, false);
+                b.Trim(V(s * 190, 0, 1500), V(s * 202, 4, gate), Surface.Concrete, Surface.Concrete);
+                b.Solid(V(s * 900, 0, 1400), V(s * 950, 1600, gate));
+                b.Tufts(V(s * 210, 0, 1350), V(s * 900, 0, gate + 30), 420, 50 + s);
+                for (var z = 1380f; z > gate + 150; z -= 210)
+                    foreach (var x in new[] { 620, 880, 1180, 1500 }) b.Pine(s * (x + Some(-70, 70)), z + Some(-70, 70), Some(0.85f, 1.5f), Some(0, 360));
             }
-            b.Crate(-900, 0, 400, 64);
-            b.Crate(-800, 0, 300, 48);
-            b.Crate(1000, 0, 200, 96);
-            b.Crate(1000, 96, 200, 48);
-            b.Thing("Barrel", V(-330, 0, -330), new(30, 46, 30), 30);
-            b.Thing("Barrel", V(-372, 0, -325), new(30, 46, 30), 200);
-            b.Thing("Tyres", V(420, 0, -310), new(42, 43, 42));
-            b.Thing("Pallet", V(700, 0, 300), new(50, 14, 50), 20);
-            b.Car(-1300, 300, 1);
-            b.Lamp(-300, -300, 260);
-            b.Lamp(300, -300, 260);
+            b.Box(V(-190, -16, 1500), V(190, 0, gate + 20), Surface.Asphalt, Surface.Asphalt, false);
+            b.Solid(V(-950, 0, 1350), V(950, 1600, 1400));
+            for (var x = -900f; x < 1000; x += 260) b.Pine(x + Some(-60, 60), 1430 + Some(0, 60), Some(1, 1.4f), Some(0, 360));
+            for (var z = 1300; z > gate; z -= 200) b.Trim(V(-4, 0, z), V(4, 0.6f, z - 90), Surface.Concrete, Surface.Concrete);
 
-            // Containers: four rows with lanes between.
-            foreach (var (x, stacks) in new[]
+            // The gate, its keeper's hut, and the safety record.
+            b.Thing("Hut", V(292, 0, 40), new(110, 122, 100), 205);
+            b.Thing("Board", V(-330, 0, 60), new(116, 100, 8), 160);
+            b.Model("Chair", V(214, 0, 96), 215);
+            b.Lamp(-232, 120, 250);
+            foreach (var s in new[] { -1, 1 })
             {
-                (-1250, new[] { (-900, 2), (-1500, 1), (-2100, 3), (-2700, 2) }), (-650, new[] { (-1100, 1), (-1900, 2), (-2900, 1) }),
-                (650, new[] { (-800, 2), (-1600, 1), (-2400, 2), (-3000, 3) }), (1250, new[] { (-1200, 3), (-2000, 1), (-2800, 2) }),
-            })
-                for (var i = 0; i < stacks.Length; i++) b.Containers(x, stacks[i].Item1, stacks[i].Item2, i + Mathf.Abs(x / 300));
-            b.Crate(0, 0, -1300, 48);
-            b.Crate(-120, 0, -1360, 48);
-            b.Crate(150, 0, -2000, 64);
-            b.Crate(-100, 0, -2700, 48);
-            b.Crate(80, 0, -3100, 64);
-            b.Thing("Pallet", V(-480, 0, -1500), new(50, 14, 50), 70);
-            b.Thing("Barrel", V(500, 0, -2050), new(30, 46, 30), 110);
-            b.Thing("Tyres", V(-520, 0, -2350), new(42, 43, 42), 40);
-            // The gantry crane straddles the middle rows; you can hook its beam.
+                b.Box(V(s * 226, 0, gate + 30), V(s * 282, 240, gate - 30), Surface.Brick, Surface.Concrete);
+                b.Trim(V(s * 219, 232, gate + 37), V(s * 289, 246, gate - 37), Surface.Concrete, Surface.Concrete);
+                b.Box(V(s * 282, 0, gate + 10), V(s * (edge + 400), 190, gate - 10), Surface.Concrete);
+                for (var x = 402; x < edge + 400; x += 240) b.Model("Wire", V(s * x, 190, gate));
+                b.Solid(V(s * 282, 190, gate + 6), V(s * (edge + 400), 1600, gate - 6));
+            }
+            b.Model("Arch", V(0, 246, gate), 180);
+            b.Solid(V(-226, 252, gate + 14), V(226, 306, gate - 14), true);
+            // A barrier, down. It's for lorries.
+            b.Box(V(-196, 0, gate + 60), V(-176, 44, gate + 40), Surface.Plates);
+            b.Box(V(-186, 34, gate + 54), V(180, 42, gate + 46), Surface.Hazard, Surface.Hazard, false);
+
+            // What it all stands on, and what hems it in: warehouses, and between them a wall with more of the same behind.
+            b.Box(V(-edge - 900, -16, gate + 20), V(edge + 900, 0, stones), Surface.Asphalt, Surface.Asphalt, false);
+            b.Box(V(-edge - 900, -16, stones), V(edge + 900, 0, end - 700), Surface.Ballast, Surface.Ballast, false);
+            void Side(int s, float from, float to, float height, int seed)
+            {
+                if (height > 0)
+                {
+                    b.Box(V(s * edge, 0, from), V(s * (edge + 700), height, to), Surface.Corrugated, Surface.Roof);
+                    b.Trim(V(s * (edge - 8), 0, from + 8), V(s * (edge + 700), 44, to - 8), Surface.Concrete, Surface.Concrete, true);
+                    b.Trim(V(s * (edge - 14), height - 12, from + 14), V(s * (edge + 4), height + 8, to - 14), Surface.Plates, Surface.Plates);
+                    for (var z = from - 60; z > to; z -= 270) b.Trim(V(s * (edge - 9), 44, z + 8), V(s * edge, height - 12, z - 8), Surface.Plates, Surface.Plates);
+                    for (var z = from - 195; z > to + 160; z -= 540) b.Picture("Shutter", V(s * (edge - 2), 122, z), Vector3.left * s, 200);
+                    var (a, c) = (V(s * edge, 0, from - 40), V(s * edge, 0, to + 40));
+                    b.Windows(s > 0 ? c : a, s > 0 ? a : c, Vector3.left * s, height - 90, height - 80, seed);
+                }
+                else
+                {
+                    b.Box(V(s * edge, 0, from), V(s * (edge + 16), 190, to), Surface.Concrete);
+                    for (var z = from - 120; z > to; z -= 240) b.Model("Wire", V(s * (edge + 8), 190, z), 90);
+                    for (var z = from - 330; z > to + 200; z -= 520)
+                        for (int k = 0, tall = 2 + random.Next(3); k < tall; k++) b.Model("Container" + new[] { "Red", "Blue", "Green", "Ochre" }[random.Next(4)], V(s * (edge + 170), 102 * k, z), k % 2 * 180);
+                }
+                b.Solid(V(s * (edge + (height > 0 ? 110 : 8)), height, from), V(s * (edge + 160), 1600, to));
+            }
+            foreach (var (s, from, to, height) in new[]
+            {
+                (-1, gate - 10, -1300f, 400f), (-1, -1300f, -2500f, 0f), (-1, -2500f, -4000f, 340f), (-1, -4000f, -5000f, 0f), (-1, -5000f, end, 460f),
+                (1, gate - 10, -900f, 0f), (1, -900f, -2100f, 360f), (1, -2100f, -3200f, 0f), (1, -3200f, -4900f, 420f), (1, -4900f, -6000f, 0f), (1, -6000f, end, 380f),
+            }) Side(s, from, to, height, Mathf.RoundToInt(-from));
+            foreach (var (x, z) in new[] { (-1420f, -620f), (1430f, -1230f), (-1420f, -2700f), (1420f, -3050f), (-1420f, -5080f), (1400f, -6900f), (-1400f, -7050f) })
+            {
+                b.Model("Mast", V(x, 0, z), x > 0 ? -90 : 90);
+                b.Solid(V(x - 18, 0, z + 18), V(x + 18, 440, z - 18), true);
+                b.lamps.Add(V(x * 0.95f, 400, z));
+            }
+
+            // Two walls of containers, each with a gap, a way over and a way through, not in line.
+            foreach (var (x, z, count) in new[] { (-1260, -800, 2), (-770, -800, 3), (-280, -800, 3), (540, -800, 3), (1030, -800, 2), (-1010, -1560, 2), (-520, -1560, 3), (60, -1560, 3), (550, -1560, 2), (1040, -1560, 3) })
+                b.Containers(x, z, count, Mathf.Abs(x / 10 + count), true);
+            b.Carriage(250, -800);
+            b.Carriage(-229, -1560);
+            foreach (var (x, z, count) in new[] { (-900, -1180, 1), (-430, -1130, 2), (420, -1210, 1), (1180, -1190, 2), (1400, -1560, 1), (-700, -480, 1), (820, -430, 1), (-1300, -2150, 3), (-840, -2560, 1), (1260, -2300, 2), (700, -1990, 1), (-420, -2060, 2) })
+                b.Containers(x, z, count, Mathf.Abs((x + z) / 10));
+            foreach (var (x, y, z, size) in new[]
+            {
+                (1340, 0, -800, 64), (1415, 0, -835, 48), (330, 0, -480, 64), (394, 0, -500, 48), (-90, 0, -640, 64), (880, 0, -690, 64), (820, 0, -1080, 48), (-1230, 0, -1010, 64), (-1230, 64, -1010, 48),
+                (120, 0, -1760, 64), (520, 0, -2200, 80), (596, 0, -2230, 64), (-150, 0, -2470, 64), (980, 0, -2560, 64),
+            }) b.Crate(x, y, z, size);
+            b.Thing("Barrel", V(-240, 0, -330), new(30, 46, 30), 30);
+            b.Thing("Barrel", V(-278, 0, -350), new(30, 46, 30), 200);
+            b.Thing("Tyres", V(620, 0, -640), new(42, 43, 42));
+            b.Thing("Barrel", V(-660, 0, -1420), new(30, 46, 30), 110);
+            b.Car(-1050, -420, 1);
+            // Today's delivery, waiting for the crane.
+            void Cargo(float x, float z, float yaw = 180, float y = 0) => b.Thing("Cargo", V(x, y, z), new(50, 84, 48), yaw);
+            foreach (var (x, z, yaw) in new[] { (20, -2010, 174), (100, -2020, 187), (182, -2004, 180), (24, -2110, 180), (-560, -1840, 200), (330, -1240, 165), (-1080, -1900, 150), (900, -1300, 190), (-1330, -420, 160) }) Cargo(x, z, yaw);
             b.Model("Crane", V(0, 0, -2230));
-            b.Solid(V(-860, 640, -2170), V(860, 720, -2290));
+            b.Solid(V(-860, 640, -2170), V(860, 720, -2290), true);
+            b.Solid(V(264, 140, -2164), V(396, 380, -2296));
             foreach (var s in new[] { -1, 1 })
-                foreach (var z in new[] { -2080, -2380 }) b.Solid(V(s * 850, 0, z + 18), V(s * 800, 640, z - 18));
+                foreach (var z in new[] { -2112, -2348 }) b.Solid(V(s * 850, 0, z + 26), V(s * 790, 620, z - 26), true);
+            b.Lamp(-60, -420, 260);
+            b.Lamp(-100, -1330, 260);
+            b.Lamp(640, -1730, 260);
+            b.Lamp(-640, -2380, 260);
 
-            // The loading shed: a roof on iron pillars, crates underneath.
-            b.Box(V(-900, 420, -3800), V(900, 444, -5000), Surface.Hazard, Surface.Roof, false);
-            foreach (var x in new[] { -870, -290, 290, 870 })
-                foreach (var z in new[] { -3830, -4970 }) b.Pillar(x, 0, z, 420);
-            for (var x = -600; x <= 600; x += 600) b.Trim(V(x - 10, 396, -3810), V(x + 10, 420, -4990), Surface.Plates, Surface.Plates);
-            b.Hang(V(-300, 390, -4400));
-            b.Hang(V(300, 390, -4400));
-            b.Crate(-500, 0, -4100, 96);
-            b.Crate(-500, 96, -4100, 48);
-            b.Crate(-380, 0, -4130, 64);
-            b.Crate(450, 0, -4500, 96);
-            b.Crate(560, 0, -4560, 48);
-            b.Crate(-200, 0, -4700, 64);
-            b.Thing("Barrel", V(-790, 0, -4500), new(30, 46, 30));
-            b.Thing("Barrel", V(-790, 0, -4540), new(30, 46, 30), 140);
-            b.Thing("Pallet", V(120, 0, -4050), new(50, 14, 50), 8);
-            // A ramp beside the shed, to jump across onto its roof.
-            b.Ramp(-1200, -3700, 520, 30, 160);
-            b.Lamp(-600, -3700, 300);
-            b.Lamp(600, -3700, 300);
+            // The sidings: five roads, and trains you can run along the top of.
+            foreach (var x in new[] { -900, -450, 0, 450, 900 })
+                for (var z = stones - 130; z > (x == 0 ? end + 200 : -4950); z -= 240) b.Model("Track", V(x, 0, z), 90);
+            b.Wagon("Boxcar", -900, -3400, 150);
+            b.Wagon("Boxcar", -900, -4560, 150, 80, true);
+            b.Wagon("Flatcar", -450, -3560, 56, 59);
+            b.Wagon("Boxcar", 450, -3300, 150);
+            b.Wagon("Flatcar", 450, -4440, 56, 59);
+            b.Wagon("Flatcar", 900, -3520, 56, 59);
+            foreach (var (x, z, paint) in new[] { (-450, -3315, 1), (450, -4195, 3), (450, -4685, 0), (900, -3765, 2) }) b.Containers(x, z, 1, paint, false, 56);
+            Cargo(-450, -3640, 180, 56);
+            Cargo(-446, -3740, 172, 56);
+            Cargo(900, -3200, 186, 56);
+            // The engine, waiting, with its lamps on.
+            b.Model("Loco", V(0, 8, -4560), 90);
+            b.Solid(V(-59, 0, -4290), V(59, 62, -4830), true);
+            b.Solid(V(-37, 62, -4308), V(37, 152, -4712), true);
+            b.Solid(V(-60, 62, -4712), V(60, 180, -4816), true);
+            b.lamps.Add(V(0, 140, -4290));
+            foreach (var (x, y, z, size) in new[] { (-225, 0, -3050, 64), (225, 0, -4080, 64), (690, 0, -4300, 64), (-690, 0, -3100, 48), (-1330, 0, -4450, 80), (1200, 0, -2900, 64), (-240, 0, -4700, 64) }) b.Crate(x, y, z, size);
+            b.Containers(1310, -4420, 2, 1);
+            b.Containers(-1290, -4900, 1, 2);
 
-            // The loading dock along the east side.
-            b.Box(V(900, 0, -3600), V(1700, 64, -5200), Surface.Concrete);
-            b.Trim(V(896, 50, -3596), V(1704, 65, -5204), Surface.Hazard, Surface.Concrete);
-            b.StepsUp(1000, 1600, -3600, 64, 1);
-            b.Crate(1500, 64, -4400, 96);
-            b.Crate(1200, 64, -4900, 64);
-            b.Thing("Cart", V(1550, 64, -3900), new(100, 60, 70), 80);
-
-            // Low walls to hide behind, then the tracks and two boxcars.
-            foreach (var (from, to) in new[] { (-1500, -700), (-300, 300), (700, 1500) })
+            // A footbridge over all of it.
+            const float deck = 300, bridge = -3900;
+            foreach (var s in new[] { -1, 1 })
             {
-                b.Box(V(from, 0, -5600), V(to, 120, -5640), Surface.Brick, Surface.Concrete);
-                b.Trim(V(from - 5, 112, -5595), V(to + 5, 124, -5645), Surface.Concrete, Surface.Concrete);
+                b.Stairs(s * 1250, bridge + 660, deck / 18, 18, 140);
+                b.Trim(V(-1180, deck + 38, bridge + s * 46), V(1180, deck + 42, bridge + s * 42), Surface.Plates, Surface.Plates);
+                for (var x = -1160; x <= 1160; x += 145) b.Trim(V(x - 2, deck, bridge + s * 46), V(x + 2, deck + 40, bridge + s * 42), Surface.Plates, Surface.Plates);
+                b.Trim(V(-1180, deck - 26, bridge + s * 48), V(1180, deck, bridge + s * 40), Surface.Plates, Surface.Plates);
+                foreach (var x in new[] { 225, 675 }) b.Pillar(s * x, 0, bridge, deck - 14);
             }
-            foreach (var line in new[] { -6150, -6550 })
+            b.Box(V(-1180, deck - 14, bridge + 46), V(1180, deck, bridge - 46), Surface.Grating, Surface.Grating, false);
+            b.Lamp(-225, -3420, 250);
+            b.Lamp(675, -4120, 250);
+
+            // The shed. Walls with a door for the train and one each side for people.
+            void Wall(float z)
             {
-                for (var x = -1680; x <= 1680; x += 240) b.Model("Track", V(x, 0, line));
-                foreach (var z in new[] { line + 50, line - 50 }) b.Solid(V(-1800, 0, z + 6), V(1800, 8, z - 6));
+                foreach (var s in new[] { -1, 1 })
+                {
+                    b.Box(V(s * 210, 0, z + 12), V(s * 520, roof, z - 12), Surface.Corrugated, Surface.Concrete);
+                    b.Box(V(s * 660, 0, z + 12), V(s * wide, roof, z - 12), Surface.Corrugated, Surface.Concrete);
+                    b.Box(V(s * 520, 150, z + 12), V(s * 660, roof, z - 12), Surface.Corrugated, Surface.Concrete, false);
+                    b.Trim(V(s * 200, 0, z + 18), V(s * 216, 300, z - 18), Surface.Hazard, Surface.Hazard);
+                    foreach (var x in new[] { 514, 658 }) b.Trim(V(s * x, 0, z + 16), V(s * (x + 8), 156, z - 16), Surface.Plates, Surface.Plates);
+                    b.Trim(V(s * 514, 150, z + 16), V(s * 666, 158, z - 16), Surface.Plates, Surface.Plates);
+                }
+                b.Box(V(-210, 292, z + 12), V(210, roof, z - 12), Surface.Corrugated, Surface.Concrete, false);
+                b.Trim(V(-216, 286, z + 18), V(216, 302, z - 18), Surface.Hazard, Surface.Hazard);
             }
-            b.Model("Boxcar", V(-1000, 8, -6150));
-            b.Solid(V(-1500, 0, -6070), V(-500, 150, -6230));
-            b.Model("Boxcar", V(1000, 8, -6550), 180);
-            b.Solid(V(500, 0, -6470), V(1500, 150, -6630));
-            b.Lamp(-200, -6900, 320);
-            b.Lamp(200, -6900, 320);
-            b.Picture("Shutter", V(0, 120, z1), Vector3.back, 320);
-            b.Picture("SignMeat", V(0, 270, z1), Vector3.back, 190);
+            Wall(shed);
+            Wall(back);
+            b.Model("SignInbound", V(0, 372, shed + 20), 180, 1.7f);
+            b.Model("SignOutbound", V(0, 372, back + 20), 180, 1.7f);
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * wide, 0, shed + 12), V(s * (wide + 16), roof, back - 12), Surface.Corrugated, Surface.Concrete);
+                b.Trim(V(s * (wide - 6), 0, shed), V(s * (wide + 24), 36, back), Surface.Concrete, Surface.Concrete, true);
+                // Its roof, in strips, with the glass long gone from the middle.
+                b.Box(V(s * 150, roof, shed + 30), V(s * (wide + 34), roof + 16, back - 30), Surface.Corrugated, Surface.Corrugated, false);
+                // The platforms, and steps up to them.
+                b.Box(V(s * 120, 0, shed - 190), V(s * wide, 64, back + 190), Surface.Concrete);
+                b.Trim(V(s * 118, 54, shed - 188), V(s * 130, 66, back + 188), Surface.Hazard, Surface.Hazard);
+                b.StepsUp(Mathf.Min(s * 140, s * 780), Mathf.Max(s * 140, s * 780), shed - 190, 64, 1);
+                b.StepsUp(Mathf.Min(s * 140, s * 780), Mathf.Max(s * 140, s * 780), back + 190, 64, -1);
+                foreach (var z in new[] { -5570, -5950, -6330 })
+                {
+                    b.Pillar(s * 470, 64, z, roof - 64);
+                    b.Hang(V(s * 300, 330, z));
+                    b.Trim(V(s * 299, 330, z + 1), V(s * 301, roof - 30, z - 1), Surface.Plates, Surface.Plates);
+                }
+                // Belts, with what's on them.
+                for (var z = -5630; z >= -6110; z -= 240) b.Model("Conveyor", V(s * 300, 64, z), 90);
+                b.Solid(V(s * 280, 64, -5510), V(s * 320, 98, -6230), true);
+                foreach (var z in new[] { -5560, -5720, -5870, -6060 }) b.Model("Parcel", V(s * 300, 98.6f, z), 90 + (z % 40 == 0 ? 0 : 180));
+                b.Model(s < 0 ? "SignInbound" : "SignReturns", V(s * 300, roof - 30, -5480), 180, 1.2f);
+                foreach (var (x, z, yaw) in new[] { (600, -5520, 180), (680, -5530, 172), (610, -5640, 186), (700, -5900, 180), (620, -6120, 175), (700, -6130, 190), (650, -6240, 180) }) Cargo(s * x, z, yaw, 64);
+                b.Crate(s * 420, 64, -6420, 64);
+                b.Crate(s * 200, 64, -5760, 48);
+            }
+            for (var z = shed; z > back; z -= 380) // between the skylights
+                b.Box(V(-150, roof, z + (z == shed ? 30 : 60)), V(150, roof + 16, z - 60), Surface.Corrugated, Surface.Corrugated, false);
+            b.Box(V(-150, roof, back + 60), V(150, roof + 16, back - 30), Surface.Corrugated, Surface.Corrugated, false);
+            for (var z = shed - 190f; z > back; z -= 190)
+            {
+                b.Trim(V(-wide, roof - 10, z + 5), V(wide, roof, z - 5), Surface.Plates, Surface.Plates);
+                b.Trim(V(-wide, roof - 52, z + 4), V(wide, roof - 44, z - 4), Surface.Plates, Surface.Plates);
+                for (var x = -wide; x < wide; x += 100) b.Trim(V(x - 3, roof - 46, z + 3), V(x + 3, roof - 6, z - 3), Surface.Plates, Surface.Plates);
+            }
+            b.Wagon("Boxcar", 0, -5990, 150);
+
+            // The way out: round the back, to where the line goes into the hill.
+            Cargo(-300, -6900);
+            Cargo(-390, -6890, 170);
+            Cargo(420, -7180, 200);
+            b.Containers(700, -7080, 2, 1);
+            b.Containers(-760, -7150, 1, 3);
+            b.Containers(-1080, -6350, 2, 0);
+            b.Containers(1120, -5700, 2, 2);
+            b.Containers(1060, -6480, 1, 3);
+            foreach (var (x, y, z, size) in new[] { (260, 0, -6960, 64), (324, 0, -6980, 48), (-180, 0, -7240, 64), (-1000, 0, -5500, 64), (1000, 0, -6100, 64), (-1330, 0, -6000, 80) }) b.Crate(x, y, z, size);
+            b.Lamp(-210, -6980, 260);
+            b.Lamp(-1130, -5750, 260);
+            b.Lamp(1300, -6050, 260);
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Box(V(s * 150, 0, end), V(s * (edge + 700), 560, end - 700), Surface.Brick, Surface.Grass);
+                b.Trim(V(s * 142, 0, end + 14), V(s * 190, 262, end - 10), Surface.Concrete, Surface.Concrete, true);
+                for (var x = 480; x < edge; x += 420) b.Trim(V(s * (x - 30), 0, end + 26), V(s * (x + 30), 500, end), Surface.Brick, Surface.Concrete, true);
+                b.Hang(V(s * 120, 222, end - 60));
+            }
+            b.Box(V(-150, 240, end), V(150, 560, end - 700), Surface.Brick, Surface.Grass, false);
+            b.Trim(V(-196, 240, end + 18), V(196, 284, end - 10), Surface.Concrete, Surface.Concrete);
+            b.Trim(V(-edge, 540, end + 16), V(edge, 566, end - 20), Surface.Concrete, Surface.Concrete);
+            b.Box(V(-150, 0, end - 420), V(150, 240, end - 440), Surface.Concrete);
+            b.Picture("Shutter", V(0, 112, end - 420), Vector3.back, 296);
+            b.Solid(V(-edge - 200, 560, end - 60), V(edge + 200, 1600, end - 100));
+            for (var x = -1700f; x < 1800; x += 240) b.Model("Pine", V(x + Some(-60, 60), 556, end - Some(150, 500)), Some(0, 360), Some(0.9f, 1.4f));
         }
 
         /// A solid brick building with a concrete roof, whose top is 10 above `height`.

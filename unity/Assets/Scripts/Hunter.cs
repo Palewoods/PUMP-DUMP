@@ -31,7 +31,7 @@ namespace PumpDump
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
@@ -44,6 +44,7 @@ namespace PumpDump
         };
         static readonly string[] Official = { "HOMEOWNERS ASSOCIATION. YOU ARE IN BREACH OF BYLAW NINE", "SECOND SQUAD, PROTECT THE HYDRANGEAS", "TAKE IT UP WITH TOM MORROW" };
 
+        static readonly string[] Shift = { "THIS ONE'S OUT OF HIS PACKAGING", "DID ANYBODY SIGN FOR HIM?", "THAT'S A RETURN", "I'M NOT LIFTING THAT", "HE'S NOT ON THE MANIFEST", "I'M OFF AT SIX", "MIND THE PARCELS" };
         static readonly string[] Loyal = { "LIE BACK DOWN, SIR", "WE HAD A REHEARSAL AND EVERYTHING", "FOR THE COMPANY!", "I'VE NEVER DONE THIS BIT BEFORE", "HR SAID THIS WAS SYMBOLIC" };
         static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
 
@@ -198,6 +199,7 @@ namespace PumpDump
             if (sees)
             {
                 if (!alerted && look == Association) Shout(Official[number % Official.Length]);
+                if (!alerted && look is Docker or Fisherman) Shout(Shift[number % Shift.Length]);
                 if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
                 alerted = true;
                 lastSeen = player.State.position;

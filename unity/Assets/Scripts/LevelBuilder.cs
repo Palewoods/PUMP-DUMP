@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Brick, Concrete, Dirt, Grass, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
+    public enum Surface { Asphalt, Ballast, Brick, Concrete, Corrugated, Dirt, Grass, Grating, Hazard, Paving, Planks, Plates, Roof, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.
@@ -60,7 +60,7 @@ namespace PumpDump
         /// A painted box you can stand on and run along.
         public void Box(Vector3 a, Vector3 b, Surface side, Surface top, bool grounded = true)
         {
-            Solid(a, b, side is Surface.Plates or Surface.Hazard);
+            Solid(a, b, side is Surface.Plates or Surface.Hazard or Surface.Corrugated or Surface.Grating);
             Trim(a, b, side, top, grounded);
         }
 
@@ -217,7 +217,7 @@ namespace PumpDump
         public void Thing(string name, Vector3 at, Vector3 size, float yaw = 0, float scale = 1)
         {
             Model(name, at, yaw, scale);
-            Collide(at + Vector3.up * (size.y / 2), size, Quaternion.Euler(0, yaw, 0), name is not ("Pallet" or "Tyres" or "WaterTower"));
+            Collide(at + Vector3.up * (size.y / 2), size, Quaternion.Euler(0, yaw, 0), name is not ("Pallet" or "Tyres" or "WaterTower" or "Cargo" or "Hut" or "Board"));
             Under(at + Vector3.up * (size.y / 2), size * 0.42f);
         }
 
@@ -287,15 +287,35 @@ namespace PumpDump
 
         static readonly string[] Paints = { "Red", "Blue", "Green", "Ochre" };
 
-        /// Shipping containers, 96 x 102 x 480, stacked.
-        public void Containers(float x, float z, int count, int paint)
+        /// Shipping containers, 96 x 102 x 480, stacked: along the way you go, or `across` it.
+        public void Containers(float x, float z, int count, int paint, bool across = false, float y = 0)
         {
+            var half = across ? new Vector3(240, 51, 48) : new Vector3(48, 51, 240);
             for (var k = 0; k < count; k++)
             {
-                Model("Container" + Paints[(paint + k) % 4], V(x, 102 * k, z), k % 2 * 180);
-                Solid(V(x - 48, 102 * k, z + 240), V(x + 48, 102 * k + 102, z - 240), true);
+                var at = V(x, y + 102 * k, z);
+                Model("Container" + Paints[(paint + k) % 4], at, k % 2 * 180 + (across ? 90 : 0));
+                Collide(at + Vector3.up * 51, half * 2, Quaternion.identity, true);
             }
+            Under(V(x, y + 51, z), half);
+        }
+
+        /// A container open at both ends, to walk through the way you go.
+        public void Carriage(float x, float z)
+        {
+            Model("Carriage", V(x, 0, z));
+            foreach (var s in new[] { -1, 1 }) Solid(V(x + s * 40, 0, z + 240), V(x + s * 48, 102, z - 240), true);
+            Solid(V(x - 41, 0, z + 237), V(x + 41, 8, z - 237));
+            Solid(V(x - 41, 95, z + 240), V(x + 41, 102, z - 240), true);
             Under(V(x, 51, z), new Vector3(48, 51, 240));
+        }
+
+        /// Something 1000 long on the rails, standing along the way you go; `deck` is how high it's solid.
+        public void Wagon(string name, float x, float z, float deck, float half = 80, bool about = false)
+        {
+            Model(name, V(x, 8, z), about ? -90 : 90);
+            Solid(V(x - half, 0, z + 500), V(x + half, deck, z - 500), true);
+            Under(V(x, deck / 2, z), new Vector3(half, deck / 2, 500));
         }
 
         public void Car(float x, float z, int paint)

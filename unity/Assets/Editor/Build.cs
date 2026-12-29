@@ -300,7 +300,7 @@ namespace PumpDump.EditorTools
 
             kit.pictures = new[]
             {
-                Surface("Asphalt", 0.3f), Surface("Brick", 0.22f), Surface("Concrete", 0.2f), Surface("Grating", 0.5f, 0.7f), Surface("Hazard", 0.4f, 0.2f), Surface("Grass", 0.06f), Surface("Dirt", 0.08f),
+                Surface("Asphalt", 0.3f), Surface("Ballast", 0.12f), Surface("Brick", 0.22f), Surface("Concrete", 0.2f), Surface("Corrugated", 0.38f, 0.2f), Surface("Grating", 0.5f, 0.7f), Surface("Hazard", 0.4f, 0.2f), Surface("Grass", 0.06f), Surface("Dirt", 0.08f),
                 Surface("Paving", 0.28f), Surface("Planks", 0.22f), Surface("Plates", 0.5f, 0.65f), Surface("Roof", 0.25f),
                 Surface("Door", 0.35f), Surface("Shutter", 0.45f, 0.5f), Surface("WindowDark", 0.85f, 0.4f),
                 Flat("WindowLit", "WindowLit", colour: new Color(1.7f, 1.35f, 0.9f), solid: true), Surface("Billboard", 0.3f),

@@ -51,7 +51,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 |---|---|
 | Ritual knife | The Forest, in your own chest |
 | Shotgun | The Suburbs, on a front lawn |
-| Revolver | The Yard, just inside |
+| Revolver | The Yard, by the gatekeeper's hut |
 | Galil | The Rooftops, on the way up |
 | Rocket launcher | The Foundry, at the edge of the pit |
 
@@ -85,13 +85,20 @@ fetch the shotgun. Halfway down, the Homeowners Association turns up in squads, 
 **You don't have to kill anybody.** The gates are open from the start. Getting out alive is the only goal, and the tag on
 screen counts what you did.
 
+## Level 3: The Yard
+
+Morrow Freight's own rail yard, in the last hour of sun before a storm. Past the gatekeeper's hut (visitors, the office;
+deliveries, the shed; the deceased, wait here) and the board that counts the days without an escape. You learn what's in
+the containers: people, in canvas, strapped four to a pallet, each with a label. The handlers aren't cruel about it.
+They're on shift. Through the stacks, under the crane, along the trains, and into the shed where parcels are sorted into
+inbound and returns. The way out is the tunnel the trains leave by.
+
 ## The other levels
 
-All of these are getting new maps, one at a time.
+These are getting new maps, one at a time.
 
 | Level | What it is in the story |
 |---|---|
-| The Yard | Morrow's rail yard. You learn what's in the containers: people, with shipping labels. |
 | The Rooftops | Morrow's city. Every shop on the street is theirs. You climb the clock tower to see where the train went. |
 | The Foundry | Disposals. Where the ones that didn't wake up go. The "dump". |
 

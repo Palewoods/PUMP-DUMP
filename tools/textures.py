@@ -214,6 +214,42 @@ def world():
     rgb = lay(flat((0.3, 0.29, 0.28), 0.65 + 0.6 * (mid - 0.3)), (0.3, 0.17, 0.1), 0.8 * step(0.5, 0.65, big * 0.5 + mid * 0.5))
     believable("Grating", rgb * (0.08 + 0.92 * bars)[..., None], 5 * bars)
 
+    # Corrugated iron: sheets lapped sideways every 64 and downwards every 128, painted once.
+    wave = np.sin(u / 16 * math.tau)
+    sheet = np.floor(u / 64) + 4 * np.floor(v / 128)
+    tone = np.random.default_rng(36).random(64)[sheet.astype(int) % 64]
+    lap = np.maximum(1 - step(0.2, 1.2, u % 64), 1 - step(0.3, 1.6, v % 128))
+    rot = step(0.68, 0.8, 0.5 * big + 0.35 * runs + 0.25 * mid + 0.12 * np.exp(-(v % 128) / 9) + 0.06 * (1 - wave))
+    rgb = flat((0.31, 0.35, 0.33), 0.66 + 0.16 * tone + 0.1 * wave + 0.25 * (mid - 0.5) + 0.12 * (runs - 0.5))
+    rgb = lay(rgb, flat((0.33, 0.17, 0.1), 0.4 + 0.5 * grit + 0.3 * mid + 0.12 * wave), 0.92 * rot)
+    rgb = lay(rgb, (0.12, 0.1, 0.09), 0.6 * lap + 0.35 * step(0.55, 0.75, runs) * step(0.45, 0.6, big))
+    screw = np.hypot((u % 32) - 4, np.minimum((v % 64) - 6, 58))
+    rgb = lay(rgb, (0.1, 0.075, 0.06), 0.85 * (1 - step(0.5, 0.95, screw)))
+    believable("Corrugated", rgb, 13 * wave + 2.5 * lap + 2 * (1 - step(0.5, 0.95, screw)) + rot * grit)
+
+    # Ballast: broken stone, each piece its own facets.
+    n = 92
+    rng = np.random.default_rng(37)
+    jitter, shade, lean = rng.random((n, n, 2)) * 0.98, rng.random((n, n)), rng.normal(0, 1, (n, n, 2))
+    gy, gx = y * n / BIG, x * n / BIG
+    near, next_, who = np.full(x.shape, 9.0), np.full(x.shape, 9.0), np.zeros((*x.shape, 2), int)
+    slope = np.zeros(x.shape)
+    for di in (-1, 0, 1):
+        for dj in (-1, 0, 1):
+            i, j = np.floor(gy).astype(int) + di, np.floor(gx).astype(int) + dj
+            q = jitter[i % n, j % n]
+            dy, dx = gy - i - q[..., 0], gx - j - q[..., 1]
+            d = np.hypot(dy, dx) + 0.3 * lean[i % n, j % n, 0] * 0.5
+            closer = d < near
+            next_ = np.where(closer, near, np.minimum(next_, d))
+            who[closer] = np.stack([i % n, j % n], -1)[closer]
+            slope = np.where(closer, dy * lean[i % n, j % n, 0] + dx * lean[i % n, j % n, 1], slope)
+            near = np.where(closer, d, near)
+    rim, kind = step(0.02, 0.2, next_ - near), shade[who[..., 0], who[..., 1]]
+    rgb = flat((0.4, 0.38, 0.35), (0.55 + 0.65 * kind + 0.3 * (grit - 0.5) + 0.25 * slope) * (0.25 + 0.75 * rim) + 0.25 * (big - 0.5))
+    rgb = lay(rgb, flat((0.26, 0.16, 0.1), 0.6 + 0.6 * kind), 0.55 * step(0.45, 0.7, big) * rim)  # brake dust
+    believable("Ballast", rgb, 6 * rim * (0.6 + 0.6 * kind) + 5 * slope * rim)
+
 
 def cut_outs():
     """Pictures with holes in, for things made of leaves. Roots at the bottom."""

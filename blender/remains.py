@@ -48,14 +48,14 @@ def limp_hand(wrist, along, palm, curl=0.4, k=1.0, mat="deadskin", spread=0.12):
     s = d.cross(n)
     fingers = []
     for i, long in enumerate((0.9, 1.05, 1, 0.8)):
-        pts, a = [w + d * 7.6 * k + s * (i - 1.5) * 2.3 * k], 0
+        pts, a = [w + d * 7.6 * k + s * (i - 1.5) * 1.95 * k], 0
         for seg in (3.8, 3, 2.4):
             a += curl
             pts.append(pts[-1] + (d * math.cos(a) + n * math.sin(a) + s * (i - 1.5) * spread) * seg * long * k)
         fingers.append(pts)
     t = w + d * 2.6 * k - s * 3 * k
     thumb = [t, t + (d * 0.75 - s * 0.6 + n * 0.2) * 3.4 * k, t + (d * 1.7 - s * 0.75 + n * 0.9) * 3.4 * k]
-    return hand([(w - d * 2 * k, 2.3 * k, 2 * k, 0.3), (w + d * 2.5 * k, 3.4 * k, 1.9 * k, 0.3), (w + d * 8 * k, 4.6 * k, 1.6 * k, 0.3)], fingers, thumb, mat, thick=1.12 * k)
+    return hand([(w - d * 2 * k, 2.0 * k, 1.6 * k, 0.3), (w + d * 2.5 * k, 3.0 * k, 1.5 * k, 0.3), (w + d * 8 * k, 3.9 * k, 1.2 * k, 0.3)], fingers, thumb, mat, thick=0.82 * k)
 
 
 def arm(shoulder, elbow, wrist, along, palm, sleeve="canvas", curl=0.4, k=1.0):
