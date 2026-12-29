@@ -67,7 +67,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
         };
 
         static readonly Dictionary<string, Poses> read = new();
@@ -182,7 +182,7 @@ namespace PumpDump
             // A slash takes over from whatever's out, and the heart from everything.
             var swinging = state.Swinging;
             var name = game.Heart.held ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
-            var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf);
+            var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf && !game.Unarmed);
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
             flash.gameObject.SetActive(false);
             var mirrored = shown && Settings.Side == Side.Left;

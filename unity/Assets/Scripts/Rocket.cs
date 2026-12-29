@@ -40,16 +40,7 @@ namespace PumpDump
             var length = travel.magnitude;
             var direction = travel / length;
 
-            var stop = World.CastRay(from, travel, out var wall) ? wall.fraction * length : float.PositiveInfinity;
-            Target struck = null;
-            foreach (var target in Target.All)
-            {
-                if (!target.Alive) continue;
-                var d = Aim.RayBox(from, direction, target.Middle, target.half);
-                if (d < 0 || d > length || d >= stop) continue;
-                stop = d;
-                struck = target;
-            }
+            var stop = Target.Meet(from, travel, out var struck);
             age += dt;
             if (struck) struck.Damage(tuning.directDamage, direction, Wound.Blast);
             if (float.IsPositiveInfinity(stop) && age < Fuel)

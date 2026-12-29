@@ -3,8 +3,8 @@ using UnityEngine;
 
 namespace PumpDump
 {
-    /// What did it. A blast takes people apart, and so does a hard enough shot; a blade leaves them whole.
-    public enum Wound { Shot, Blade, Blast }
+    /// What did it. A blast takes people apart, and so does a hard enough shot; a blade or a fire leaves them whole.
+    public enum Wound { Shot, Blade, Blast, Burn }
 
     /// Anything you can hurt: an upright box, `half` its size. They don't block movement.
     public abstract class Target : MonoBehaviour
@@ -23,6 +23,23 @@ namespace PumpDump
 
         protected virtual void OnEnable() => All.Add(this);
         protected virtual void OnDisable() => All.Remove(this);
+
+        /// How far something flying gets before it runs into anything (infinity if it doesn't), and who, if it's somebody.
+        public static float Meet(Vector3 from, Vector3 travel, out Target struck)
+        {
+            var length = travel.magnitude;
+            var stop = World.CastRay(from, travel, out var wall) ? wall.fraction * length : float.PositiveInfinity;
+            struck = null;
+            foreach (var target in All)
+            {
+                if (!target.Alive) continue;
+                var d = Aim.RayBox(from, travel / length, target.Middle, target.half);
+                if (d < 0 || d > length || d >= stop) continue;
+                stop = d;
+                struck = target;
+            }
+            return stop;
+        }
 
         /// The nearest point of its box.
         public Vector3 Nearest(Vector3 to) => new Bounds(Middle, half * 2).ClosestPoint(to);

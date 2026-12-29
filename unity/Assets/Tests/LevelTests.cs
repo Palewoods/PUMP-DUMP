@@ -55,11 +55,13 @@ namespace PumpDump
             var level = Levels.All[index];
             Assert.Less(Mathf.Abs(Drop(level.spawn)), 3, "start");
             Assert.IsTrue(Fits(level.spawn), "start");
+            var wrong = "";
             for (var i = 0; i < level.hunters.Length; i++)
             {
-                Assert.Less(Mathf.Abs(Drop(level.hunters[i])), 3, $"hunter {i}");
-                Assert.IsTrue(Fits(level.hunters[i]), $"hunter {i} is stuck in something");
+                if (Mathf.Abs(Drop(level.hunters[i])) >= 3) wrong += $"hunter {i} at {level.hunters[i]} is {Drop(level.hunters[i]):0} off the ground\n";
+                if (!Fits(level.hunters[i])) wrong += $"hunter {i} at {level.hunters[i]} is stuck in something\n";
             }
+            Assert.IsEmpty(wrong);
             foreach (var dummy in level.dummies) Assert.Less(Mathf.Abs(Drop(dummy)), 3, "dummy");
             if (level.exit is { } exit) Assert.Less(Mathf.Abs(Drop(exit)), 12, "exit");
             foreach (var (gun, at) in level.guns)
@@ -204,13 +206,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 14)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 19)] int who)
         {
-            root = Object.Instantiate(who < 13 ? Kit.I.hunters[who] : who == 13 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < 18 ? Kit.I.hunters[who] : who == 18 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who >= 13 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who >= 15 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -221,7 +223,7 @@ namespace PumpDump
                 (low, high) = (Mathf.Min(low, y), Mathf.Max(high, y));
             }
             Assert.That(low, Is.InRange(-3, 3), "feet");
-            Assert.That(high, Is.InRange(60, 85), "top of the head");
+            Assert.That(high, Is.InRange(60, who is 16 or 17 ? 90 : 85), "top of the head"); // those two have their hands up
         }
 
         /// A model that kept the material from its own file looks nearly right, only half shiny all over, like plastic.
@@ -267,16 +269,94 @@ namespace PumpDump
             Assert.Less(Vector3.Distance(state.position, Levels.All[index].spawn), 5);
         }
 
+        /// The city comes in pieces, and you're carried between two of them: each has to be walkable by itself.
         [Test]
-        public void The_roofs_climb_a_jump_at_a_time()
+        public void The_city_can_be_walked_from_the_ship_to_the_train_and_from_the_wreck_to_the_doors()
         {
-            // A jump and one more in the air, at least.
-            var tuning = ScriptableObject.CreateInstance<MovementTuning>();
-            for (var i = 1; i < Levels.WestRoofs.Length; i++)
+            var city = System.Array.FindIndex(Levels.All, l => l.city);
+            Build(city);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Routes.Lay(root.transform);
+            Debug.Log($"ROUTES {Levels.All[city].name}: {clock.ElapsedMilliseconds} ms");
+            var level = Levels.All[city];
+            var wreck = LevelBuilder.V(30, Levels.OfficeFloor + 1, Levels.Buffers - 210);
+            var lost = "";
+            var path = new UnityEngine.AI.NavMeshPath();
+            void Walk(Vector3 from, Vector3 to, string who)
             {
-                var up = Levels.WestRoofs[i].height - Levels.WestRoofs[i - 1].height;
-                Assert.Less(up, tuning.jumpHeight * (1 + tuning.airJumps));
+                var end = from;
+                for (var i = 0; i < 9 && Routes.Find(end, to, path); i++)
+                {
+                    var gone = Vector3.Distance(end, path.corners[^1]);
+                    end = path.corners[^1];
+                    if (gone < 100) break;
+                }
+                if (Movement.Flat(end - to).magnitude > 70 || Mathf.Abs(end.y - to.y) > 70) lost += $"{who} from {from} gets to {end}, not {to}\n";
             }
+            Vector3 platform = LevelBuilder.V(-500, Levels.Metro, -11300), back = Levels.Aboard(0, 0, 0, -280);
+            Walk(level.spawn, level.guns[0].at, "you, to the launcher,");
+            Walk(level.spawn, level.hearts[0], "you, to the cold store,");
+            Walk(level.spawn, WhiteHouse.Pavement, "you, to the white house,");
+            Walk(level.spawn, platform, "you, to the platform,");
+            Walk(platform, back, "you, aboard,");
+            Walk(back, Levels.Aboard(2, 0, 0, 160), "you, to the post,");
+            Walk(Levels.Aboard(4, 0, 0, -260), Levels.Aboard(5, 0, 0, 40), "you, to the cab,");
+            Walk(wreck, level.exit.Value, "you, to the doors,");
+            for (var i = 0; i < level.hunters.Length; i++)
+            {
+                var at = level.hunters[i];
+                var goal = City.Where(at) switch { City.Place.Town when at.y < 400 => level.spawn, // nobody jumps off a roof
+                     City.Place.Platform => platform, City.Place.Office => wreck, City.Place.Train when at.y < Levels.Metro + 100 => Levels.Aboard(City.Where(at) == City.Place.Train && -at.z < Levels.Tail - 4 * Levels.Pitch ? 4 : 0, 0, 0, 0), _ => at };
+                Walk(at, goal, $"number {i}, a {level.looks[i]},");
+            }
+            Assert.IsEmpty(lost);
+        }
+
+        /// What the city asks for by name while it runs.
+        [Test]
+        public void The_city_has_everything_it_needs()
+        {
+            foreach (var prop in new[] { "Tower", "Tunnel", "LowSignal", "Armoured", "ArmouredDead", "Barrier" }) Assert.IsNotNull(Kit.I.Prop(prop));
+            foreach (var sound in new[] { "Train", "Brakes", "Chime", "Whisper", "Scratch" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == sound), sound);
+            Assert.IsTrue(Kit.I.paper && Kit.I.ink);
+            // The tunnel comes round again before you see the end of it.
+            Assert.Greater(City.Rings * City.Length, 4800 + 3000);
+            // Everybody has a place, and there's somebody in each.
+            var level = System.Array.Find(Levels.All, l => l.city);
+            foreach (City.Place place in System.Enum.GetValues(typeof(City.Place))) Assert.IsTrue(System.Array.Exists(level.hunters, at => City.Where(at) == place), place.ToString());
+            var before = float.NegativeInfinity;
+            foreach (var (z, words) in level.calls)
+            {
+                Assert.Greater(z, before, words);
+                before = z;
+            }
+        }
+
+        [Test]
+        public void A_low_signal_only_misses_you_if_you_slide_or_stand_aside()
+        {
+            const float roof = 165, low = roof + 38;
+            Assert.IsTrue(City.Struck(roof, false, 0, low));
+            Assert.IsFalse(City.Struck(roof, true, 0, low));
+            Assert.IsTrue(City.Struck(roof + 60, false, 0, low), "jumped into it");
+            Assert.IsTrue(City.Struck(roof + 60, true, 0, low), "slid through the air into it");
+            Assert.IsFalse(City.Struck(roof, false, 290, low), "it's over the other train too");
+        }
+
+        [Test]
+        public void A_shield_stops_what_comes_at_its_front()
+        {
+            Assert.IsTrue(Hunter.Blocks(Vector3.back, Vector3.forward));
+            Assert.IsTrue(Hunter.Blocks(Vector3.back, new Vector3(0.8f, -0.4f, 1)), "from above, a bit to one side");
+            Assert.IsFalse(Hunter.Blocks(Vector3.back, Vector3.right), "from the side");
+            Assert.IsFalse(Hunter.Blocks(Vector3.back, Vector3.back), "from behind");
+        }
+
+        [Test]
+        public void Everything_written_in_the_white_house_can_be_written()
+        {
+            foreach (var words in new[] { WhiteHouse.Hallway, WhiteHouse.Resolve, WhiteHouse.Morning, WhiteHouse.Exercise, WhiteHouse.Noises, WhiteHouse.Busy, WhiteHouse.Again }) Assert.IsTrue(Sketch.Knows(words), words);
+            Assert.AreEqual(4, WhiteHouse.Questions.Length);
         }
 
         [Test]
@@ -333,7 +413,7 @@ namespace PumpDump
 
         /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
         [Test]
-        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Medic", "Foremast")] string name)
+        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "TerraceA", "ShopMeats", "Marquee", "CarCommuter", "Tower", "TowerDoors", "StreetLamp", "Foremast")] string name)
         {
             var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/{name}.fbx");
             var picture = new Texture2D(2, 2);

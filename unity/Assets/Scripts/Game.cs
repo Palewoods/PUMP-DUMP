@@ -54,6 +54,16 @@ namespace PumpDump
                 return found;
             }
         }
+        /// What only the City has: its train and its armoured car, and a house that isn't on any map.
+        public City City { get; private set; }
+        public WhiteHouse House { get; private set; }
+        /// Nothing in your hands and nothing to fight, for as long as you're in there.
+        public bool Unarmed => House && House.Inside;
+        /// How dark it's gone, and how far the music and the street have faded: 0..1.
+        public float Dark { get; set; }
+        public float Hush => House ? House.Hush : 0;
+        /// Everybody in the level, whether they've turned up yet or not.
+        public IReadOnlyList<Hunter> Crowd => hunters;
         /// You've seen it, this run.
         public bool Woken { get; set; }
         /// Your heart's been in hyper, this run. It won't do it twice.
@@ -183,6 +193,9 @@ namespace PumpDump
             }
             hunters.Clear();
             Ritual = null;
+            City = null;
+            House = null;
+            Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
             if (!air.isPlaying) air.Play();
@@ -190,6 +203,8 @@ namespace PumpDump
             Routes.Lay(built.root);
             Fx.Create();
             Light(Level.mood, built.lamps);
+            foreach (var part in built.parts)
+                foreach (var at in part.lamps) Lamp(at, Level.mood, part.root);
             for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
             Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
@@ -206,6 +221,22 @@ namespace PumpDump
             HeardAt = -9;
             if (Level.storm) Storm.Begin(Level.mood);
             Player.Place(Level.spawn);
+            if (!Level.city) return;
+            City = City.Begin(built.root);
+            House = WhiteHouse.Begin(built.root);
+        }
+
+        /// A lamp, and the glow round it. It goes with `parent`, if that goes anywhere.
+        public static void Lamp(Vector3 at, Mood mood, Transform parent = null)
+        {
+            var lamp = new GameObject("Light").AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.transform.position = at;
+            lamp.transform.SetParent(parent, true);
+            lamp.color = mood.lamp;
+            lamp.range = LampRange;
+            lamp.intensity = Fx.Bright(mood.lampPower);
+            Halo.Put(at, mood.lamp, 130).transform.SetParent(lamp.transform, true);
         }
 
         static void Light(Mood mood, List<Vector3> lamps)
@@ -227,7 +258,7 @@ namespace PumpDump
             RenderSettings.skybox = sky;
             RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
             RenderSettings.customReflectionTexture = Reflection(mood);
-            foreach (var name in new[] { "Asphalt", "Deck", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
+            foreach (var name in new[] { "Asphalt", "Deck", "Marble", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
 
             var sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
@@ -237,16 +268,7 @@ namespace PumpDump
             sun.shadowStrength = 0.85f;
             sun.transform.rotation = Quaternion.LookRotation(mood.sunWay);
             RenderSettings.sun = sun;
-            foreach (var at in lamps)
-            {
-                var lamp = new GameObject("Light").AddComponent<Light>();
-                lamp.type = LightType.Point;
-                lamp.transform.position = at;
-                lamp.color = mood.lamp;
-                lamp.range = LampRange;
-                lamp.intensity = Fx.Bright(mood.lampPower);
-                Halo.Put(at, mood.lamp, 130);
-            }
+            foreach (var at in lamps) Lamp(at, mood);
         }
 
         /// What metal and puddles mirror: the sky, a bright band at the horizon, and the dark ground.
@@ -281,7 +303,7 @@ namespace PumpDump
         void Update()
         {
             Settings.Apply();
-            air.volume = 0.3f * Settings.Air.Value;
+            air.volume = 0.3f * Settings.Air.Value * (1 - Hush);
             brightness.postExposure.value = Mathf.Log(Settings.Brightness.Value, 2);
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             {
@@ -320,16 +342,22 @@ namespace PumpDump
                 Clock += dt;
                 return;
             }
-            Player.Tick(dt);
-            TickHeart(dt);
-            Weapons.Tick(dt);
+            if (House) House.Tick(dt);
+            if (!House || !House.Held) Player.Tick(dt);
+            if (City) City.Tick(dt);
+            if (Unarmed) Heart.held = false;
+            else
+            {
+                TickHeart(dt);
+                Weapons.Tick(dt);
+            }
             foreach (var hunter in hunters) hunter.Tick(dt);
             Health.Tick(dt);
             GameInput.Clear();
             Clock += dt;
             Left = 0;
-            foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless) Left++;
-            if (Left > 0 && Mathf.Min(Clock, Weapons.sinceHit) > (Left <= Few ? ShortLull : Lull))
+            foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless && !hunter.Gone) Left++;
+            if (Left > 0 && !Unarmed && Mathf.Min(Clock, Weapons.sinceHit) > (Left <= Few ? ShortLull : Lull))
             {
                 if (!Hearing) HeardAt = Clock;
                 hearing = Hears;
@@ -437,7 +465,7 @@ namespace PumpDump
 
         public void HurtPlayer(float damage, string cause = "GUNSHOT")
         {
-            if (!Playing || Dev.Safe) return;
+            if (!Playing || Dev.Safe || Unarmed) return;
             Health.Hit(damage * (Heart.hyper ? Kit.I.heart.hyperHurt : 1));
             Cause = cause;
             Player.Shake(0.45f);
@@ -549,6 +577,7 @@ namespace PumpDump
             WeaponKind.Knife => "SHE WASN'T PLANNING TO STOP ANYWAY",
             WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
+            WeaponKind.Shotgun when Odd.Used(WeaponKind.Shotgun) => "NOBODY CAME BACK FOR IT",
             WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
             WeaponKind.Rifle => "FELL OUT OF A CONTAINER",
             _ => "PLEASE CONSULT YOUR SAFETY OFFICER BEFORE USE",

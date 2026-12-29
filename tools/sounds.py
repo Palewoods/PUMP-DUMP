@@ -127,6 +127,13 @@ def guns():
     save("Launch", mix((0, clip(BANG + "cannon_03.ogg", pitch=0.8), 1), (0.01, clip(SWISH.format(38), pitch=1.1), 0.7), (0.02, cut(clip(BANG + "fw_03.ogg", 0, 1.0, 0.8), "low", 2500), 0.6), (0, thump(130, 45, 0.3), 0.8)), 0.85, 2, 1.0)
 
 
+def flare():
+    """The flare gun: a hollow pop, and it hisses away. Then it hisses where it lands."""
+    hiss = clip(BANG + "fw_03.ogg", 0, 1.0, 1.1)
+    save("Flare", mix((0, clip(BANG + "cannon_03.ogg", pitch=1.15), 1), (0.03, cut(hiss, "high", 900), 0.6), (0, thump(180, 60, 0.16), 0.8)), 0.8, 2.2, 0.9)
+    save("Fizz", cut(hiss, "high", 1400), 0.5, 1.5, 0.9)
+
+
 def reloads():
     click = lambda at, long=0.3, pitch=1.0: clip(CLICKS, at - 0.02, long, pitch)
     metal = lambda name, pitch=1.0: clip(METAL + name + ".ogg", pitch=pitch)
@@ -305,10 +312,58 @@ def gathering():
     save("Applause", claps + 0.3 * np.convolve(claps, tail[:n * 8] / np.abs(tail[:n * 8]).sum() * 12)[:len(claps)], 0.55, 1.3)
 
 
+def city():
+    """A train that isn't stopping, and somebody in a basement."""
+    metal = lambda name, pitch: clip(METAL + name + ".ogg", pitch=pitch)
+    rng, long = np.random.default_rng(51), 8
+    even = lambda x: x / x.std()
+    # Over the joints, two wheels at a time, sixteen times round.
+    joints = [(k * 0.5 + d, cut(metal(name, pitch), "low", 1500), v) for k in range(18) for d, name, pitch, v in ((0.0, "metal_hit_03", 0.42, 1), (0.13, "metal_hit_03", 0.46, 0.75))]
+    knocks = np.zeros((long + 4) * RATE)
+    for at, x, v in joints:
+        n = int(at * RATE)
+        knocks[n:n + len(x)] += x[:len(knocks) - n] * v * rng.uniform(0.8, 1.1)
+    wind = even(loop(np.tile(recording("sfx/wind1/wind1.wav"), 2), long))
+    rumble = even(loop(cut(rng.normal(size=(long + 4) * RATE), "low", 95, 4), long))
+    x = np.tanh((rumble * 0.8 + wind * 0.4 + even(loop(knocks, long)) * 0.55) * 0.35)
+    write("Train", x / np.abs(x).max() * 0.6)
+    # Steel on steel, sinking as it slows.
+    t = time(2.9)
+    turn = np.cumsum(np.interp(t, (0, 0.5, 2.4, 2.9), (2650, 2480, 1900, 1500)) * (1 + 0.004 * cut(rng.normal(size=len(t)), "low", 30) * 12)) / RATE
+    squeal = sum(a * np.sin(TAU * k * turn + k) for k, a in ((1, 1), (1.503, 0.5), (2.01, 0.4), (2.87, 0.25))) * (0.7 + 0.3 * np.sign(np.sin(TAU * 31 * t)))
+    squeal *= np.interp(t, (0, 0.25, 2.1, 2.9), (0, 1, 0.8, 0))
+    grind = cut(rng.normal(size=len(t)), "band", (900, 5200)) * np.interp(t, (0, 0.2, 2.9), (0, 1, 0))
+    save("Brakes", mix((0, even(squeal) * 0.3, 0.55), (0, even(grind) * 0.3, 0.6), (0, metal("door_open_01", 0.3), 0.6)), 0.75, 1.8, 3)
+    bell = lambda f: sum(a * np.sin(TAU * f * k * time(1.5)) for k, a in ((1, 1), (2.76, 0.3), (5.4, 0.1))) * np.exp(-time(1.5) * 3)
+    save("Chime", cut(cut(np.tanh(mix((0, bell(659), 1), (0.38, bell(523), 1), (0.76, bell(392), 1.1)) * 2), "high", 400), "low", 3200), 0.55, 1.8, 2.6)
+    # Breath, shaped like words and not saying any.
+    mouth = ((700, 1200, 2500), (430, 1900, 2550), (320, 2200, 2900), (480, 900, 2400), (600, 1600, 2500))
+    for i, beats in enumerate((7, 8, 9, 8)):
+        out, at = np.zeros(int(3.2 * RATE)), 0.05
+        for k in range(beats):
+            n = int(rng.uniform(0.17, 0.3) * RATE)
+            air = rng.normal(size=n)
+            shape = np.sin(np.pi * np.linspace(0, 1, n)) ** 0.7
+            word = sum(cut(air, "band", (f * 0.88, f * 1.12)) * a for f, a in zip(mouth[rng.integers(5)], (1, 0.9, 0.6))) * shape
+            hiss = cut(rng.normal(size=int(0.07 * RATE)), "high", 3800) * np.hanning(int(0.07 * RATE)) * (0.5 if rng.random() < 0.6 else 0)
+            a = int(at * RATE)
+            out[a:a + n] += word[:len(out) - a]
+            out[a:a + len(hiss)] += hiss[:len(out) - a] * 0.4
+            at += n / RATE * rng.uniform(0.8, 1.1) + (0.16 if k % 3 == 2 else 0)
+        low = cut(out, "low", 700) * 0.6
+        save(f"Whisper{i + 1}", mix((0, out, 1), (0.043, out, 0.4), (0.09, low, 0.4)), 0.8, 2.2, 3.4)
+    # A pencil, pressed too hard.
+    for i, (rate, seconds) in enumerate(((7.5, 1.1), (9.5, 0.8), (6, 1.5))):
+        t = time(seconds)
+        stroke = np.abs(np.sin(np.pi * rate * t + 0.4 * np.sin(5 * t))) ** 0.6
+        x = cut(rng.normal(size=len(t)), "band", (1400, 6500)) * stroke + cut(rng.normal(size=len(t)), "band", (250, 700)) * stroke * 0.7
+        save(f"Scratch{i + 1}", x * np.interp(t, (0, 0.03, seconds - 0.1, seconds), (0, 1, 1, 0)), 0.55, 1.6, seconds + 0.2)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), ship(), gathering()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), flare()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

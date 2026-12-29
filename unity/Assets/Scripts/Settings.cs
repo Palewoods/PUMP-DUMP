@@ -95,6 +95,7 @@ namespace PumpDump
         public static void Apply()
         {
             AudioListener.volume = Application.isFocused || Away.On || Dev.Running ? Volume.Value : 0;
+            QualitySettings.meshLodThreshold = Lines > 540 ? 1.5f : 3; // how soon far-off models thin out: big pixels hide it
             QualitySettings.vSyncCount = Sync.On ? 1 : 0;
             Application.targetFrameRate = (int)Limit.Value switch { 1 => 60, 2 => 120, 3 => 144, 4 => 240, _ => -1 };
             if (Dev.Running || Window.On == windowed) return;

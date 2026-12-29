@@ -12,7 +12,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "unity", "Assets", "Textures")
-FRAMES = {"Explosion": (4, 4), "Puff": (4, 2), "Burst": (5, 2), "Splat": (6, 1), "Drop": (4, 1), "Slug": (4, 1), "Muzzle": (4, 1), "Hole": (4, 1), "Sparks": (4, 1)}
+FRAMES = {"Explosion": (4, 4), "Flame": (4, 2), "Puff": (4, 2), "Burst": (5, 2), "Splat": (6, 1), "Drop": (4, 1), "Slug": (4, 1), "Muzzle": (4, 1), "Hole": (4, 1), "Sparks": (4, 1)}
 
 
 def step(a, b, x):
@@ -169,6 +169,27 @@ def puff():
         px[..., 3] *= 0.92 - 0.45 * u
         frames.append(px)
     save("Puff", sheet(frames, 4))
+
+
+def flame():
+    """One tongue of a fire: it stands up, leans, pinches off at the top and goes out."""
+    n = 96
+    x, y = screen(n)
+    frames = []
+    for f in range(8):
+        u = (f + 0.5) / 8
+        up = (y + 0.92) / 1.8  # 0 at its foot, 1 at the top of the picture
+        tall = 0.55 + 0.45 * step(0, 0.35, u)
+        q = np.stack([x * 1.1, (y - 1.5 * u) * 0.75, np.full_like(x, 0.17 + 0.25 * u)])
+        bend = 0.32 * np.clip(up, 0, 1) * rough(q * 0.8, 0.7, 7)
+        h = np.clip(up / tall, 0, 1.2)
+        wide = 0.46 * (np.clip(h * 5, 0, 1) ** 0.5) * np.clip(1 - h, 0, 1) ** 0.75
+        body = 1 - np.abs(x + bend) / np.maximum(wide, 1e-3)
+        body = np.where((up < 0) | (h >= 1), -1, body) + 0.55 * (rough(q, 1.5, 8) - 0.12) * step(0.1, 0.6, h)
+        body -= step(0.4, 1, u) * (0.5 + 0.9 * rough(q, 1.2, 9)) + 0.4 * step(0.7, 1, u)
+        heat = np.clip(0.34 + 0.55 * np.clip(body, 0, 1) - 0.16 * h - 0.18 * u, 0.24, 0.9)
+        frames.append(np.concatenate([tone(glow(heat)), step(0.0, 0.12, body)[..., None]], -1))
+    save("Flame", sheet(frames, 4))
 
 
 def muzzle():
@@ -429,7 +450,7 @@ def light():
     save("Streaks", np.concatenate([np.ones((h, w, 3)) * (0.93, 0.95, 1), cover[..., None]], -1), 255)
 
 
-ALL = {"Explosion": explosion, "Puff": puff, "Muzzle": muzzle, "Slug": slug, "Sparks": sparks, "Burst": burst, "Splat": splat, "Drop": drop, "Hole": hole, "Tracer": tracer, "Pulse": pulse, "Glow": light}
+ALL = {"Explosion": explosion, "Flame": flame, "Puff": puff, "Muzzle": muzzle, "Slug": slug, "Sparks": sparks, "Burst": burst, "Splat": splat, "Drop": drop, "Hole": hole, "Tracer": tracer, "Pulse": pulse, "Glow": light}
 if __name__ == "__main__":
     for name in sys.argv[1:] or ALL:
         ALL[name]()

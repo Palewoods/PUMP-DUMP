@@ -1,8 +1,9 @@
-"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: an anchor for the knife and a nail
-gun for the revolver."""
+"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: an anchor for the knife, a nail
+gun for the revolver and a flare gun for the shotgun."""
 from weapons import *
 
 DRUM = (0, -4.3, 2.4)  # the middle of the nail gun's drum
+FLARE_HINGE = (0, -1.2, 3.55)  # what the flare gun breaks open on
 SHANK, CROWN = -6.0, 16.0  # where the anchor's bar begins and ends
 
 
@@ -102,4 +103,43 @@ def nail_gun():
     finish({"Frame": join(parts, "Frame"), "Magazine": join(drum, "Magazine", DRUM), "MagazineHand": join(swap, "MagazineHand", DRUM)}, "NailGun", 2048, scale=0.9)
 
 
-ALL = {"anchor": anchor, "nail_gun": nail_gun}
+def flare_gun():
+    """A P2A1, the signal pistol every NATO boat and jeep had in a box from the seventies on: a fat steel barrel an inch across
+    the bore, broken open on a hinge at the front of a black plastic frame. Somebody handed this one in, so it has a luggage
+    label tied round the muzzle and never collected."""
+    line = lambda a, b, profile, mat, n=36: turned((0, 0, a), (0, 0, b), profile, mat, n)
+    barrel = [line(0, 6.3, [(0, 0.56), (0, 0.8), (0.1, 0.84), (1.05, 0.84), (1.15, 0.76), (5.3, 0.74), (5.4, 0.8), (5.9, 0.8), (5.98, 0.74), (6.25, 0.74), (6.3, 0.7), (6.3, 0.56), (3, 0.56)], "blued"), line(0.01, 0.0, [(0, 0.56), (0.01, 0.56)], "black", 20),
+              line(4.4, 4.42, [(0, 0.55), (0.02, 0.55)], "black", 20)]
+    # A flat along the top to look down, the lump it turns on, and the ribs that keep it square in the frame.
+    barrel += [slab([(0.15, 0.7), (0.15, 0.93, 0.05), (5.9, 0.87, 0.05), (5.9, 0.6)], -0.17, 0.17, "gunmetal", 0.03), slab([(5.55, 0.8), (5.6, 1.05, 0.08), (5.85, 1.05, 0.05), (5.9, 0.8)], -0.06, 0.06, "blued", 0.02)]
+    barrel += [slab([(0.1, -0.6), (0.1, -0.98, 0.08), (1.6, -0.98, 0.1), (2.9, -1.1, 0.1), (3.1, -1.5, 0.2), (3.95, -1.5, 0.3), (4.2, -0.9, 0.2), (4.5, -0.6)], -0.3, 0.3, "blued", 0.05)]
+    for z in (1.9, 2.25, 2.6):
+        barrel.append(line(z, z + 0.16, [(0, 0.72), (0.03, 0.79), (0.13, 0.79), (0.16, 0.72)], "blued"))
+    # The label: brown card with a reinforced hole, on a loop of string.
+    barrel.append(panel(tube([(math.cos(a) * 0.86, math.sin(a) * 0.86, 5.12 + 0.05 * math.sin(3 * a)) for a in (math.tau * k / 24 for k in range(25))], [0.05] * 25, "rope", up=(0, 0, 1), exact=6), 60))
+    barrel.append(panel(tube([(-0.84, -0.1, 5.12), (-1.02, -0.5, 5.08), (-1.02, -0.86, 5.0)], [0.045] * 3, "rope", exact=6), 60))
+    card = slab([(4.45, -1.0, 0.0), (4.7, -0.76, 0.0), (5.3, -0.76, 0.0), (5.55, -1.0, 0.0), (5.6, -2.95, 0.04), (4.42, -2.95, 0.04)], -1.045, -1.005, "card", 0.008)
+    barrel += [moved(o, rot=rx(8) @ rz(-4), about=(-1.02, -0.86, 5.0)) for o in (card, circle((-1.025, -0.95, 5.0), 0.1, 0.035, "red", 0, 360, 14, 6))]
+    for k, b in enumerate((5.4, 5.25, 5.4, 5.0)):  # what it says, in somebody's best capitals
+        y = -1.45 - 0.33 * k
+        barrel.append(moved(slab([(4.62, y), (b, y), (b, y - 0.08), (4.62, y - 0.08)], -1.06, -1.045, "black", 0), rot=rx(8) @ rz(-4), about=(-1.02, -0.86, 5.0)))
+
+    # The frame: a standing breech with a hood over it, a tray for the barrel, and a hollow grip, all one moulding.
+    parts = [slab([(-0.04, 0.9, 0.06), (-0.04, -1.0, 0.05), (3.0, -1.02, 0.08), (4.05, -0.86, 0.25), (4.15, -1.5, 0.3), (3.3, -1.75, 0.3), (0.6, -1.62, 0.3), (-1.4, -1.5, 0.2), (-2.35, -0.9, 0.5), (-2.5, 0.1, 0.5), (-1.5, 0.98, 0.5), (-0.5, 1.02, 0.1)], -0.8, 0.8, "moulded", 0.16)]
+    seams(parts[0], *(((s * 0.8, -1.32, 1.7), (0.1, 0.09, 3.4)) for s in (-1, 1)))
+    parts += [turned((0, 0, -0.06), (0, 0, 0.0), [(0, 0.74), (0.06, 0.74)], "honed", 26), turned((0, 0, -0.02), (0, 0, 0.02), [(0, 0.12), (0.04, 0.1)], "black", 10)]
+    parts += [turned((-0.9, *FLARE_HINGE[1:]), (0.9, *FLARE_HINGE[1:]), [(0, 0.2), (0.06, 0.27), (1.74, 0.27), (1.8, 0.2)], "honed", 18)]
+    # The catch, under the tray in front of the guard; and the cocking piece, low and flat at the back.
+    parts += [slab([(2.55, -1.62), (2.6, -2.0, 0.1), (3.35, -2.1, 0.15), (3.5, -1.65)], -0.34, 0.34, "blued", 0.07), *(slab([(z, -2.0), (z, -2.12, 0.02), (z + 0.09, -2.12, 0.02), (z + 0.09, -2.0)], -0.3, 0.3, "blued", 0.01) for z in (2.75, 2.93, 3.11))]
+    parts += [slab([(-2.2, -0.1, 0.1), (-2.3, 0.42, 0.15), (-2.75, 0.4, 0.12), (-2.85, -0.2, 0.15)], -0.26, 0.26, "blued", 0.05)]
+    parts += [circle((0, -1.98, 1.55), 1.0, (0.24, 0.12), "moulded", 160, 392), trigger(-1.35, 1.55, 1.0)]
+    keys = [(0, -1.1, -0.95, 0.72, 1.12), (0, -1.95, -1.2, 0.7, 0.94), (0, -3.25, -1.65, 0.7, 0.94), (0, -4.85, -2.3, 0.72, 1.06), (0, -5.6, -2.6, 0.76, 1.12), (0, -5.85, -2.7, 0.64, 0.98)]
+    parts += [rod(keys, "moulded", 20), circle((0, -6.1, -2.75), 0.32, 0.07, "honed", 0, 360, 18, 8)]
+    parts += [o for s in (-1, 1) for y, z in ((-2.1, -1.15), (-5.2, -2.45)) for o in screw((s * 0.68, y, z), s, 0.14, "honed")]
+    parts += [o for s in (-1, 1) for y, z in ((0.35, -1.5), (-1.0, -1.7)) for o in screw((s * 0.8, y, z), s, 0.15, "honed")]
+    parts += pistol_hand((0, -3.1, -1.6), "flare gun hand", (1.0, -3.65, -5.45), (4.5, -10.55, -16.75), [(0.98, -1.75, -1.05), (1.05, -1.7, 0.05), (0.82, -1.85, 1.0), (0.3, -2.0, 1.35)], size=(0.95, 0.9))
+    round_ = shell((0, 0, 0.3), 3.3, 0.5)
+    finish({"Frame": join(parts, "Frame"), "Barrels": join(barrel, "Barrels", FLARE_HINGE), "Shells": join(round_, "Shells", FLARE_HINGE), "ShellHand": join(shell_hand(), "ShellHand", FLARE_HINGE)}, "FlareGun", 2048, at=(5.6, -5.6, 9.5), scale=0.7)
+
+
+ALL = {"anchor": anchor, "nail_gun": nail_gun, "flare_gun": flare_gun}

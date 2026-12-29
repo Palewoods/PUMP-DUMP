@@ -28,7 +28,8 @@ namespace PumpDump
         public Vector3? exit;
         /// Who they are, as the kit lists them: 0-3 the firm's hunters (butcher, soldier, docker, fisherman; null for a mix),
         /// 4-6 neighbours, 7 the association, 8 and 9 the staff in their robes: one with a knife, one with a clipboard, who runs;
-        /// 10 a sailor, 11 a deckhand.
+        /// 10 a sailor, 11 a deckhand, 12 the doctor; 13 and 14 the company's police, with a gun and with a shield, 15 a ticket
+        /// inspector, and 16 and 17 people on their way home, who run.
         public int[] looks;
         /// The way out is open from the start: nobody here has to die.
         public bool flee;
@@ -42,30 +43,25 @@ namespace PumpDump
         public int Hidden => secrets.Length + hearts.Length;
         public Mood mood;
         public System.Action<LevelBuilder> build;
-        /// What stands at the way out, what you're told once it's open, and what it says when you've taken it.
+        /// What stands at the way out (nothing, if it's part of the place already), what you're told once it's open, and what it says when you've taken it.
         public string way = "ExitPad", leave = "THEY'RE ALL DEAD. GET OUT", done = "YOU GOT OUT";
         /// The loudspeakers: how far along each announcement comes, and what it says.
         public (float z, string words)[] calls = { };
+        /// There's a train to catch, and somewhere to stay away from: see City and WhiteHouse.
+        public bool city;
         /// Rain, lightning, and a floor that jumps with the thunder.
         public bool storm;
     }
 
     /// The levels. Kill every hunter and the exit lights up; reach it to clear the level. Training is a
     /// test yard: hunters come back, and there's no exit.
-    public static class Levels
+    public static partial class Levels
     {
         public const int Training = 0, Forest = 1;
         /// The middle of the altar's foot.
         public static readonly Vector3 Altar = V(0, 0, 150);
         /// The steering wheel's foot, as the levels are drawn (-Z ahead).
         static readonly Vector3 Helm = new(0, 360, -5690);
-        const float TowerHeight = 1300;
-
-        /// The west roofs on the way up to the clock tower, each a jump higher: from z, to z, height.
-        public static readonly (float near, float far, float height)[] WestRoofs =
-        {
-            (1000, -400, 240), (-560, -1500, 380), (-1660, -2600, 520), (-2760, -3700, 660), (-3860, -4800, 800), (-4960, -6400, 940),
-        };
 
         public static readonly Level[] All =
         {
@@ -193,24 +189,7 @@ namespace PumpDump
                 },
                 build = BuildShip,
             },
-            new()
-            {
-                name = "THE ROOFTOPS", blurb = "You parked the ship in the middle of the city. Nobody has complained yet. The way out is the top of the clock tower.",
-                spawn = V(0, 1, 700), exit = V(0, TowerHeight + 10, -6600),
-                hunters = new[]
-                {
-                    V(0, 0, -1300), V(-150, 0, -2400), V(150, 0, -4600), V(-1000, 390, -1000), V(-1000, 670, -3200),
-                    V(-900, 810, -4300), V(1000, 430, -200), V(1000, 710, -3000), V(1000, 610, -6200), V(-1200, 950, -5400),
-                },
-                looks = new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
-                guns = new[] { (WeaponKind.Launcher, V(0, 0, -2000)) },
-                mood = new Mood
-                {
-                    fog = new(0.11f, 0.13f, 0.24f), top = new(0.015f, 0.02f, 0.06f), cloud = new(0.2f, 0.22f, 0.36f), sun = new(0.6f, 0.72f, 1), sunPower = 1.5f, sunWay = V(-0.3f, -1, 0.35f),
-                    sky = new(0.24f, 0.29f, 0.5f), ground = new(0.12f, 0.1f, 0.13f), lamp = new(1, 0.68f, 0.32f), hands = new(0.82f, 0.88f, 1), wet = 1, stars = 1,
-                },
-                build = BuildRooftops,
-            },
+            City(),
         };
 
         /// The level after this one, or 0.
@@ -225,7 +204,7 @@ namespace PumpDump
         {
             var b = new LevelBuilder(root);
             All[index].build(b);
-            if (All[index].exit is { } exit) b.Model(All[index].way, exit);
+            if (All[index].exit is { } exit && All[index].way != null) b.Model(All[index].way, exit);
             b.Finish();
             return b;
         }
@@ -1422,93 +1401,6 @@ namespace PumpDump
             }
             b.Box(V(-wide - 14, bridge, back - 8), V(wide + 14, bridge + 40, back - 14), Surface.Cabin, Surface.Hull, false);
             b.Solid(V(-wide - 60, bridge + 40, back - 14), V(wide + 60, 2200, back - 60));
-        }
-
-        /// A solid brick building with a concrete roof, whose top is 10 above `height`.
-        static void Building(LevelBuilder b, float xa, float z0, float xb, float z1, float height, int seed)
-        {
-            float x0 = Mathf.Min(xa, xb), x1 = Mathf.Max(xa, xb);
-            b.Box(V(x0, 0, z0), V(x1, height, z1), Surface.Brick, Surface.Roof);
-            b.Box(V(x0 - 6, height, z0 + 6), V(x1 + 6, height + 10, z1 - 6), Surface.Concrete, Surface.Roof, false);
-            b.Trim(V(x0 - 4, 0, z0 + 4), V(x1 + 4, 26, z1 - 4), Surface.Concrete, Surface.Concrete);
-            b.Trim(V(x0 - 4, height - 34, z0 + 4), V(x1 + 4, height - 22, z1 - 4), Surface.Concrete, Surface.Concrete);
-            var top = height - 90;
-            if (x0 > -1600) b.Windows(V(x0, 0, z1), V(x0, 0, z0), Vector3.left, 200, top, seed);
-            if (x1 < 1600) b.Windows(V(x1, 0, z0), V(x1, 0, z1), Vector3.right, 200, top, seed + 1);
-            // The end walls stand clear of the roof before, further up.
-            b.Windows(V(x0, 0, z0), V(x1, 0, z0), Vector3.back, 200, top, seed + 2);
-        }
-
-        /// A street between brick buildings; the roofs climb one after another to the clock tower.
-        static void BuildRooftops(LevelBuilder b)
-        {
-            const float x0 = -1600, z0 = 1000, x1 = 1600, z1 = -7000;
-            Ground(b, x0, z0, x1, z1, Surface.Asphalt);
-            b.Perimeter(x0, z0, x1, z1, 1600);
-            foreach (var s in new[] { -1, 1 }) b.Trim(V(s * 420, 0, z0), V(s * 310, 3, z1), Surface.Concrete, Surface.Paving);
-            var seed = 10;
-            foreach (var (near, far, height) in WestRoofs) Building(b, -1600, near, -420, far, height, seed += 3);
-            foreach (var (near, far, height) in new[] { (1000, -900, 420), (-1060, -2400, 300), (-2560, -3900, 700), (-4060, -5400, 460), (-5560, -7000, 600) })
-                Building(b, 420, near, 1600, far, height, seed += 3);
-
-            // Shops along the street.
-            foreach (var (x, z, sign) in new[] { (-420, -900, "SignBar"), (420, -350, "SignPawn"), (-420, -2200, "SignMeat"), (420, -3100, "SignBar"), (-420, -4300, "SignPawn"), (420, -4800, "SignMeat"), (-420, -5700, "SignBar") })
-            {
-                var out_ = x < 0 ? Vector3.right : Vector3.left;
-                b.Picture("Door", V(x, 62, z), out_, 66);
-                b.Picture("Shutter", V(x, 62, z - 150), out_, 160);
-                b.Picture(sign, V(x, 150, z - 90), out_, 130);
-                b.Trim(V(x, 172, z + 30), V(x + out_.x * 26, 178, z - 220), Surface.Plates, Surface.Plates);
-            }
-
-            // The clock tower closes off the street.
-            Building(b, -300, -6300, 300, -6900, TowerHeight, seed + 5);
-            b.Model("Clock", V(0, 1160, -6292), 180);
-            foreach (var s in new[] { -1, 1 }) b.Trim(V(s * 306, 0, -6294), V(s * 262, TowerHeight, -6306), Surface.Concrete, Surface.Concrete);
-
-            // Up onto the first roof: a dumpster, then a fire-escape landing.
-            b.Model("Dumpster", V(-374, 0, 220));
-            b.Solid(V(-420, 0, 300), V(-330, 80, 140));
-            b.Box(V(-420, 140, 100), V(-320, 160, -60), Surface.Plates, Surface.Grating, false);
-            b.Model("Escape", V(-372, 160, 20));
-            // On the last west roof: a hut and a tall vent, steps up to the tower.
-            var top = WestRoofs[5].height + 10;
-            b.Box(V(-1000, top, -6000), V(-700, top + 140, -6300), Surface.Brick, Surface.Roof);
-            b.Picture("Door", V(-850, top + 62, -6000), Vector3.back, 66);
-            b.Box(V(-640, top, -6060), V(-480, top + 280, -6260), Surface.Plates, Surface.Grating);
-            b.Trim(V(-646, top + 262, -6054), V(-474, top + 281, -6266), Surface.Hazard, Surface.Grating);
-            // A footbridge over the street.
-            b.Box(V(-420, 670, -3200), V(420, 690, -3360), Surface.Plates, Surface.Grating, false);
-            foreach (var x in new[] { -330, -165, 0, 165, 330 })
-                foreach (var z in new[] { -3203, -3357 }) b.Model("Rail", V(x, 690, z), 90);
-            // A billboard on a low roof.
-            b.Model("Billboard", V(1000, 310, -1690), 180);
-            b.Picture("Billboard", V(1000, 405, -1685.6f), Vector3.back, 586);
-            b.Solid(V(700, 310, -1680), V(1300, 500, -1700));
-
-            // What roofs collect, kept to the far side of the way along them.
-            foreach (var (name, x, y, z, size, turn) in new[]
-            {
-                ("Vent", -1350, 250, 300, new Vector3(96, 60, 74), 0), ("Aerial", -1250, 250, -200, new Vector3(20, 130, 20), 0), ("Vent", -1400, 390, -900, new Vector3(96, 60, 74), 90),
-                ("WaterTower", -1380, 530, -2150, new Vector3(110, 220, 110), 0), ("Aerial", -1300, 670, -2950, new Vector3(20, 130, 20), 40), ("Vent", -1350, 810, -4550, new Vector3(96, 60, 74), 0),
-                ("WaterTower", -1400, 950, -5100, new Vector3(110, 220, 110), 180), ("Vent", 1350, 430, 400, new Vector3(96, 60, 74), 0), ("WaterTower", 1380, 430, -600, new Vector3(110, 220, 110), 90),
-                ("Vent", 1350, 710, -3500, new Vector3(96, 60, 74), 0), ("Aerial", 1250, 470, -4400, new Vector3(20, 130, 20), 0), ("WaterTower", 1380, 470, -5000, new Vector3(110, 220, 110), 0), ("Vent", 1300, 610, -5900, new Vector3(96, 60, 74), 90),
-            })
-                b.Thing(name, V(x, y, z), size, turn);
-
-            foreach (var (x, z, paint) in new[] { (-200, -900, 0), (220, -1900, 1), (-150, -3000, 3), (200, -4200, 2), (-220, -5200, 0), (150, -5900, 1) }) b.Car(x, z, paint);
-            var left = true;
-            foreach (var z in new[] { 400, -1200, -2800, -4400, -5800 })
-            {
-                b.Lamp(left ? -380 : 380, z, 260);
-                left = !left;
-            }
-            b.Thing("Barrel", V(370, 0, 120), new(30, 46, 30));
-            b.Thing("Tyres", V(370, 0, -1500), new(42, 43, 42));
-            b.Crate(-370, 0, -3500, 64);
-            b.Crate(360, 0, -5200, 48);
-            // The tower's top, lit.
-            b.Light(V(0, TowerHeight + 120, -6600));
         }
     }
 }

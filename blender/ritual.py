@@ -92,8 +92,9 @@ def clipboard(at, tilt=36):
     return [moved(moved(moved(o, rot=ry(180)), rot=rx(tilt)), by=V(*at)) for o in parts]
 
 
-def person(name, shape, belly, wear, holds, look, stand):
-    """Somebody human. `wear`: a robe over their work clothes, or a suit. `holds`: what's in the left hand and the right."""
+def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None):
+    """Somebody human. `wear`: a robe over their work clothes, or a suit, and `cloth` what that's made of. `holds`: what's in
+    the left hand and the right. `hat`: made to fit a skull."""
     body.use(shape)
     put, arms, held = shape.torso, {}, []
     for s, what in zip((-1, 1), holds):
@@ -117,6 +118,10 @@ def person(name, shape, belly, wear, holds, look, stand):
             c = V(s * 8.8, 48.5, 13)
             wrist, elbow = c + V(s * 1.9, -0.9, -5.2), None
             held += [*candle(c - V(0, 2.4, 0), 6.5), *around(c, s, name + str(s))]
+        elif isinstance(what, tuple):  # something on a stick
+            c = V(s * 8.8, 48.5, 13)
+            wrist, elbow = c + V(s * 1.9, -0.9, -5.2), None
+            held += [*(moved(o, by=c) for o in what[0](-s)), *around(c, s, name + str(s))]
         elif what == "board":
             c = V(s * 4.3, 46.0, 11.4)
             wrist, elbow = c + V(s * 2.4, -1.8, -4.6), None
@@ -124,6 +129,8 @@ def person(name, shape, belly, wear, holds, look, stand):
             held += Hand(c, (0, -1, 0.35), (s, 0, -0.2), (0, 0.35, 1), (0.85, 0.42), wrist, wrist + V(s * 3, -4, -10), sweep=(178, 182, 182, 176), start=48, thumb=(-50, -128), thumb_rise=0.9, scale=0.94).build(name + str(s), sleeve=None, rotten=False, skin="living")
         else:
             wrist, elbow = put((s * 10.4, 34.0, 1.4)), put((s * 9.4, 44.5, -1.4))
+            if callable(what):
+                held += [moved(o, by=wrist - V(s * 0.9, 5.6, -0.3)) for o in what()]
             held += slack(s, wrist, name + str(s), rotten=False, skin="living")
         arms[s] = shoulder, elbow or reach(shoulder, wrist, 12, 10.5, (s, -1.3, -0.3)), wrist
     for o in held:
@@ -137,7 +144,7 @@ def person(name, shape, belly, wear, holds, look, stand):
         limbs.add(cone(shoulder, elbow, 1.8, 1.5), 0.4).add(cone(elbow, wrist, 1.5, 1.05), 0.4)
         sleeves.add(cone(shoulder, elbow, 2.2 if robed else 1.95, 2.2 if robed else 1.75), 0.5).add(cone(elbow, elbow.lerp(wrist, 1.05), 2.1 if robed else 1.7, 3.6 if robed else 1.35), 0.6)
     bare = limbs.mesh((-21, 30, -14), (21, 64, 28), 0.4, "living")
-    cloth = "robe" if robed else "suit"
+    cloth = "robe" if robed else cloth
     top = Lump().add(lambda p: chest(p) - (0.6 if robed else 0.45)).add(sleeves, 0.6).mesh((-22, 29, -16), (22, 64, 30), 0.38, cloth, grow=0.6)
     gap = lambda y: -1 if robed else -0.05 + 2.6 * ease(46.5, 55, y)
 
@@ -162,7 +169,7 @@ def person(name, shape, belly, wear, holds, look, stand):
     for s in (-1, 1):
         legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 2.2), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 2.2, 2.0), 0.6)
     shins = legs.mesh((-11, 2, -7), (11, 43, 7), 0.4, "slacks")
-    trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, "slacks" if robed else "suit", grow=0.42)
+    trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, "slacks" if robed or cloth != "suit" else "suit", grow=0.42)
     waist = put((0, 41.2, 0)).y
     snip(trousers, lambda p: np.minimum(42 - p[:, 1], p[:, 1] - 2.6))
     drape(trousers, [shins], lambda p: ease(waist - 5, waist - 2, p[:, 1]), 36, 0.05, 3)
@@ -227,7 +234,7 @@ def person(name, shape, belly, wear, holds, look, stand):
                 y = lerp(47.5, 57.2, j / 17)
                 w = (0.5 + 2.2 * smooth(47, 54, y)) * (1 if y < 54.6 else 0.7)
                 rows.append([q + V(0, 0, h) for q, h in zip(laid([put((0.2 + s * (float(gap(np.array(y))) + w * u), y, 6.5 - 0.9 * u)) for u in (0, 0.35, 0.7, 1)], under, 1.3), (0, 0.16, 0.14, 0.04))])
-            lapels.append(sewn(sheet(rows, "suit"), 0.12, 400))
+            lapels.append(sewn(sheet(rows, cloth), 0.12, 400))
         tie = [(60.5, 0.4), (58.8, 0.42), (57.2, 0.45), (55.5, 0.5), (52, 0.8), (48.5, 1.05), (46, 1.1)]
         rows = [laid([put((0.2 + u * w, y, 8)) for u in (-1, -0.4, 0.4, 1)], shirt, lerp(0.4, 1.3, (y - 46) / 11)) for y, w in tie]
         knot = put((0.2, 57.4, 2.6))
@@ -237,7 +244,7 @@ def person(name, shape, belly, wear, holds, look, stand):
             rows = [[ring_((57.7 + u_, 2.75, 2.7 + 0.25 * f, 2.6, -0.8), s * lerp(0.25, math.pi, k / 14), o + (0.5 if k < 3 and f else 0)) - V(0, (0.6 if k < 3 else 0) * f, 0) for k in range(15)] for u_, o, f in ((0, 0.05, 0), (0.7, 0.1, 0), (1.2, 0.2, 0), (1.15, 0.42, 0), (0.5, 0.6, 1), (-0.2, 0.8, 1))]
             collars.append(sewn(sheet(rows, "sheet"), 0.07, 300))
         rows = [[ring_((57.6 + u_, 3.3, 3.0, 3.2, -0.8), lerp(0.75, math.tau - 0.75, k / 40), o) for k in range(41)] for u_, o in ((0, 0.5), (0.9, 0.3), (1.7, 0.35), (1.7, 0.7), (1.0, 1.0), (0.2, 1.6), (-0.6, 2.0))]
-        collars.append(sewn(sheet(rows, "suit"), 0.12, 700))
+        collars.append(sewn(sheet(rows, cloth), 0.12, 700))
         up_top = bind(neckwear(collars), "Chest")
         for o in (shirt, *lapels):
             weigh(o, on_trunk)
@@ -271,7 +278,7 @@ def person(name, shape, belly, wear, holds, look, stand):
         bpy.data.objects.remove(o)
     head, skull = face(**look)
     if not robed:
-        head += combed(skull, "hair_grey")
+        head += combed(skull, look.get("hair", "hair_grey") if hat else "hair_grey") + (hat(skull) if hat else [])
     assemble(name, [*fixed(worn), *feet, *head, *up_top, *held], shape, [], stand, real=True)
 
 

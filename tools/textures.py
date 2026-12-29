@@ -219,6 +219,51 @@ def world():
     rgb = lay(rgb, (0.09, 0.075, 0.06), 0.55 * weld + 0.4 * step(0.6, 0.8, field(6, 6, 71, 4)))
     believable("Deck", rgb, 2.4 * weld + 2.2 * sand * (1 - step(0.55, 0.66, trod)) - 1.5 * step(0.53, 0.58, trod))
 
+    # Underground: cream tiles in a running bond, two green courses in every 64, and seventy years of brake dust.
+    edge, one, two = cells(u, v, 16, 8, 8, 81)
+    joint = 1 - step(0.25, 0.6, edge)
+    course = np.floor(v / 8).astype(int) % 8
+    glaze = np.where((course < 2)[..., None], (0.1, 0.24, 0.19), (0.72, 0.69, 0.58))
+    lost = (two > 0.985) & (one > 0.2)
+    craze = lines(9, 82, 70) * step(0.5, 0.62, field(5, 5, 83))
+    rgb = glaze * (0.72 + 0.16 * one + 0.2 * (mid - 0.5))[..., None]
+    rgb = lay(rgb, (0.24, 0.2, 0.15), 0.5 * craze + 0.55 * step(0.5, 0.8, runs) * step(0.42, 0.65, big))
+    rgb = lay(rgb, (0.13, 0.11, 0.09), np.maximum(0.85 * joint, 0.8 * step(0.62, 0.75, 0.6 * big + 0.4 * mid)))
+    rgb = lay(rgb, flat((0.4, 0.36, 0.3), 0.6 + 0.5 * grit), 1.0 * lost)
+    believable("Tiles", rgb, 3 * (1 - joint) * (1 - lost) + 0.7 * one - 0.8 * craze + lost * grit)
+
+    # Head office: marble laid two colours about, with veins that stop at the joints because each slab is its own.
+    edge, one, two = cells(u, v, 64, 64, 0, 84)
+    black = (np.floor(u / 64) + np.floor(v / 64)) % 2 > 0
+    shift = (one * 7).astype(int)
+    veins = [np.maximum(lines(3, 85 + k, 26) ** 2, 0.6 * lines(7, 95 + k, 40) ** 2) for k in range(2)]
+    vein = np.where(shift % 2 == 0, veins[0], veins[1].T)
+    rgb = np.where(black[..., None], np.array((0.13, 0.15, 0.14)), np.array((0.7, 0.67, 0.6))) * (0.85 + 0.18 * two + 0.18 * (field(6, 6, 87) - 0.5))[..., None]
+    rgb = lay(rgb, np.where(black[..., None], np.array((0.5, 0.5, 0.45)), np.array((0.36, 0.33, 0.29))), 0.6 * vein)
+    joint = 1 - step(0.12, 0.4, edge)
+    rgb = lay(rgb, (0.09, 0.08, 0.07), 0.9 * joint + 0.22 * step(0.55, 0.75, big))
+    believable("Marble", rgb, 1.6 * (1 - joint))
+
+    # Its walls: one pale stone in big slabs, half a slab along each course, streaked where the rain or the cleaner ran.
+    edge, one, two = cells(u, v, 128, 64, 64, 89)
+    vein = np.where((one * 7).astype(int) % 2 == 0, np.maximum(lines(3, 90, 24) ** 2, 0.6 * lines(6, 91, 36) ** 2), np.maximum(lines(2, 92, 24) ** 2, 0.5 * lines(7, 93, 40) ** 2))
+    rgb = flat((0.5, 0.47, 0.41), 0.82 + 0.14 * two + 0.3 * (field(5, 5, 94) - 0.5) + 0.12 * (grit - 0.5))
+    rgb = lay(rgb, (0.25, 0.22, 0.2), 0.55 * vein)
+    joint = 1 - step(0.12, 0.45, edge)
+    rgb = lay(rgb, (0.12, 0.1, 0.085), np.clip(0.9 * joint + 0.5 * step(0.52, 0.8, runs) * step(0.4, 0.65, big), 0, 1))
+    believable("Slabs", rgb, 1.8 * (1 - joint))
+
+    # The theatre's carpet: a red one, woven with a diamond every 32, and bald where everybody walks.
+    knot = 0.5 + 0.5 * np.sin(u * math.tau / 0.75) * np.sin(v * math.tau / 0.75)
+    a, b = np.abs((u + v) % 32 - 16), np.abs((u - v) % 32 - 16)
+    diamond = np.minimum(a, b)
+    rgb = flat((0.36, 0.05, 0.05), 0.55 + 0.35 * knot + 0.4 * (mid - 0.5))
+    rgb = lay(rgb, flat((0.5, 0.34, 0.12), 0.5 + 0.5 * knot), 0.8 * (1 - step(0.8, 1.4, diamond)))
+    rgb = lay(rgb, flat((0.08, 0.1, 0.09), 0.6 + 0.6 * knot), 0.85 * (1 - step(2.6, 3.2, np.maximum(16 - a, 16 - b))))
+    rgb = lay(rgb, flat((0.24, 0.17, 0.12), 0.6 + 0.5 * knot), 0.55 * step(0.52, 0.68, big))
+    rgb = lay(rgb, (0.06, 0.03, 0.025), 0.6 * step(0.66, 0.72, field(4, 4, 88)))
+    believable("Carpet", rgb, 1.2 * knot + 1.5 * mid)
+
     rgb = flat((0.17, 0.14, 0.1), 0.5 + 0.8 * mid)
     high = np.zeros((BIG, BIG))
     thin = [(0.27, 0.38, 0.15), (0.21, 0.34, 0.13), (0.31, 0.41, 0.18), (0.18, 0.3, 0.12), (0.24, 0.36, 0.14), (0.42, 0.4, 0.23)]

@@ -65,8 +65,19 @@ namespace PumpDump
             step = roll = wide = drop = dash = shake = kick = Rush = 0;
         }
 
+        /// Where falling out of the world, or asking to, puts you.
+        public Vector3 Home { set => start = value; }
+
         /// How far what you're standing on leans, in degrees: only your eyes feel it.
         public float Sway { get; set; }
+
+        /// Turns your head towards something, whatever your hands want: `pull` is how hard, 0..1.
+        public void Gaze(Vector3 at, float pull)
+        {
+            var to = at - Eye.position;
+            yaw = Mathf.LerpAngle(yaw * Mathf.Rad2Deg, Mathf.Atan2(to.x, to.z) * Mathf.Rad2Deg, pull) * Mathf.Deg2Rad;
+            pitch = Mathf.Lerp(pitch, Mathf.Atan2(to.y, Movement.Flat(to).magnitude), pull);
+        }
 
         /// Added straight to your velocity.
         public void Shove(Vector3 push) => state.velocity += push;

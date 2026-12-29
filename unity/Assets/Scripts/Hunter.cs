@@ -33,16 +33,24 @@ namespace PumpDump
             (new(1.9f, 59.6f, 42), 1, 1), (new(2, 47.6f, 36), 0.6f, 4),
             // The ship's doctor, with a syringe.
             (new(1.2f, 48, 40.8f), 0.75f, 2),
+            // The company's police: one with a gun, one behind a shield. A ticket inspector, with an axe; and two people going home.
+            (new(3.5f, 47.9f, 26.9f), 0.9f, 1), (new(8.8f, 49, 21.4f), 0.9f, 2), (new(-2.8f, 54.7f, 22.5f), 0.8f, 2), (new(0, 48, 16), 0.2f, 2), (new(0, 48, 16), 0.25f, 1),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
         static float turn;
+        /// A constable's gun: so many at a time, this far apart, each worth less than a rifle's.
+        const int Burst = 3;
+        const float BurstGap = 0.09f, BurstDamage = 6, PistolDamage = 9;
+        /// The shield: it stops anything but a blast from as far round as this (the cosine), and turns this slowly (degrees a
+        /// second). Run one down and it's no use to them for a while. They come this close, and stand there.
+        const float ShieldWidth = 0.35f, ShieldTurn = 95, Bowled = 2.6f, BowlReach = 74, ShieldStop = 420;
         /// A dart does little harm by itself: see Operate.
         const float DartDamage = 8;
 
@@ -57,6 +65,9 @@ namespace PumpDump
         static readonly string[] Loyal = { "LIE BACK DOWN, SIR", "WE HAD A REHEARSAL AND EVERYTHING", "FOR THE COMPANY!", "I'VE NEVER DONE THIS BIT BEFORE", "HR SAID THIS WAS SYMBOLIC" };
         static readonly string[] Afloat = { "MAN OVERBOARD! WRONG WAY!", "WHO LET THE CARGO OUT?", "HE'S NOT TIED DOWN", "STOWAWAY!", "GET BACK IN YOUR BOX", "I GET SEASICK, DON'T MAKE ME RUN", "THE CAPTAIN LEFT IN THE GOOD BOAT", "THIS IS NOT A PASSENGER SHIP" };
         static readonly string[] Medical = { "YOU'RE DUE A PROCEDURE", "THIS WON'T HURT ME A BIT", "THAT HEART RATE IS A LIABILITY", "HAVE YOU EATEN TODAY? WHOM?", "SAY AH" };
+        static readonly string[] Police = { "YOU'RE NOT INSURED TO BE HERE", "SIR, THIS IS A COMPANY STREET", "STOP, OR WE'LL INVOICE YOU", "PUT YOUR HEART WHERE I CAN SEE IT", "HE FITS THE DESCRIPTION. DEAD", "I'M ON DOUBLE TIME, TAKE YOURS" };
+        static readonly string[] Fares = { "TICKETS, PLEASE", "THAT'S A PENALTY FARE", "THIS IS A FIRST CLASS CARRIAGE", "YOUR TICKET EXPIRED WHEN YOU DID", "FEET OFF THE SEATS" };
+        static readonly string[] Passing = { "NOT AGAIN", "I'VE GOT A TRAIN", "DON'T LOOK AT HIM", "TAXI!", "IS HE SELLING SOMETHING?", "HE SMELLS LIKE THE OFFICE", "I DIDN'T SEE ANYTHING, SIR" };
         static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
 
         /// The last thing anybody shouted, and when, for the HUD.
@@ -81,14 +92,24 @@ namespace PumpDump
         /// Since a neighbour noticed you, or -1.
         float noticed = -1;
         int number, look;
+        /// What they say when they see you.
+        string[] shout;
         bool alerted, respawns;
         float criedAt = -9, walked;
+        /// What's left of a burst and how long until the next of it; and how long they'll be without their shield.
+        int burst;
+        float burstIn, bowled;
         /// After you.
         public bool Angry => alerted && Alive;
 
         /// Runs away, and needn't be dealt with.
-        public bool Harmless => look == Clerk;
-        bool Staff => look is Knifer or Clerk;
+        public bool Harmless => look is Clerk or >= FirstCommuter;
+        /// Not here yet: neither seen nor shot at until they're woken.
+        public bool Dormant { get; private set; }
+        /// Left behind, for good. You needn't go back for them.
+        public bool Gone { get; private set; }
+        /// Nobody with a gun: they either come at you with something sharp or run.
+        bool Staff => look is Knifer or Clerk or >= Inspector;
         /// Bird shot, from close up.
         bool Pelting => Neighbour || look == Deckhand;
         /// Has had a needle in you, and your heart won't be right until they're dead.
@@ -110,7 +131,7 @@ namespace PumpDump
             (hunter.muzzleAt, hunter.body.crouch, hunter.body.spread) = Builds[look];
             (hunter.number, hunter.look) = (index, look);
             hunter.muzzleGlow = hunter.body.Look("glow_muzzle");
-            if (hunter.Staff) hunter.muzzleGlow.SetColor("_EmissionColor", new Color(4.5f, 5, 4));
+            if (hunter.Staff && hunter.muzzleGlow) hunter.muzzleGlow.SetColor("_EmissionColor", new Color(4.5f, 5, 4));
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
             hunter.warning.transform.localPosition = hunter.muzzleAt + Vector3.forward * 6;
@@ -124,6 +145,7 @@ namespace PumpDump
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
+            hunter.shout = look switch { Association => Official, Docker or Fisherman => Shift, Sailor or Deckhand => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
             hunter.Stand();
             return hunter;
         }
@@ -163,12 +185,20 @@ namespace PumpDump
         public override void Damage(float amount, Vector3 direction, Wound wound)
         {
             if (!Alive) return;
+            if (Shielded(direction, wound))
+            {
+                alerted = true;
+                body.flinch = Mathf.Min(body.flinch + 0.15f, 1);
+                Fx.I.Dust(Middle - Movement.Flat(direction).normalized * 24 + Random.insideUnitSphere * 9, -direction, true);
+                Sfx.At("Clank", Middle, 0.6f);
+                return;
+            }
             health -= amount;
             flash = 1;
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
             noticed = Mathf.Max(noticed, Stare);
-            Fx.I.Blood(Middle + Vector3.up * 8, direction, wound == Wound.Shot ? 9 : 26);
+            if (wound != Wound.Burn) Fx.I.Blood(Middle + Vector3.up * 8, direction, wound == Wound.Shot ? 9 : 26);
             if (health > 0)
             {
                 if (Game.I.Clock - criedAt > 0.5f) Sfx.At("Pain", Middle, 0.9f);
@@ -177,6 +207,7 @@ namespace PumpDump
             }
             deadFor = 0;
             windup = -1;
+            burst = 0;
             if (wound == Wound.Blast || (wound == Wound.Shot && amount >= GibDamage))
             {
                 body.gameObject.SetActive(false);
@@ -195,8 +226,38 @@ namespace PumpDump
             Game.I.HunterDied();
         }
 
+        /// Whether the shield's between them and it. Nothing on legs stops a blast, or a fire.
+        bool Shielded(Vector3 direction, Wound wound) =>
+            look == Riot && wound is not (Wound.Blast or Wound.Burn) && bowled <= 0 && Blocks(Movement.Facing(yaw), direction);
+
+        public static bool Blocks(Vector3 facing, Vector3 direction) => Vector3.Dot(facing, Movement.Flat(direction).normalized) < -ShieldWidth;
+
+        /// Out of the way until they're wanted.
+        public void Sleep()
+        {
+            Dormant = true;
+            gameObject.SetActive(false);
+        }
+
+        /// On they come. `angry`: and they know where you are.
+        public void Rouse(bool angry)
+        {
+            if (!Dormant || Gone) return;
+            Dormant = false;
+            gameObject.SetActive(true);
+            alerted |= angry;
+            noticed = angry ? 0 : noticed;
+        }
+
+        public void Leave()
+        {
+            Gone = Dormant = true;
+            gameObject.SetActive(false);
+        }
+
         public void Tick(float dt)
         {
+            if (Dormant) return;
             var player = Game.I.Player;
             if (!Alive)
             {
@@ -207,6 +268,21 @@ namespace PumpDump
                 state = Movement.Step(state, new MoveInput(), Slowed(), dt);
                 if (respawns && deadFor >= RespawnTime) Stand();
                 return;
+            }
+
+            bowled -= dt;
+            if (look == Riot && bowled <= 0 && player.State.dash != null && Vector3.Distance(player.State.position, state.position) < BowlReach)
+            {
+                bowled = Bowled;
+                Stagger(Movement.Flat(player.State.velocity).normalized * 420 + Vector3.up * 160);
+                player.Shake(0.5f);
+                Sfx.At("Clobber", Middle);
+            }
+            if (burst > 0 && (burstIn -= dt) <= 0)
+            {
+                burst--;
+                burstIn = BurstGap;
+                Shoot(player, BurstDamage, 0.035f);
             }
 
             var eye = state.position + Eye;
@@ -222,11 +298,7 @@ namespace PumpDump
             }
             if (sees)
             {
-                if (!alerted && look == Association) Shout(Official[number % Official.Length]);
-                if (!alerted && look is Docker or Fisherman) Shout(Shift[number % Shift.Length]);
-                if (!alerted && look is Sailor or Deckhand) Shout(Afloat[number % Afloat.Length]);
-                if (!alerted && look == Medic) Shout(Medical[number % Medical.Length]);
-                if (!alerted && Staff) Shout((Harmless ? Sorry : Loyal)[number / 2 % Sorry.Length]);
+                if (!alerted && shout != null) Shout(shout[(Staff && look < Inspector ? number / 2 : number) % shout.Length]);
                 alerted = true;
             }
 
@@ -254,7 +326,8 @@ namespace PumpDump
                         else if (retreat = to.magnitude < 1300) way = Away(to);
                     }
                 }
-                else if (!sees || distance > (Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
+                else if (look == Riot && sees && distance < ShieldStop) { }
+                else if (!sees || distance > (look == Riot ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
                 else
                 {
                     strafeTimer -= dt;
@@ -274,7 +347,11 @@ namespace PumpDump
                 }
                 // Eyes on you, or on where they're going.
                 var face = (sees && !retreat) || way == Vector3.zero ? to : way;
-                if (face.magnitude > 0.1f) yaw = Mathf.Atan2(face.x, face.z);
+                if (face.magnitude > 0.1f)
+                {
+                    var turn = Mathf.Atan2(face.x, face.z);
+                    yaw = look == Riot && sees ? bowled > 0 ? yaw : Mathf.MoveTowardsAngle(yaw * Mathf.Rad2Deg, turn * Mathf.Rad2Deg, ShieldTurn * dt) * Mathf.Deg2Rad : turn;
+                }
                 var ahead = Movement.Facing(yaw);
                 wish = new Vector2(Vector3.Dot(way, Vector3.Cross(Vector3.up, ahead)), Vector3.Dot(way, ahead));
             }
@@ -322,7 +399,7 @@ namespace PumpDump
             else if (sees)
             {
                 cooldown -= dt;
-                if (cooldown <= 0) windup = 0;
+                if (cooldown <= 0 && bowled <= 0) windup = 0;
             }
         }
 
@@ -372,7 +449,7 @@ namespace PumpDump
             cooldown = StabAgain * (0.8f + 0.5f * quirk);
             body.kick = -1.6f; // the whole of them goes with it
             Sfx.At("Swish", Middle);
-            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(StabDamage, "STABBED, AGAIN");
+            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(StabDamage, look == Inspector ? "FARE DODGING" : "STABBED, AGAIN");
         }
 
         /// At the ceremony: they stand where they were put, until the sacrifice sits up. Then they'd like a little more room.
@@ -412,10 +489,20 @@ namespace PumpDump
 
         void Fire(Player player)
         {
+            if (look == Constable)
+            {
+                (burst, burstIn) = (Burst, 0);
+                return;
+            }
+            Shoot(player, look == Riot ? PistolDamage : Slug.Damage, 0);
+        }
+
+        void Shoot(Player player, float damage, float wild)
+        {
             var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
             var chest = player.State.position + Vector3.up * 36;
             var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
-            var way = (aim - muzzle).normalized;
+            var way = ((aim - muzzle).normalized + Random.insideUnitSphere * wild).normalized;
             if (look == Medic)
             {
                 Slug.Fire(muzzle, way, DartDamage, 4, this);
@@ -423,7 +510,7 @@ namespace PumpDump
                 Sfx.At("Swish", muzzle);
                 return;
             }
-            if (!Pelting) Slug.Fire(muzzle, way);
+            if (!Pelting) Slug.Fire(muzzle, way, damage);
             else
                 for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife);
             body.kick = 1;

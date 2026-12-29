@@ -28,7 +28,9 @@ namespace PumpDump
         public GameObject[] props;
         /// Surfaces and things on walls, named as their textures are.
         public Material[] pictures;
-        public Material puff, burst, drop, explosion, spray, splat, hole, slug, glow, muzzle, tracer, pulse, beacon, seen, shade, tuft, sky, sea, rain, bolt;
+        public Material puff, burst, drop, explosion, flame, spray, splat, hole, slug, glow, muzzle, tracer, pulse, beacon, seen, shade, tuft, sky, sea, rain, bolt;
+        /// What the white house is drawn on, and with: no light and no fog.
+        public Material paper, ink;
         /// The HUD's and menus' pieces.
         public Texture2D[] art;
         public TextAsset fonts;

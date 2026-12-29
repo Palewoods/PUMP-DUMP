@@ -55,7 +55,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Shotgun (Model 311) | The Suburbs, on a front lawn |
 | Revolver | The Yard, by the gatekeeper's hut |
 | Galil | The Ship, in an open container near the bow |
-| Rocket launcher | The City, in the police van on the square (until that's built, the Rooftops, in the street) |
+| Rocket launcher | The City, in the police van on the square |
 
 Some levels also hide an odd one, which stands in for a gun you know. It's a choice, not an upgrade: swap back whenever
 you like. Once found it's yours in every run after.
@@ -144,10 +144,10 @@ included, and nobody shoots straight. Tom Morrow is on the loudspeakers througho
 lifeboat. There was one lifeboat: the other's hooks are empty, under a sign that says RESERVED FOR MR T. MORROW.
 Nobody is at the wheel when you get there, though somebody's hand still is.
 
-## Level 5: The City (a plan, nothing built yet)
+## Level 5: The City
 
-Off the ship, through the docks, across the city, and by metro to the foot of Tom Morrow's tower. It takes the place of the
-Rooftops. Night, after the storm: wet streets, steam, lit windows, and one tower visible from everywhere, with the top floor on.
+Off the ship, through the docks, across the city, and by metro to the foot of Tom Morrow's tower.
+Night, after the storm: wet streets, steam, lit windows, and one tower visible from everywhere, with the top floor on.
 
 1. **The landing.** You steered her straight into the pier. The bow is through a warehouse, and you walk off over the wreck.
 2. **The dock.** Cranes, a fish market and a customs shed. ANYTHING TO DECLARE. The last of the dockers.
@@ -176,7 +176,8 @@ drawn and recorded by us: none of its pictures or sound.
   It stays a drawing throughout: no change to grey, realistic film as in the episode.
 - It whispers its questions, slowly, with long gaps: whether you know what day it is, when you last went outside, when you last saw
   your friends, and your family. You can't answer. You've been dead for some of that.
-- Black. You're thrown out on the pavement, the house is a brick wall, and a secret weapon lies where the step was (still to be chosen).
+- Black. You're thrown out on the pavement, the house is a brick wall, and a secret weapon will lie where the step was. **It's still to be chosen, so for now nothing
+  is there** (`Step` in `WhiteHouse.cs` marks the place).
 
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 
@@ -187,10 +188,6 @@ burning shot that sets people alight.
 ## Level 6: Morrow's Tower (to be planned)
 
 The last level for now. In at the front doors, and up, floor by floor: post room, accounts, human resources, the board. This is where the demo ends; there's a lot more to come after it.
-
-## Until those are built
-
-The Rooftops is the last level in the game: the old map of the same city. The City replaces it.
 
 ## After that (ideas, pick any)
 

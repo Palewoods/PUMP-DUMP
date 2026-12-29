@@ -73,7 +73,7 @@ namespace PumpDump
         /// A bullet gun's numbers with this run's upgrades. Null for the knife and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) ? t.nailGun : t.revolver, WeaponKind.Shotgun => t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) ? t.nailGun : t.revolver, WeaponKind.Shotgun => Odd.Used(kind) ? t.flareGun : t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -81,7 +81,7 @@ namespace PumpDump
                 gun.automatic = true;
                 gun.interval *= 0.55f;
             }
-            else gun.magazine *= 2;
+            else if (kind != WeaponKind.Shotgun || !Odd.Used(kind)) gun.magazine *= 2;
             if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.Rifle => 1.2f, _ => 1 };
             return gun;
         }
@@ -98,6 +98,7 @@ namespace PumpDump
             (WeaponKind.Knife, 1) when Odd.Used(kind) => ("DEAD WEIGHT", "Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Revolver, 1) when Odd.Used(kind) => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
             (WeaponKind.Revolver, _) when Odd.Used(kind) => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
+            (WeaponKind.Shotgun, 1) when Odd.Used(kind) => ("MAGNESIUM", "They burn for longer, and it catches: whoever's standing near them goes up too."),
             (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "For board meetings. Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),

@@ -52,6 +52,8 @@ namespace PumpDump
         /// Stands in for the revolver: the same damage over a second, but in nails, and only close up.
         public GunTuning nailGun = new() { magazine = 30, automatic = true, interval = 0.12f, reloadTime = 1.6f, spread = 1.6f, damage = 26, range = 2200 };
         public GunTuning shotgun = new() { magazine = 2, interval = 0.22f, reloadTime = 1.15f, pellets = 12, spread = 4.2f, damage = 12, range = 6000 };
+        /// Stands in for the shotgun: one shot, but it goes a long way and leaves them burning.
+        public GunTuning flareGun = new() { magazine = 1, interval = 0.2f, reloadTime = 0.95f, damage = 60, range = 9000 };
         public GunTuning rifle = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 1.3f, damage = 14, range = 7000 };
         public LauncherTuning launcher = new() { interval = 0.2f, reloadTime = 1.1f, rocketSpeed = 2200, directDamage = 100, splashDamage = 90, splashRadius = 260, knockback = 1500 };
     }

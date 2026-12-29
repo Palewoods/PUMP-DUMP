@@ -13,7 +13,7 @@ namespace PumpDump
         static int Kept(string key) => Dev.Running ? 0 : PlayerPrefs.GetInt(key);
 
         /// What its models, poses and sounds go by. Null where nothing stands in.
-        public static string Of(WeaponKind kind) => kind switch { WeaponKind.Knife => "Anchor", WeaponKind.Revolver => "NailGun", _ => null };
+        public static string Of(WeaponKind kind) => kind switch { WeaponKind.Knife => "Anchor", WeaponKind.Revolver => "NailGun", WeaponKind.Shotgun => "FlareGun", _ => null };
 
         public static bool Found(WeaponKind kind) => (found >> (int)kind & 1) == 1;
         public static bool Used(WeaponKind kind) => (used >> (int)kind & 1) == 1;
@@ -100,10 +100,11 @@ namespace PumpDump
         public float SwingTime => Blade.swing;
         public bool Swinging => sinceSwing < SwingTime;
         bool Nailing => current == WeaponKind.Revolver && Odd.Used(current);
+        bool Flaring => current == WeaponKind.Shotgun && Odd.Used(current);
 
         public static string Name(WeaponKind kind, Upgrades upgrades = null) => kind switch
         {
-            WeaponKind.Knife when Odd.Used(kind) => "ANCHOR", WeaponKind.Revolver when Odd.Used(kind) => "NAIL GUN",
+            WeaponKind.Knife when Odd.Used(kind) => "ANCHOR", WeaponKind.Revolver when Odd.Used(kind) => "NAIL GUN", WeaponKind.Shotgun when Odd.Used(kind) => "FLARE GUN",
             WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         };
 
@@ -192,7 +193,10 @@ namespace PumpDump
             game.Player.Kick(current switch { WeaponKind.Revolver => Nailing ? 0.3f : 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.Rifle => 0.25f, _ => 1.2f });
             if (!Nailing) Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle ? 1.3f : 2.2f);
             if (current == WeaponKind.Launcher) Launch(eye);
+            else if (Flaring) Light(eye, gun);
             else Shoot(eye, gun);
+            // Boomstick: every shot throws you backwards.
+            if (current == WeaponKind.Shotgun && game.Upgrades.Has(current, 2)) game.Player.Shove(-eye.forward * Upgrades.BoomstickShove);
         }
 
         /// Spent cases, flung out.
@@ -318,8 +322,15 @@ namespace PumpDump
             }
             foreach (var hit in landed) Damage(hit.Key, hit.Value.damage, hit.Value.way, Wound.Shot);
             if (landed.Count > 0) Sfx.Play("Hit");
-            // Boomstick: every shot throws you backwards.
-            if (current == WeaponKind.Shotgun && game.Upgrades.Has(current, 2)) game.Player.Shove(-eye.forward * Upgrades.BoomstickShove);
+        }
+
+        void Light(Transform eye, GunTuning gun)
+        {
+            var game = Game.I;
+            Sfx.Play("Flare");
+            var catches = game.Upgrades.Has(WeaponKind.Shotgun, 1);
+            // From the middle, or it lands beside what you're aiming at.
+            Flare.Launch(eye.position + eye.forward * 20 + eye.up * -4, Assist(eye.position, eye.forward, gun), gun.damage * game.Boosts.damage, catches ? 6 : 4, catches);
         }
 
         /// The nearest target (by angle) a shot would only just miss, and the way there.

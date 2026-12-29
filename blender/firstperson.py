@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from variants import DRUM
+from variants import DRUM, FLARE_HINGE
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -436,6 +436,25 @@ def nail_gun():
            [(OPEN, (45, 20, -10, 120, 160, -240)), (LOAD, (90, 10, 0, 60, 260, 160)), (SHUT, (30, 50, 0, 160, 60, -380))], over, ("MagazineHand",), kick=(3.4, 0.35, 1.5), scale=0.82, flash=0, knocks=(-0.8, -0.9, 1.3))
 
 
+def flare_gun():
+    # Broken open with a snap of the wrist, one fat round thumbed in, and flicked shut: it only ever holds the one.
+    base = held(3.5, -3.6, 14.5, 3, -2)
+    over = place((0.8, -1.6, 18.5), turn(6, -24, 27) @ turn(3, -15, 7))
+    back = (over.to_3x3() @ rx(44)).transposed()
+
+    def reload_pose(t):
+        barrels = place((0, 0, 0), rx(44 * whip(t, 0.08, OPEN, 0.3) * (1 - whip(t, SHUT - 0.07, SHUT, 0.12))), FLARE_HINGE)
+        come, push, leave = 1 - span(t, 0.2, 0.42), 1 - whip(t, 0.4, LOAD, 0), span(t, LOAD + 0.02, 0.72)
+        coming = arc(back @ V(-9, -17, 1), come, back @ V(-1, 9, 10)) @ (back @ turn(38 * bump(come, 0, 1)) @ back.transposed()).to_4x4()
+        shells = barrels @ place(V(0, 0.8 * min(1, push * 3), -4.8 * push)) @ coming
+        hand = barrels @ place(V(-1, 1.6, 0) * bump(leave, 0, 0.6) + V(0, 0.8 * min(1, push * 3) + 0.5 * (1 - push), -max(4.8 * push, 2.1))) @ coming @ arc(back @ V(-12, -20, 2), leave, back @ V(-3, 2, 0))
+        gone = [n for n, seen in (("Shells", 0.24 < t < SHUT), ("ShellHand", 0.24 < t < 0.67)) if not seen]
+        return {"Barrels": barrels, "Shells": shells, "ShellHand": hand}, gone, {"Shells": span(come, 0.1, 0.7), "ShellHand": max(span(come, 0.1, 0.7), span(leave, 0.0, 0.3))}
+    weapon("FlareGun", base, 0.95, [(0.07, held(4.4, -1.6, 13, 22, 4, -14)), (0.17, held(1.0, -4.4, 15.5, -16, -14, 20)), (0.31, held(-1.2, -0.8, 18, 18, -34, 40)), (0.46, over), (0.57, held(1.4, -3.6, 18, -2, -28, 18)),
+                                    (0.7, held(4.8, -6.4, 14, -26, -4, -16)), (0.8, held(3.4, -1.2, 13.5, 24, 3, -24))], reload_pose, (0, 0, 6.5),
+           [(OPEN, (0, -50, 20, -420, -40, 160)), (LOAD, (10, -30, 60, -230, 0, 90)), (SHUT, (0, 60, -45, 460, 30, -260))], over, ("Shells", "ShellHand"), kick=(13, 0.9, 4), scale=1.0, flash=14)
+
+
 def heart():
     objs = load("Heart")
     base = place((-0.6, -3.6, 14), turn(4, 5, 2))
@@ -449,7 +468,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun", "Heart")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun", "FlareGun", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_anchor": anchor, "v_nail_gun": nail_gun,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_anchor": anchor, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun,
 }

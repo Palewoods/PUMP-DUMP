@@ -50,7 +50,7 @@ namespace PumpDump
             {
                 Menu.Screen.Title or Menu.Screen.Levels or Menu.Screen.HeartRate => "Title",
                 Menu.Screen.Settings or Menu.Screen.Controls when set != "" => set,
-                _ => Sets[game.LevelIndex],
+                _ => game.City && game.City.Below ? Sets[0] : Sets[game.LevelIndex],
             };
             // The title tune is there both ways at once, and follows whichever heart rate you're looking at.
             var tiers = Kit.I.heart.tiers;
@@ -70,7 +70,7 @@ namespace PumpDump
             open = Mathf.MoveTowards(open, shut ? 0 : 1, dt * 3);
             calmWall.cutoffFrequency = fightWall.cutoffFrequency = 350 * Mathf.Pow(63, open);
 
-            var volume = Loudest * Settings.Music.Value * fade * Mathf.Lerp(0.6f, 1, open);
+            var volume = Loudest * Settings.Music.Value * (1 - game.Hush) * fade * Mathf.Lerp(0.6f, 1, open);
             // Out of the way of your own guns.
             if (game.Playing) volume *= Mathf.Lerp(0.5f, 1, game.Weapons.sinceShot / 0.3f);
             calm.volume = volume * Mathf.Cos(Heat * Mathf.PI / 2);

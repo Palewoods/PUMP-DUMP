@@ -122,8 +122,8 @@ def beard(skull):
     return bind([sewn(snip(o, line), 0.05, 2600)], "Head")
 
 
-def hard_hat():
-    """Moulded, three ridges over the top and a short peak, with the ship's name on it."""
+def hard_hat(mat="hardhat", more=()):
+    """Moulded, three ridges over the top and a short peak, with the ship's name on it. `more`: what else is fixed to it."""
     n, wide, deep, mid = 96, 3.75, 4.6, -0.5
     side = [(0.02, 71.9, 0), (0.35, 71.75, 0), (0.62, 71.2, 0), (0.83, 70.0, 0), (0.95, 68.4, 0), (1.0, 66.9, 0), (1.0, 66.7, 0.15), (1.0, 66.6, 0.6)]
     verts = []
@@ -136,14 +136,22 @@ def hard_hat():
             ridge = sum(math.exp(-((x - m) / 0.3) ** 2) for m in (-1.3, 0, 1.3)) * smooth(68.5, 70.5, y) * 0.22
             verts.append(V(x, y + ridge - 0.35 * peak, mid + z))
     rows = len(verts) // n
-    hat = sewn(make("hat", verts, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(rows - 1) for i in range(n)] + [tuple(range(n))], "hardhat"), 0.16, 4000)
+    hat = sewn(make("hat", verts, [(j * n + i, j * n + (i + 1) % n, (j + 1) * n + (i + 1) % n, (j + 1) * n + i) for j in range(rows - 1) for i in range(n)] + [tuple(range(n))], mat), 0.16, 4000)
     straps = [panel(tube([V(*q[1:]) for q in curve([(0, s * 3.5, 66.8, 0), (1, s * 3.1, 63.2, 0.6), (2, s * 2.0, 60.6, 2.0), (3, 0, 59.55, 3.0)], 0.25)], [(0.06, 0.24)] * 13, "leather", exact=6), 60) for s in (-1, 1)]
-    return bind([moved(o, rot=rx(3) @ rz(4), about=(0, 67, 0), by=(0, -0.7, 0)) for o in (hat, *straps)], "Head")
+    return bind([moved(o, rot=rx(3) @ rz(4), about=(0, 67, 0), by=(0, -0.7, 0)) for o in (hat, *straps, *more)], "Head")
 
 
-def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
+def two_hands(name, arms, back, beyond, fore, hold, living):
+    hands = Hand((0, -1.35, -7.2), (0, -0.26, -1), (1, 0.35, 0), (0, -1, 0), (0.85, 0.95), back(arms[1][2]), beyond(1), sweep=(215, 240, 240, 230), start=54,
+                 index=[(1.45, -1.3, -5.5), (1.45, -1.75, -4.5), (0.95, -2.1, -3.6), (0.3, -2.2, -3.1)], thumb=(-55, -165), thumb_rise=0.9, scale=0.94).build(name + " right", **living)
+    return hands + Hand((0, -1.0 if hold else -0.8, fore), (0, 0, -1), (-0.55, -0.85, 0), (0.85, -0.55, 0), (1.05, 1.05), back(arms[-1][2]), beyond(-1), sweep=(155, 160, 160, 155), start=42, thumb=(-60, -128), thumb_rise=0.4, scale=0.94).build(name + " left", **living)
+
+
+def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=None, cloth=None, neck=None, shield=None, belt=()):
     """`coat`: what the jacket is made of. `hem`: how low it comes. `hold`: (where the grip is, which way it points), or None
-    to have it at the shoulder with an eye behind it."""
+    to have it at the shoulder with an eye behind it. `shield`: (what makes it, where its handle is): then the gun's a pistol,
+    in one hand. `hat`, `cloth`, `neck`: what goes on the head, the legs and round the neck, if it's not what the crew wear.
+    `belt`: what hangs on one."""
     body.use(shape)
     put, arms = shape.torso, {}
     parts, end = gun()
@@ -161,19 +169,25 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
         shape.neck = origin + eye
     fore = 8.4 if hold else 3.6
     place_, back = in_gun(origin, along), lambda p: turn_.transposed() @ (V(*p) - origin)
-    for s, wrist, pole in ((1, V(2.5, -2.7, -11.4), (1.3, -0.8, -0.6)), (-1, V(-3.7, -3.4, fore - 4.4), (-1, -1.4, 0.1))):
+    for s, wrist, pole in ((1, V(2.2, -2.6, -12.2) if shield else V(2.5, -2.7, -11.4), (1.3, -0.8, -0.6)), (-1, V(-3.7, -3.4, fore - 4.4), (-1, -1.4, 0.1))):
         shoulder, wrist = put((s * 7.3, 55.7, -0.6)), origin + turn_ @ wrist
+        if shield and s < 0:
+            wrist = V(*shield[1]) + V(-1.9, -0.9, -5.2)
         arms[s] = shoulder, reach(shoulder, wrist, 12, 10.5, pole), wrist
         print("ARM", s, "reach", round((wrist - shoulder).length, 1), "of 22")
     print("MUZZLE", name, tuple(round(c, 1) for c in origin + along * end))
     beyond = lambda s: back(arms[s][2].lerp(arms[s][1], 1.25))
     living = dict(sleeve=None, rotten=False, skin="living")
-    hands = Hand((0, -1.35, -7.2), (0, -0.26, -1), (1, 0.35, 0), (0, -1, 0), (0.85, 0.95), back(arms[1][2]), beyond(1), sweep=(215, 240, 240, 230), start=54,
-                 index=[(1.45, -1.3, -5.5), (1.45, -1.75, -4.5), (0.95, -2.1, -3.6), (0.3, -2.2, -3.1)], thumb=(-55, -165), thumb_rise=0.9, scale=0.94).build(name + " right", **living)
-    hands += Hand((0, -1.0 if hold else -0.8, fore), (0, 0, -1), (-0.55, -0.85, 0), (0.85, -0.55, 0), (1.05, 1.05), back(arms[-1][2]), beyond(-1), sweep=(155, 160, 160, 155), start=42, thumb=(-60, -128), thumb_rise=0.4, scale=0.94).build(name + " left", **living)
-    for o in hands:
+    if shield:
+        at = V(*shield[1])
+        carried = [moved(o, by=at) for o in shield[0]()] + Hand(at, (0, -1, 0), (-1, 0, -0.35), (0, 0, 1), (0.72, 0.72), arms[-1][2], arms[-1][2].lerp(arms[-1][1], 1.25), sweep=(205, 210, 212, 205), start=50, thumb=(-55, -140), thumb_rise=0.9, scale=0.94).build(name + " left", **living)
+        hands = Hand((0, -2.5, -7.4), (0, -1, -0.24), (1, 0, -0.75), (0, 0, 1), (0.6, 0.95), back(arms[1][2]), beyond(1), sweep=(200, 215, 215, 210), start=54,
+                     index=[(1.3, -1.4, -6.6), (1.35, -1.45, -5.4), (0.9, -1.5, -4.4), (0.2, -1.5, -4.2)], thumb=(-55, -150), thumb_rise=0.9, scale=0.94).build(name + " right", **living)
+    else:
+        carried, hands = [], two_hands(name, arms, back, beyond, fore, hold, living)
+    for o in (*hands, *(q for q in carried if len(q.data.polygons) > 3600)):
         thin(o, 3600)
-    held = bind(fixed([place_(o) for o in (*parts, *hands)]), "Chest")
+    held = bind(fixed([place_(o) for o in (*parts, *hands)] + carried), "Chest")
 
     # What it all hangs on, then the jacket: closed up the front.
     vest, doctor = coat == "oilskin", coat == "whitecoat"
@@ -202,7 +216,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
     legs = Lump().add(egg(put((0, 37.5, -0.4)), (6.2, 4.5, 4.4)))
     for s in (-1, 1):
         legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 2.3), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 2.3, 1.9), 0.6)
-    cloth = "oilskin" if vest else "scrubs" if doctor else "denim"
+    cloth = cloth or ("oilskin" if vest else "scrubs" if doctor else "denim")
     shins = legs.mesh((-11, 2, -7), (11, 43, 7), 0.4, cloth)
     trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, cloth, grow=0.5)
     waist = put((0, 41.2, 0)).y
@@ -255,13 +269,23 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
             for y in ((49.4, 45.2) if on is top else (39.4,)):
                 for x in (-2.6, 2.9):
                     a, b = laid([put((x, y, 9 + belly))], on, 0.42)[0], laid([put((x, y, 9 + belly))], on, 0.62)[0]
-                    lapels.append(turned(a, b, [(0, 0.55), (0.12, 0.55), (0.2, 0.42)], "bone" if doctor else "brass", 14))
+                    lapels.append(turned(a, b, [(0, 0.55), (0.12, 0.55), (0.2, 0.42)], "bone" if doctor else "steel" if coat == "tunic" else "brass", 14))
         for o in lapels:
             weigh(o, on_trunk)
         worn += lapels
         rows = [[ring_((57.0 + u_, 2.75, 2.8, 2.65, -0.8), math.tau * k / 60, o + 0.05 * math.sin(k * math.tau / 2.4)) for k in range(61)] for u_, o in ((0, 0.4), (1.2, 0.12), (2.3, 0.1), (2.9, 0.18), (3.0, 0.4), (2.4, 0.62), (1.3, 0.72))]
-        collars.append(sewn(sheet(rows, "scrubs" if doctor else "jersey"), 0.12, 1500))
+        collars.append(sewn(sheet(rows, neck or ("scrubs" if doctor else "jersey")), 0.12, 1500))
     up_top += bind(neckwear(collars), "Chest")
+
+    if belt:
+        girdle = lambda y, out, a: put(ring_((y, 7.3 + belly, 5.7 + 1.75 * belly, 5.7, -0.5), a, out))
+        strap = [panel(tube([girdle(41.0, 0.5, math.tau * k / 60) for k in range(61)], [(0.14, 1.0)] * 61, "leather", exact=6), 60)]
+        for a, what in belt:
+            at = girdle(41.0, 0.9, a)
+            strap += [moved(moved(o, rot=ry(math.degrees(a))), by=at) for o in what()]
+        for o in strap:
+            weigh(o, on_trunk)
+        worn += strap
 
     def on_top(q, p):
         w = on_trunk(q)
@@ -276,7 +300,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=()):
     for o in (under, bare, shins):
         bpy.data.objects.remove(o)
     skin, skull = face(**look)
-    skin += [] if vest else scrubbed(skull) if doctor else cap(skull) + beard(skull)
+    skin += hat(skull) if hat else [] if vest else scrubbed(skull) if doctor else cap(skull) + beard(skull)
     assemble(name, [*fixed(worn), *feet, *skin, *up_top, *held], shape, [(put(p) if y else V(*p), r, much) for p, y, r, much in spilt], stand, real=True)
 
 

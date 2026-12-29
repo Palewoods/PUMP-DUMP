@@ -11,7 +11,7 @@ namespace PumpDump
 
         const int MaxSplats = 220, MaxHoles = 120, MaxDebris = 90, MaxNails = 80;
 
-        ParticleSystem puffs, drops, bursts, sprays, sparks, explosions;
+        ParticleSystem puffs, drops, bursts, sprays, sparks, explosions, flames;
         readonly List<Light> lights = new();
         readonly List<(Light light, float left, float time, float power)> flashes = new();
         readonly List<(LineRenderer line, float left)> tracers = new();
@@ -32,6 +32,7 @@ namespace PumpDump
             bursts = Particles("Bursts", kit.burst, 5, 2, 0.8f, 1);
             sprays = Particles("Sprays", kit.spray, 4, 1, 1, 1);
             explosions = Particles("Explosions", kit.explosion, 4, 4, 1, 1);
+            flames = Particles("Flames", kit.flame, 4, 2, 0.8f, 1);
             drops = Particles("Drops", kit.drop, 4, 1, 1, 0.4f, flying: true);
             sparks = Particles("Sparks", kit.tracer, 1, 1, 1, 0.25f, flying: true);
             quad = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
@@ -122,6 +123,10 @@ namespace PumpDump
 
         public void Smoke(Vector3 at, float size = 14) =>
             Emit(puffs, at, Vector3.up * 18 + Random.insideUnitSphere * 10, size * 1.4f, 0.6f, new Color(0.6f, 0.55f, 0.53f), Lean);
+
+        /// One lick of it.
+        public void Fire(Vector3 at, float size, float life) =>
+            Emit(flames, at + Vector3.up * size * 0.3f, Vector3.up * 40 + Random.insideUnitSphere * 10, size, life, Color.white, Lean * 0.5f);
 
         /// A wet burst, drops thrown along `direction`, and splats on whatever's behind.
         public void Blood(Vector3 at, Vector3 direction, int amount)

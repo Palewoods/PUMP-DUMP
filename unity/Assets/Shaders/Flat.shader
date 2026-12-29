@@ -9,7 +9,7 @@ Shader "PumpDump/Flat"
         [Enum(UnityEngine.Rendering.BlendMode)] _SrcBlend("Source blend", Float) = 5
         [Enum(UnityEngine.Rendering.BlendMode)] _DstBlend("Destination blend", Float) = 10
         [Toggle] _ZWrite("Write depth", Float) = 0
-        [Toggle] _Fade("Fog fades it out (for added light)", Float) = 0
+        _Fade("0: fogged, 1: fog fades it out (for added light), 2: no fog", Float) = 0
     }
     SubShader
     {
@@ -55,7 +55,7 @@ Shader "PumpDump/Flat"
                 half4 c = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv) * i.colour * _BaseColor;
                 c.a = saturate(c.a); // colours over 1 are for brightness; more than solid would turn what's behind inside out
                 clip(c.a - _Cutoff);
-                c.rgb = _Fade > 0.5 ? c.rgb * ComputeFogIntensity(i.fog) : MixFog(c.rgb, i.fog);
+                if (_Fade < 1.5) c.rgb = _Fade > 0.5 ? c.rgb * ComputeFogIntensity(i.fog) : MixFog(c.rgb, i.fog);
                 return c;
             }
             ENDHLSL

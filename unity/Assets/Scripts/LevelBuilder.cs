@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Ballast, Brick, Cabin, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Paving, Planks, Plates, Roof, Count }
+    public enum Surface { Asphalt, Ballast, Brick, Cabin, Carpet, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Marble, Paving, Planks, Plates, Roof, Slabs, Tiles, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.
@@ -39,6 +39,19 @@ namespace PumpDump
             for (var i = 0; i < patches.Length; i++) patches[i] = new Patch();
         }
 
+        /// Pieces of the level that come and go by themselves, each under an object of its own.
+        public readonly List<LevelBuilder> parts = new();
+
+        /// The start of one, to be built like the rest and found by its name later.
+        public LevelBuilder Part(string name)
+        {
+            var go = new GameObject(name).transform;
+            go.SetParent(root, false);
+            var part = new LevelBuilder(go) { along = along };
+            parts.Add(part);
+            return part;
+        }
+
         public static Vector3 V(float x, float y, float z) => new(x, y, -z);
 
         /// How much further ahead everything is put than it says: a stretch of a level drawn in one place can stand in another.
@@ -53,7 +66,7 @@ namespace PumpDump
         public void Solid(Vector3 a, Vector3 b, bool metal = false) => Collide((a + b) / 2, Abs(b - a), Quaternion.identity, metal);
 
         /// Bullets ring on metal and chip the rest: they go by the name.
-        void Collide(Vector3 middle, Vector3 size, Quaternion turn, bool metal = false)
+        public void Collide(Vector3 middle, Vector3 size, Quaternion turn, bool metal = false)
         {
             var go = new GameObject(metal ? "Metal" : "Box") { layer = World.Layer };
             go.transform.SetParent(solid, false);
@@ -246,16 +259,19 @@ namespace PumpDump
 
         /// A sloping slab whose top runs straight from `low` to `high`. The low end carries on a little way
         /// down, so there's no lip where it meets the ground.
-        public void Slope(Vector3 low, Vector3 high, float width, Surface surface)
+        public void Slope(Vector3 low, Vector3 high, float width, Surface surface) => Slope(low, high, width, surface, 16, true);
+
+        /// The same, `thick`; or only something to bump into, if a model shows it.
+        public void Slope(Vector3 low, Vector3 high, float width, Surface surface, float thick, bool seen)
         {
-            const float Thickness = 16, Sunk = 32;
+            const float Sunk = 32;
             var along = (high - low).normalized;
             low -= along * Sunk;
             var turn = Quaternion.LookRotation(along, Vector3.up);
-            var middle = (low + high) / 2 - turn * Vector3.up * (Thickness / 2);
-            var size = new Vector3(width, Thickness, Vector3.Distance(low, high));
+            var middle = (low + high) / 2 - turn * Vector3.up * (thick / 2);
+            var size = new Vector3(width, thick, Vector3.Distance(low, high));
             Collide(middle, size, turn);
-            Faces(middle, size / 2, turn, surface, surface, false);
+            if (seen) Faces(middle, size / 2, turn, surface, surface, false);
         }
 
         /// A ramp rising ahead from the floor at `z`, with a platform at the top.
@@ -555,6 +571,7 @@ namespace PumpDump
             for (var i = 0; i < patches.Length; i++) Show(((Surface)i).ToString(), patches[i], Kit.I.Picture(((Surface)i).ToString()), ShadowCastingMode.TwoSided);
             Show("Shade", shade, Kit.I.shade, ShadowCastingMode.Off);
             Show("Tufts", tufts, Kit.I.tuft, ShadowCastingMode.Off);
+            foreach (var part in parts) part.Finish();
             Physics.SyncTransforms();
         }
 

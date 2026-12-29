@@ -12,6 +12,21 @@ namespace PumpDump
         /// Seconds the monitor takes to draw across.
         const float SweepTime = 2.4f;
 
+        /// What he says, white on a black strip: behind it there's him, and white wall.
+        static void Ask(string question, float heard)
+        {
+            var lines = Paint.Wrap(question, "Ink", (int)Paint.Width - 80);
+            const int tall = 34;
+            var (middle, top) = (Mathf.Round(Paint.Width / 2), Paint.Height - 36 - lines.Count * tall);
+            foreach (var line in lines)
+            {
+                var wide = Paint.Measure(line, "Ink") + 20;
+                Paint.Fill(middle - Mathf.Round(wide / 2), top, wide, tall, new Color(0.02f, 0.02f, 0.025f, heard));
+                Paint.Text(line, middle, top + 4, "Ink", new Color(0.96f, 0.96f, 0.96f, heard), 0.5f);
+                top += tall;
+            }
+        }
+
         void OnGUI()
         {
             if (Event.current.type != EventType.Repaint) return;
@@ -21,6 +36,12 @@ namespace PumpDump
             {
                 Paint.Middle();
                 game.Menu.Draw();
+                return;
+            }
+            if (game.Unarmed) // in the white house there's nothing between you and it
+            {
+                if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
+                if (game.House && game.House.Asking != null) Ask(game.House.Asking, game.House.Heard);
                 return;
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
@@ -39,6 +60,7 @@ namespace PumpDump
             Monitor(game, low);
             if (game.Weapons.current != WeaponKind.Knife) Rounds(game);
             Left(game);
+            if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
             Words(game, low);
         }
 
@@ -145,6 +167,7 @@ namespace PumpDump
                 Say(game.Left > 0 ? "GET OUT ALIVE" : game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
+            if (game.City && game.City.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {

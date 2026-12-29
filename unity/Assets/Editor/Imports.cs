@@ -7,7 +7,7 @@ namespace PumpDump.EditorTools
     class Imports : AssetPostprocessor
     {
         // Bump it when these rules change, to bring everything in again.
-        public override uint GetVersion() => 10;
+        public override uint GetVersion() => 11;
 
         void OnPreprocessTexture()
         {
@@ -65,11 +65,28 @@ namespace PumpDump.EditorTools
             m.importCameras = m.importLights = false;
             m.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             // With no rig at all, people and the heart come in as plain meshes that can't bend.
-            var soft = System.Text.RegularExpressions.Regex.IsMatch(assetPath, "/(Hunter.|Devout.|Sailor|Deckhand|Medic|Morrow|Zombie|Heart)[.]fbx$");
+            var soft = System.Text.RegularExpressions.Regex.IsMatch(assetPath, "/(Hunter.|Devout.|Sailor|Deckhand|Medic|Constable|Riot|Inspector|Commuter.|Morrow|Zombie|Heart)[.]fbx$");
             m.animationType = soft ? ModelImporterAnimationType.Generic : ModelImporterAnimationType.None;
             m.avatarSetup = ModelImporterAvatarSetup.NoAvatar;
             m.globalScale = 1;
             m.useFileScale = true;
+        }
+    }
+}
+
+namespace PumpDump.EditorTools
+{
+    /// Thinner versions of every model for further off; the engine picks by how much of the difference would show.
+    /// People are tens of thousands of triangles each, and a street has seventy of them. On its own, so changing
+    /// it doesn't bring all the pictures in again.
+    class Thinning : AssetPostprocessor
+    {
+        public override uint GetVersion() => 1;
+
+        void OnPreprocessModel()
+        {
+            // Not what you hold: that's never far off.
+            if (assetPath.StartsWith("Assets/Models/") && !System.IO.File.Exists(System.IO.Path.ChangeExtension(assetPath, ".json"))) ((ModelImporter)assetImporter).generateMeshLods = true;
         }
     }
 }
