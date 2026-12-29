@@ -171,8 +171,9 @@ drawn and recorded by us: none of its pictures or sound.
   Handwriting on the walls praises small victories, one a room: a bed and an alarm clock, a treadmill, a desk with a
   half-finished black scribble of somebody. All that's left to hear is your own heart, and something moving downstairs.
 - The door behind you is gone. The only way on is the stairs down, where the writing tells you to ignore the noises.
-- The basement is white and empty, except for a thin black figure with a wide, flat, horned head, standing in the corner. The picture
-  tears, and the white turns to grey film grain. It turns round. It's nearer. Then it's all you can see: a black shape and two small eyes.
+- The basement is white and empty, except for a thin figure with a wide, flat, horned head, standing in the corner: a model that looks
+  scribbled in black pencil. It does nothing until you go close. Then it's right up in your face, two small eyes in the scribble.
+  It stays a drawing throughout: no change to grey, realistic film as in the episode.
 - It whispers its questions, slowly, with long gaps: whether you know what day it is, when you last went outside, when you last saw
   your friends, and your family. You can't answer. You've been dead for some of that.
 - Black. You're thrown out on the pavement, the house is a brick wall, and a secret weapon lies where the step was (still to be chosen).
