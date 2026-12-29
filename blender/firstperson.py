@@ -398,7 +398,7 @@ def knife(name="Knife"):
 
 def heart():
     objs = load("Heart")
-    base = place((-0.6, -3.1, 11), turn(4, 5, 2))
+    base = place((-0.6, -3.6, 14), turn(4, 5, 2))
     write("Heart", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[])
     keys = [o.data.shape_keys.key_blocks for o in objs.values()]
     look("Heart", objs, [(base, {}, ())])

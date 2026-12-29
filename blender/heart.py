@@ -19,6 +19,43 @@ def morph(obj, name, fn):
         key.data[i].co = B(fn(V(-v.co.x, v.co.z, -v.co.y)))
 
 
+class Clasp(Hand):
+    """A hand that lies on whatever shape it holds, instead of round an oval. `skins`: that shape at rest and wrung."""
+
+    def hold(self, *skins):
+        self.skins, self.found = skins, {}
+        return self
+
+    def reach(self, which, turn, along):
+        """How far the surface is from the middle of the grip."""
+        key = which, round(turn / 6), round(along / 0.15)
+        if key not in self.found:
+            t = math.radians(key[1] * 6)
+            way = self.e1 * math.cos(t) + self.e2 * math.sin(t)
+            hit = self.skins[which].ray_cast(B(self.c + self.a * key[2] * 0.15 + way * 6), -B(way), 6)
+            self.found[key] = 6 - hit[3] if hit[0] else 0
+        return self.found[key]
+
+    def at(self, degrees, out, along, grip=0.0):
+        near = [(degrees + d, along + y) for d in (-12, 0, 12) for y in (-0.25, 0, 0.25)]
+        rest, wrung = (sum(min(1.62, max(0.45, self.reach(which, *n))) for n in near) / len(near) for which in (0, 1))
+        t = math.radians(degrees)
+        return self.c + (self.e1 * math.cos(t) + self.e2 * math.sin(t)) * (lerp(rest, wrung, grip) + out) + self.a * along
+
+
+def pressed(p, axis, digits, sink):
+    """A point of the muscle, pushed in by any finger lying on it."""
+    for pts, radii in digits:
+        for k in range(len(pts) - 1):
+            seg = pts[k + 1] - pts[k]
+            t = max(0, min(1, (p - pts[k]).dot(seg) / seg.length_squared))
+            d, r = (p - pts[k].lerp(pts[k + 1], t)).length, lerp(radii[k], radii[k + 1], t)
+            if d < r * 1.7:
+                into = axis(p.y) - p
+                p = p + into.normalized() * min(sink * (1 - (d / (r * 1.7)) ** 2), into.length * 0.5)
+    return p
+
+
 def spline(points, n=6):
     """Smoothly through every point."""
     p = [V(*q) for q in points]
@@ -135,8 +172,7 @@ def heart():
 
     def squeeze(p):
         w = smooth(1.2, 0.1, p.y)
-        dent = 1 - 0.1 * math.cos(p.y * 6.5) * w  # finger-shaped dents
-        q = towards_axis(p, w, 0.68 * dent, 0.7 * dent)
+        q = towards_axis(p, w, 0.7, 0.72) + V(-0.05, 0, 0.3) * w  # crushed back against the palm
         q.y += -0.3 * smooth(-0.5, -2.5, p.y) + 0.16 * smooth(0.5, 1.6, p.y)
         up = smooth(0.4, 0.9, p.y) * smooth(2.0, 1.4, p.y)
         return V(q.x * (1 + 0.1 * up), q.y, q.z * (1 + 0.1 * up))
@@ -145,22 +181,32 @@ def heart():
         w = smooth(1.2, -2.3, p.y)
         return V(p.x * (1 + 0.1 * w) + 0.2 * w, p.y * 0.93 - 0.12 * w, p.z * (1 - 0.07 * w))
 
+    grip = Clasp((0.3, -0.8, 0), (0.24, -1, 0.06), (-0.2, -0.12, 1), (1, 0, 0.2), (1.32, 1.5), (-3.1, -2.7, 2.7), (-10.8, -10.8, -5.6), sweep=(166, 176, 184, 186), start=40,
+                 thumb=(-48, -142), thumb_rise=1.4, scale=0.98, spread=-0.035)
+    bare = [V(-v.co.x, v.co.z, -v.co.y) for v in body.data.vertices]
+    faces = [tuple(q.vertices) for q in body.data.polygons]
+    grip.hold(*(BVHTree.FromPolygons([B(p) for p in shape], faces) for shape in (bare, [squeeze(p) for p in bare])))
+    loose, tight = grip.digits(), grip.digits(1)
+    wring = squeeze
+    squeeze = lambda p: pressed(wring(p), axis, tight, 0.22)
+    for v, p in zip(body.data.vertices, bare):
+        v.co = B(pressed(p, axis, loose, 0.1))
+    body.data.update()
+
     for name, fn in (("Ventricles", ventricles), ("Atria", atria), ("Vessels", vessels), ("Squeeze", squeeze), ("Sag", sag)):
         morph(body, name, fn)
 
-    grip = Hand((0.2, -0.9, 0), (0.25, -1, 0.1), (-0.5, -0.45, 1), (1, 0, 0.35), (1.32, 1.5), (-3.2, -3.2, 2.9), (-10.8, -10.8, -5.6), sweep=(122, 128, 124, 112), start=24,
-                thumb=(-50, -128), thumb_rise=1.7, scale=0.98, spread=0.05)
     hand = join(grip.build("heart hand", 3600, torn=True), "HeartHand")
-    grip.shape_key(hand, "Squeeze", grip.digits(0.38), grip.digits())
+    grip.shape_key(hand, "Squeeze", tight, loose)
 
     objs = [body, hand]
-    hand.location.x += 300  # or its shadow is baked into the heart, and the heart's into it
+    hand.location.x += 260  # or its shadow is baked into the heart, and the heart's into it
     bake(objs, os.path.join(MODELS, "Heart"), 2048, 0.06, 0.75, [], real=True)
-    hand.location.x -= 300
+    hand.location.x -= 260
     preview("Heart", objs, (("eye", (-2.5, -4.5, 14), 1), (0.3, 0.45, -1, 0.42), (-1, 0.3, -0.5, 0.42)))
     for o in objs:
         o.data.shape_keys.key_blocks["Squeeze"].value = 1
-    preview("HeartSqueezed", objs, ((0.3, 0.45, -1, 0.42), (0.9, 0.3, -0.7, 0.42)))
+    preview("HeartSqueezed", objs, ((0.3, 0.45, -1, 0.42), (0.9, 0.3, -0.7, 0.42), (-1, 0.3, -0.5, 0.42)))
     for o in objs:
         o.data.shape_keys.key_blocks["Squeeze"].value = 0
     export(objs, "Heart")

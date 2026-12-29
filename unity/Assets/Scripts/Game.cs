@@ -337,7 +337,7 @@ namespace PumpDump
             {
                 var target = Target.All[i];
                 if (target.Alive && Vector3.Distance(middle, target.Nearest(middle)) <= radius)
-                    target.Damage(Upgrades.PulseDamage(Kit.I.heart), (target.Middle - middle).normalized, false);
+                    target.Damage(Upgrades.PulseDamage(Kit.I.heart), (target.Middle - middle).normalized, Wound.Shot);
             }
             Fx.I.Pulse(Player.State.position, radius);
             Player.Shake(0.5f);

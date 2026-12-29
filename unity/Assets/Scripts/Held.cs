@@ -67,7 +67,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Heart", new Vector3(-3.7f, 1.6f, 1.2f)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Heart", new Vector3(-8.2f, 1.4f, 2.5f)),
         };
 
         static readonly Dictionary<string, Poses> read = new();

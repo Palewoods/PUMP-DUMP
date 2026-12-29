@@ -94,6 +94,20 @@ namespace PumpDump
         }
 
         [Test]
+        public void Nobody_wanders_into_somebody_elses_level()
+        {
+            foreach (var look in Levels.All[Levels.Forest].looks) Assert.GreaterOrEqual(look, 8, "only the staff were invited to the forest");
+            foreach (var level in Levels.All[1..]) Assert.IsNotNull(level.looks, $"{level.name} has everybody in it");
+        }
+
+        /// A fair fight: at no heart rate does one stab drop someone who's stabbing back.
+        [Test]
+        public void One_stab_is_never_enough()
+        {
+            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.knife.damage * tier.damage, Hunter.Full / 1.5f, tier.name);
+        }
+
+        [Test]
         public void Guns_are_yours_from_the_level_after_you_find_them()
         {
             for (var gun = WeaponKind.Revolver; gun <= WeaponKind.Launcher; gun++)

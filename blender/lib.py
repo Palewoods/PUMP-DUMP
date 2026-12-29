@@ -732,6 +732,7 @@ class Hand:
     round it. `size`: the grip's half-thickness (towards the palm, towards `over`).
     `wrist`, `elbow`: where the arm goes.
     """
+    dead = True  # skin on bone; build() clears it for the living
 
     def __init__(self, centre, axis, palm, over, size, wrist, elbow, sweep=(215, 225, 225, 215), start=55,
                  index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, spread=0.0, knuckles=0.4):
@@ -758,8 +759,8 @@ class Hand:
         s = self.scale
         out = []
         for i in range(4):
-            along = (1.5 - i) * -1.12 * s
-            thick = (0.385, 0.405, 0.385, 0.335)[i] * s
+            along = (1.5 - i) * (-0.9 if self.dead else -1.12) * s
+            thick = ((0.25, 0.262, 0.25, 0.215) if self.dead else (0.385, 0.405, 0.385, 0.335))[i] * s
             if i == 0 and self.index:
                 pts = [V(*p) for p in self.index]
             else:  # straight bones round a curve would cut through it: push the joints out until they lie on it
@@ -769,9 +770,9 @@ class Hand:
                 sag = [(on((d + e) / 2) - (p + q) / 2).length for d, e, p, q in zip(turns, turns[1:], pts, pts[1:])]
                 push = (sag[0] * 0.8, max(sag[0], sag[1]) * 0.95, max(sag[1], sag[2]) * 0.95, 0)
                 pts = [on(d, m, f) for d, m, f in zip(turns, push, (0, 0.4, 0.73, 1))]
-            out.append((pts, [thick * f for f in (1.16, 1.1, 1.0, 0.84)][:len(pts)]))
-        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), (0.55, 0.6, 0.5, 0.42)[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
-        out.append((pts, [0.64 * s, 0.48 * s, 0.47 * s, 0.4 * s]))
+            out.append((pts, [thick * f for f in ((1.2, 1.12, 1.0, 0.76) if self.dead else (1.16, 1.1, 1.0, 0.84))][:len(pts)]))
+        pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), ((0.44, 0.42, 0.32, 0.26) if self.dead else (0.55, 0.6, 0.5, 0.42))[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
+        out.append((pts, [r * s for r in ((0.46, 0.33, 0.31, 0.25) if self.dead else (0.64, 0.48, 0.47, 0.4))]))
         return out
 
     def finger(self, pts, radii, skin, fine=True, tip=True):
@@ -782,8 +783,8 @@ class Hand:
             p, q, a, b = pts[k], pts[k + 1], radii[k], radii[k + 1]
             m = (a + b) / 2
             rows += [(p, a * 1.12, 0.12 * a), (p.lerp(q, 0.13), a * 1.02, 0.08 * a), (p.lerp(q, 0.3), lerp(a, m, 0.6) * 0.86, 0), (p.lerp(q, 0.55), m * 0.82, -0.03 * m), (p.lerp(q, 0.8), lerp(m, b, 0.6) * 0.88, 0), (p.lerp(q, 0.92), b * 1.04, 0.07 * b)]
-            n = k * 6
-            rows[n:] = [(at, lerp(m, r, self.knuckles), rise * self.knuckles) for at, r, rise in rows[n:]]
+            n, knob = k * 6, self.knuckles * (1.5 if self.dead else 1)  # no flesh left to hide the joints
+            rows[n:] = [(at, lerp(m, r, knob), rise * knob) for at, r, rise in rows[n:]]
         ahead, r = (pts[-1] - pts[-2]).normalized(), radii[-1]
         rows += [(pts[-1], r, 0)] + ([(pts[-1] + ahead * r * 0.5, r * 0.86, 0), (pts[-1] + ahead * r * 0.85, r * 0.5, 0)] if tip else [])
         rings, n = [], 12 if fine else 7
@@ -801,17 +802,19 @@ class Hand:
         """[hand, extras...]: a palm with knuckles and tendons, five separate digits, nails, and the arm it's on. The
         dead one is skin on bone all the way up; `bare` wears one finger to the bone, and `torn` leaves a raw hole in the forearm."""
         s = self.scale
+        self.dead = rotten
+        lean, cord = (0.82, 0.13) if rotten else (1, 0.21)  # how much of the palm is left, and how thick its cords are
         fine = (tris or 0) > 1500
         digits = self.digits()
         # Rounded all the way across: a palm built from corners stays a box however much it's smoothed.
-        lumps = [tube([self.at(q, (0.05 + thick) / 2 * s, -0.05 * s) for q, thick, _ in PALM], [(wide * s, (thick - 0.05) / 2 * s) for _, thick, wide in PALM], skin, up=self.e1, exact=18)]
-        lumps += [_round(self.at(-50, 0.48 * s, q * 0.8 * s), 0.54 * s, skin) for q in (-1, 1)]  # the two pads of the heel
+        lumps = [tube([self.at(q, (0.05 + thick) / 2 * s, -0.05 * s) for q, thick, _ in PALM], [(wide * lean * s, (thick * lean - 0.05) / 2 * s) for _, thick, wide in PALM], skin, up=self.e1, exact=18)]
+        lumps += [_round(self.at(-50, 0.48 * lean * s, q * 0.8 * lean * s), 0.54 * lean * s, skin) for q in (-1, 1)]  # the two pads of the heel
         heel = self.at(-24, 0.62 * s, 0.3 * s)
         d = self.elbow - self.wrist
         way = d.normalized()
         far = 0.8 if sleeve and rotten else 0.4
         on = lambda t: self.wrist + d * t
-        lumps.append(tube([self.at(0, 0.5 * s, 0), heel.lerp(self.wrist, 0.45), on(0), on(0.1), on(0.24), on(0.42), on(0.6), on(far)], [(q * s, w * s) for q, w in ((1.45, 0.72), (1.1, 0.78), (0.92, 0.7), (0.9, 0.7), (1.02, 0.86), (1.3, 1.1), (1.4, 1.2), (1.3, 1.15))], skin, up=self.e1, exact=14))
+        lumps.append(tube([self.at(0, 0.5 * s, 0), heel.lerp(self.wrist, 0.45), on(0), on(0.1), on(0.24), on(0.42), on(0.6), on(far)], [(q * s, w * s) for q, w in ((1.45 * lean, 0.72 * lean), (1.1 * lean, 0.78 * lean), (0.92, 0.7), (0.9, 0.7), (1.02, 0.86), (1.3, 1.1), (1.4, 1.2), (1.3, 1.15))], skin, up=self.e1, exact=14))
         side, back = frame(way, self.e1)
         if rotten:  # nothing left between the two bones and the skin but the cords that work the fingers
             lumps += [_round(on(0.01) + side * q * 0.72 * s + back * 0.28 * s, 0.42 * s, skin) for q in (-1, 1)]
@@ -819,13 +822,13 @@ class Hand:
             lumps += [tube([heel.lerp(self.wrist, 0.5) + side * q * 0.3 * s - back * 0.5 * s, on(0.05) + side * q * 0.26 * s - back * 0.64 * s, on(0.3) + side * q * 0.34 * s - back * 0.86 * s], [0.13 * s, 0.17 * s, 0.12 * s], skin, exact=6) for q in (-1, 0, 1)]
         for pts, radii in digits[:4]:
             row = (pts[0] - self.c).dot(self.a)
-            lumps += [_round(pts[0], radii[0] * 1.3, skin), tube([pts[0], self.at(10, 1.02 * s, row * 0.8), self.at(-30, 0.84 * s, row * 0.45)], [radii[0] * 0.72, 0.21 * s, 0.17 * s], skin, exact=6)]
+            lumps += [_round(pts[0], radii[0] * 1.3, skin), tube([pts[0], self.at(10, 1.02 * s, row * 0.8), self.at(-30, 0.84 * s, row * 0.45)], [radii[0] * 0.72, cord * s, cord * 0.8 * s], skin, exact=6)]
         pts, radii = digits[4]  # the ball of the thumb belongs to the palm
-        lumps += [_round(pts[0], radii[0] * 1.25, skin), tube([self.at(-30, 0.45 * s, 0.4 * s), pts[0], pts[0].lerp(pts[1], 0.75)], [0.72 * s, radii[0] * 1.1, radii[1] * 0.98], skin, exact=8)]
+        lumps += [_round(pts[0], radii[0] * 1.25, skin), tube([self.at(-30, 0.45 * s, 0.4 * s), pts[0], pts[0].lerp(pts[1], 0.75)], [0.72 * lean * s, radii[0] * 1.1, radii[1] * 0.98], skin, exact=8)]
         # The fingers grow out of the palm in one skin. Laid on as separate pieces they look jointed, like an action figure's.
         whole = [i for i in range(4) if not (rotten and i == bare)] if fine else []
         lumps += [self.finger(*digits[i], skin, fine) for i in whole]
-        hand = fuse(lumps, name, (0.05 if fine else 0.075) * s, 9000 if fine else 420, 14 if fine else 1, skin)
+        hand = fuse(lumps, name, (0.05 if fine else 0.075) * s, 9000 if fine else 420, (6 if rotten else 14) if fine else 1, skin)
         panel(hand, 180)
         extras = []
         if torn:  # the skin's gone from the top of the forearm

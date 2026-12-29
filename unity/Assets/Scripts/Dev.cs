@@ -64,7 +64,7 @@ namespace PumpDump
                     case "upgrade": game.Upgrades.Take(new Upgrades.Offer { weapon = (WeaponKind)(int)N(1) }); break;
                     case "arm": for (var i = 0; i < 5; i++) game.Weapons.Take((WeaponKind)i); break;
                     case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;
-                    case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (Target.All[i] is Hunter) Target.All[i].Damage(999, Vector3.forward, N(1) > 0); break;
+                    case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (Target.All[i] is Hunter) Target.All[i].Damage(999, Vector3.forward, N(1) > 0 ? Wound.Blast : Wound.Blade); break;
                     case "say":
                         var s = game.Player.State;
                         Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} screen {game.Menu.Current} music {game.Music.Now}");

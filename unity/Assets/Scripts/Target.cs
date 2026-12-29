@@ -3,6 +3,9 @@ using UnityEngine;
 
 namespace PumpDump
 {
+    /// What did it. A blast takes people apart, and so does a hard enough shot; a blade leaves them whole.
+    public enum Wound { Shot, Blade, Blast }
+
     /// Anything you can hurt: an upright box, `half` its size. They don't block movement.
     public abstract class Target : MonoBehaviour
     {
@@ -15,8 +18,8 @@ namespace PumpDump
         public abstract Vector3 Feet { get; }
         public Vector3 Middle => Feet + Vector3.up * half.y;
 
-        /// `direction`: the way the shot was going. `violent`: blasts and blades take people apart.
-        public abstract void Damage(float amount, Vector3 direction, bool violent);
+        /// `direction`: the way the shot was going.
+        public abstract void Damage(float amount, Vector3 direction, Wound wound);
 
         protected virtual void OnEnable() => All.Add(this);
         protected virtual void OnDisable() => All.Remove(this);
@@ -47,7 +50,7 @@ namespace PumpDump
             dummy.skin = dummy.look.GetComponentInChildren<Renderer>().material;
         }
 
-        public override void Damage(float amount, Vector3 direction, bool violent)
+        public override void Damage(float amount, Vector3 direction, Wound wound)
         {
             if (!Alive) return;
             health -= amount;

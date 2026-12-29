@@ -170,7 +170,7 @@ namespace PumpDump
                 // The nearest point of it, so big things are easier to hit.
                 var to = target.Nearest(eye.position) - eye.position;
                 if (to.magnitude > knife.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > knife.arc / 2)) continue;
-                Damage(target, knife.damage * game.Boosts.damage, eye.forward, true);
+                Damage(target, knife.damage * game.Boosts.damage, eye.forward, Wound.Blade);
                 hit = true;
             }
             if (hit)
@@ -185,9 +185,9 @@ namespace PumpDump
             else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall)) Fx.I.Dust(wall.point, wall.normal, true);
         }
 
-        void Damage(Target target, float amount, Vector3 direction, bool violent)
+        void Damage(Target target, float amount, Vector3 direction, Wound wound)
         {
-            target.Damage(amount, direction, violent);
+            target.Damage(amount, direction, wound);
             sinceHit = 0;
             if (!target.Alive) sinceKill = 0;
         }
@@ -249,7 +249,7 @@ namespace PumpDump
                 Land(next, on);
                 Fx.I.Tracer(end, on, next.Middle);
             }
-            foreach (var hit in landed) Damage(hit.Key, hit.Value.damage, hit.Value.way, false);
+            foreach (var hit in landed) Damage(hit.Key, hit.Value.damage, hit.Value.way, Wound.Shot);
             if (landed.Count > 0) Sfx.Play("Hit");
             // Boomstick: every shot throws you backwards.
             if (current == WeaponKind.Shotgun && game.Upgrades.Has(current, 2)) game.Player.Shove(-eye.forward * Upgrades.BoomstickShove);

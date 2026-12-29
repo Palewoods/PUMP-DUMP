@@ -26,8 +26,8 @@ namespace PumpDump
         /// Where you start (feet), facing +Z, and where the exit pad's middle is.
         public Vector3 spawn;
         public Vector3? exit;
-        /// Who they are, as the kit lists them: 0-3 the firm's hunters (null for a mix), 4-6 neighbours, 7 the association, 8 and 9 the
-        /// staff in their robes: one with a knife, one with a clipboard, who runs.
+        /// Who they are, as the kit lists them: 0-3 the firm's hunters (butcher, soldier, docker, fisherman; null for a mix),
+        /// 4-6 neighbours, 7 the association, 8 and 9 the staff in their robes: one with a knife, one with a clipboard, who runs.
         public int[] looks;
         /// The way out is open from the start: nobody here has to die.
         public bool flee;
@@ -79,7 +79,7 @@ namespace PumpDump
                     V(Trail(-1000), 0, -1000), V(Trail(-1450) + 50, 0, -1450), V(Trail(-1850), 0, -1850), V(Trail(-2350) - 40, 0, -2350), V(Trail(-2350) + 60, 0, -2420), V(Trail(-3300), 0, -3300), V(Trail(-3750) + 40, 0, -3750),
                     V(-200, 0, -4500), V(260, 0, -4800), V(-20, 0, -5250), V(-430, 102, -5000), V(150, 0, -4950), V(-190, 0, -6250), V(230, 0, -6300), V(40, 0, -6150),
                 },
-                looks = new[] { 8, 9, 8, 9, 9, 8, 9, 8, 9, 8, 9, 8, 8, 8, 8, 9, 0, 1, 2, 3, 8, 0, 2, 9 },
+                looks = new[] { 8, 9, 8, 9, 9, 8, 9, 8, 9, 8, 9, 8, 8, 8, 8, 9, 8, 8, 9, 8, 8, 8, 8, 9 },
                 mood = new Mood
                 {
                     fog = new(0.06f, 0.085f, 0.12f), top = new(0.012f, 0.018f, 0.045f), cloud = new(0.12f, 0.16f, 0.25f), sun = new(0.55f, 0.7f, 1), sunPower = 1.1f, sunWay = V(-0.45f, -0.9f, 0.4f),
@@ -114,6 +114,7 @@ namespace PumpDump
                     V(-950, 0, -1400), V(950, 0, -1800), V(0, 0, -2400), V(-1250, 204, -2700), V(-400, 0, -4300),
                     V(300, 0, -4600), V(0, 444, -4400), V(1300, 64, -4000), V(-600, 0, -5950), V(900, 0, -5950),
                 },
+                looks = new[] { 2, 3, 2, 2, 3, 2, 3, 2, 2, 3 },
                 guns = new[] { (WeaponKind.Revolver, V(0, 0, 400)) },
                 mood = new Mood
                 {
@@ -131,6 +132,7 @@ namespace PumpDump
                     V(0, 0, -1300), V(-150, 0, -2400), V(150, 0, -4600), V(-1000, 390, -1000), V(-1000, 670, -3200),
                     V(-900, 810, -4300), V(1000, 430, -200), V(1000, 710, -3000), V(1000, 610, -6200), V(-1200, 950, -5400),
                 },
+                looks = new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 },
                 guns = new[] { (WeaponKind.Rifle, V(-1000, WestRoofs[1].height + 10, -900)) },
                 mood = new Mood
                 {
@@ -148,6 +150,7 @@ namespace PumpDump
                     V(-1100, 0, -900), V(1100, 0, -900), V(0, 0, -700), V(-500, -PitDepth, -2600), V(500, -PitDepth, -1700), V(-300, -PitDepth, -2900),
                     V(-1640, Catwalk, -2200), V(1640, Catwalk, -2800), V(0, Catwalk, -3680), V(-600, 0, -4300), V(600, 0, -4600), V(0, 0, -4950),
                 },
+                looks = new[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
                 guns = new[] { (WeaponKind.Launcher, V(0, 0, -1080)) },
                 mood = new Mood
                 {

@@ -37,11 +37,11 @@ namespace PumpDump
         public LauncherTuning Copy() => (LauncherTuning)MemberwiseClone();
     }
 
-    /// Edit Assets/Data/Weapons in the inspector, even while playing. Hunters have 120 health.
+    /// Edit Assets/Data/Weapons in the inspector, even while playing. Hunters and the staff with knives have 120 health.
     [CreateAssetMenu(menuName = "PUMP&DUMP/Weapons tuning")]
     public class WeaponsTuning : ScriptableObject
     {
-        public MeleeTuning knife = new() { damage = 70, reach = 130, arc = 80, interval = 0.42f };
+        public MeleeTuning knife = new() { damage = 35, reach = 130, arc = 80, interval = 0.42f };
         public GunTuning revolver = new() { magazine = 6, interval = 0.3f, reloadTime = 1.4f, damage = 65, range = 9000 };
         public GunTuning shotgun = new() { magazine = 2, interval = 0.22f, reloadTime = 1.15f, pellets = 12, spread = 5.5f, damage = 12, range = 6000 };
         public GunTuning rifle = new() { magazine = 50, automatic = true, interval = 0.075f, reloadTime = 2, spread = 2.2f, damage = 12, range = 7000 };

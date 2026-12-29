@@ -8,12 +8,14 @@ namespace PumpDump
     /// pathfinding: they head straight for where they last saw you and hop when stuck.
     public class Hunter : Target
     {
-        const float Full = 120, RespawnTime = 10;
+        public const float Full = 120;
+        /// Neighbours, and the staff who only take the minutes.
+        const float Soft = 70, RespawnTime = 10;
         const float SightRange = 3500, KeepAway = 900, TooClose = 350;
         const float AttackCooldown = 1.8f, Windup = 0.55f, StrafeTime = 1.6f;
         /// How much they lead a moving target: 0 where you are, 1 where you'll be.
         const float Lead = 0.5f;
-        /// One hit this hard, or any violent death, and they come apart.
+        /// One shot this hard, or any blast that kills, and they come apart.
         const float GibDamage = 110;
         static readonly Vector3 Eye = new(0, 64, 0);
         /// Butcher, soldier, docker, fisherman: where his gun ends (as in blender/characters.py), and how he stands.
@@ -31,7 +33,7 @@ namespace PumpDump
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
         const int FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
-        const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 10, StabTurn = 0.7f;
+        const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
         static float turn;
 
@@ -108,7 +110,7 @@ namespace PumpDump
             state = MovementState.At(post);
             previous = lastSeen = post;
             yaw = startYaw;
-            health = Staff ? 45 : Neighbour ? 70 : Full;
+            health = Neighbour || Harmless ? Soft : Full;
             noticed = -1;
             deadFor = windup = -1;
             alerted = false;
@@ -133,7 +135,7 @@ namespace PumpDump
             return tuning;
         }
 
-        public override void Damage(float amount, Vector3 direction, bool violent)
+        public override void Damage(float amount, Vector3 direction, Wound wound)
         {
             if (!Alive) return;
             health -= amount;
@@ -141,7 +143,7 @@ namespace PumpDump
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
             noticed = Mathf.Max(noticed, Stare);
-            Fx.I.Blood(Middle + Vector3.up * 8, direction, violent ? 26 : 9);
+            Fx.I.Blood(Middle + Vector3.up * 8, direction, wound == Wound.Shot ? 9 : 26);
             if (health > 0)
             {
                 if (Game.I.Clock - criedAt > 0.5f) Sfx.At("Pain", Middle, 0.9f);
@@ -150,7 +152,7 @@ namespace PumpDump
             }
             deadFor = 0;
             windup = -1;
-            if (violent || amount >= GibDamage)
+            if (wound == Wound.Blast || (wound == Wound.Shot && amount >= GibDamage))
             {
                 body.gameObject.SetActive(false);
                 Fx.I.Gib(Feet, Movement.Flat(direction).normalized);

@@ -51,7 +51,7 @@ namespace PumpDump
                 struck = target;
             }
             age += dt;
-            if (struck) struck.Damage(tuning.directDamage, direction, true);
+            if (struck) struck.Damage(tuning.directDamage, direction, Wound.Blast);
             if (float.IsPositiveInfinity(stop) && age < Fuel)
             {
                 transform.position += travel;
@@ -88,7 +88,7 @@ namespace PumpDump
                 var target = Target.All[i];
                 if (!target.Alive) continue;
                 var near = 1 - Vector3.Distance(at, target.Nearest(at)) / tuning.splashRadius;
-                if (near > 0) target.Damage(tuning.splashDamage * near, (target.Middle - at).normalized, true);
+                if (near > 0) target.Damage(tuning.splashDamage * near, (target.Middle - at).normalized, Wound.Blast);
             }
             var player = Game.I.Player;
             var middle = player.State.position + Vector3.up * 36;
