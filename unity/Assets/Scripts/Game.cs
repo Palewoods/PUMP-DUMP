@@ -431,17 +431,24 @@ namespace PumpDump
             }
         }
 
+        /// The heart in one hand and the revolver in the other.
+        public bool Both => Heart.held && Weapons.OneHanded(Weapons.current);
+        /// Asked to squeeze it, and not done yet.
+        bool squeezing;
+
         public void TickHeart(float dt)
         {
             var tuning = Kit.I.heart;
-            // Q pulls the heart out or puts it back. So does picking a weapon.
+            // Q pulls the heart out or puts it back. Picking a weapon puts it back too, unless it's one you can hold with it.
             var toggle = GameInput.Pressed(Act.Heart);
             var switching = GameInput.Pressed(Act.Next) || GameInput.Pressed(Act.Previous);
             for (var act = Act.Weapon1; act <= Act.Weapon5; act++) switching |= GameInput.Pressed(act);
-            if (toggle || (switching && Heart.held))
+            Heart.heldFor += dt;
+            if (toggle || (switching && Heart.held && !Weapons.OneHanded(Weapons.Wanted())))
             {
                 Heart.held = toggle && !Heart.held;
-                Weapons.drawnFor = 0;
+                Heart.heldFor = 0;
+                if (!Weapons.OneHanded(Weapons.current)) Weapons.drawnFor = 0;
                 Sfx.Play("Rip");
             }
             Heart.sinceHyper += dt;
@@ -452,8 +459,11 @@ namespace PumpDump
             Heart.sinceSqueeze += dt;
             Heart.sincePulse += dt;
             Heart.sinceTended += dt;
-            if (Heart.held && Weapons.drawnFor > 0.15f && GameInput.Pressed(Act.Fire))
+            // Remembered while that hand's busy with the revolver.
+            squeezing = Heart.held && (squeezing || GameInput.Pressed(Both ? Act.Hang : Act.Fire));
+            if (squeezing && Heart.heldFor > 0.15f && !(Both && Weapons.Loading))
             {
+                squeezing = false;
                 var needed = Heart.Squeeze(tuning.squeeze);
                 Sfx.Play("Squelch");
                 Player.Kick(0.35f);

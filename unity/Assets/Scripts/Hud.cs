@@ -178,11 +178,12 @@ namespace PumpDump
                 if (!well) Say("KILL THE DOCTOR TO BE DISCHARGED", 86, Bone);
             }
             if (game.Heart.sinceHyper < FoundTime) Say(game.Heart.hyper ? $"{game.Heart.bpm} BPM. KEEP IT PUMPED OR IT'S OVER" : "THAT'S ALL IT HAD IN IT", Mathf.Round(Paint.Height / 2) + 58, new Color(1, 0.72f, 0.3f));
-            else if (game.Heart.held && !game.Hyped && !game.Heart.hyper) Say("[H] HYPER. IT'LL ONLY TAKE IT ONCE", Mathf.Round(Paint.Height / 2) + 58, Bone);
+            else if (game.Heart.held && !game.Hyped && !game.Heart.hyper && game.Heart.heldFor < FoundTime) Say("[H] HYPER. IT'LL ONLY TAKE IT ONCE", Mathf.Round(Paint.Height / 2) + 58, Bone);
             if (game.Clock - game.Stopped is >= 0 and < IntroTime) Say("CHECKPOINT. DIE HERE AS OFTEN AS YOU LIKE", 104, Bone);
             if (game.Weapons.current == WeaponKind.Launcher && !game.Heart.held && game.Weapons.Rockets == 0) Say("OUT OF ROCKETS. LOOK FOR A CRATE", Mathf.Round(Paint.Height / 2) + 40, new Color(1, 0.72f, 0.3f));
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
-            if (low && blink) Say(game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
+            if (game.Both && !low && game.Heart.heldFor < FoundTime) Say("[RIGHT MOUSE] SQUEEZE", Mathf.Round(Paint.Height / 2) + 72, Bone);
+            if (low && blink) Say(game.Both ? "[RIGHT MOUSE] SQUEEZE" : game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }
 
         /// Which way something is, and how far: "LEFT 42 M, UP".

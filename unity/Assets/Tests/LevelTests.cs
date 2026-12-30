@@ -185,6 +185,20 @@ namespace PumpDump
         }
 
         [Test]
+        public void You_can_reload_with_rounds_left_even_right_after_a_shot()
+        {
+            var gun = new Gun();
+            Assert.IsTrue(gun.Tick(true, false, 6, 0.3f, 1, 0.01f).fired);
+            Assert.IsFalse(gun.Tick(true, true, 6, 0.3f, 1, 0.01f).fired);
+            Assert.IsTrue(gun.Reloading, "the press was lost");
+            Assert.AreEqual(5, gun.loaded);
+            for (var i = 0; i < 110; i++) gun.Tick(false, false, 6, 0.3f, 1, 0.01f);
+            Assert.AreEqual(6, gun.loaded);
+            gun.Tick(false, true, 6, 0.3f, 1, 0.01f);
+            Assert.IsFalse(gun.Reloading, "it's full");
+        }
+
+        [Test]
         public void A_shield_can_be_shot_out_of_their_hand()
         {
             var piece = Kit.I.hunters[14].transform.Find("Shield");

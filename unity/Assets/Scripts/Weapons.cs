@@ -181,13 +181,25 @@ namespace PumpDump
             return kind == WeaponKind.Launcher ? (tuning.launcher.magazine, tuning.launcher.interval / game.Boosts.attack, tuning.launcher.reloadTime * game.Boosts.reload) : default;
         }
 
-        public void Tick(float dt)
+        /// Leaves the other hand free for your heart.
+        public static bool OneHanded(WeaponKind kind) => kind == WeaponKind.Revolver && Odd.Used(kind) == null;
+        /// Until the other hand has let go of the loader.
+        public bool Loading => Gun.Reloading && Gun.reloading < 0.72f * Rules(current).reload;
+
+        /// What's being asked for, or what's out already.
+        public WeaponKind Wanted()
         {
-            var game = Game.I;
             var wanted = current;
             for (var i = 0; i < 5; i++) if (owned[i] && GameInput.Pressed(Act.Weapon1 + i)) wanted = (WeaponKind)i;
             if (GameInput.Pressed(Act.Next)) wanted = Beside(1);
             if (GameInput.Pressed(Act.Previous)) wanted = Beside(-1);
+            return wanted;
+        }
+
+        public void Tick(float dt)
+        {
+            var game = Game.I;
+            var wanted = Wanted();
             if (wanted != current)
             {
                 Draw(wanted);
@@ -206,7 +218,7 @@ namespace PumpDump
             sinceKill += dt;
             meleeCooldown = Mathf.Max(meleeCooldown - dt * game.Boosts.attack, 0);
             // Hands full of heart.
-            if (game.Heart.held)
+            if (game.Heart.held && !game.Both)
             {
                 struck = true;
                 return;

@@ -41,6 +41,12 @@ namespace PumpDump
                 }
                 return events;
             }
+            // Asked for, it starts at once: any reload takes longer than what's left before the next shot.
+            if (reload && loaded < magazine && spare > 0)
+            {
+                reloading = 0;
+                return events;
+            }
             if (cooldown > 1e-4f) return events;
             if (trigger && loaded > 0)
             {
@@ -48,7 +54,7 @@ namespace PumpDump
                 cooldown += interval;
                 events.fired = true;
             }
-            else if (loaded < magazine && spare > 0 && (reload || loaded == 0))
+            else if (loaded < magazine && spare > 0 && loaded == 0)
             {
                 reloading = 0;
             }

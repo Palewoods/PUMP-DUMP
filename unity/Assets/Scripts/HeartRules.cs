@@ -11,8 +11,9 @@ namespace PumpDump
         public float blood = 1;
         /// The most it'll hold: less with a medic's clamp on it. And since that last changed.
         public float room = 1, sinceTended = 99;
-        /// In your hand, so your weapons are put away.
+        /// In your hand, so your weapons are put away, all but the revolver. And for how long.
         public bool held;
+        public float heldFor;
         public float sinceSqueeze = 10, sincePulse = 10, sinceBeat = 10;
         public int bpm = 30;
         /// Going far too fast. And since that began or ended.

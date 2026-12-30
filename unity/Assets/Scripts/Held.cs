@@ -83,6 +83,9 @@ namespace PumpDump
         /// It has weight: where it's got to and how it's turned (pitch, yaw, roll), and how fast each is changing.
         Vector3 drift, drifting, lean, leaning;
 
+        /// How far down the heart is when it's beside the revolver: 1 out of sight.
+        float lowered = 1;
+
         /// The heart in your hand on the title screen, a picture of its own.
         public static RenderTexture Portrait { get; private set; }
         const float PortraitBeat = 1.5f, PortraitSqueeze = 4.5f;
@@ -182,11 +185,15 @@ namespace PumpDump
         {
             var game = Game.I;
             var state = game.Weapons;
-            // A slash takes over from whatever's out, and the heart from everything.
+            // A slash takes over from whatever's out, and the heart from everything but the revolver.
             var swinging = state.Swinging;
-            var name = game.Heart.held ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
+            var alone = game.Heart.held && !game.Both;
+            var name = alone ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
             var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf && !game.Unarmed);
-            foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && other == name);
+            // The hand it's in is wanted for reloading.
+            lowered = alone ? 0 : !Weapons.OneHanded(state.current) ? 1 : Mathf.MoveTowards(lowered, game.Both && !state.Loading ? 0 : 1, Time.deltaTime * 5);
+            var beside = shown && !alone && lowered < 1;
+            foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && (other == name || (beside && other == "Heart")));
             flash.gameObject.SetActive(false);
             var mirrored = shown && Settings.Side == Side.Left;
             hands.localScale = new Vector3(mirrored ? -1 : 1, 1, 1);
@@ -201,14 +208,19 @@ namespace PumpDump
             var sun = game.Level.mood.sun;
             var grey = (sun.r + sun.g + sun.b) / 3;
             var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.2f);
-            foreach (var paint in weapon.paint) paint.SetColor("_BaseColor", tint);
-            foreach (var soft in weapon.soft) soft.renderingLayerMask = 1 | LitBy;
+            void Dress(Weapon what)
+            {
+                foreach (var paint in what.paint) paint.SetColor("_BaseColor", tint);
+                foreach (var soft in what.soft) soft.renderingLayerMask = 1 | LitBy;
+            }
+            Dress(weapon);
 
             var centred = Settings.Side == Side.Centre;
-            var aside = centred ? Vector3.zero : Array.Find(Out, o => name.StartsWith(o.name)).by;
+            static Vector3 Aside(string what) => Array.Find(Out, o => what.StartsWith(o.name)).by;
+            var aside = centred ? Vector3.zero : Aside(name);
             Vector3 at = At(poses.idle), idle = at + aside;
             var turn = Turn(poses.idle);
-            if (game.Heart.held) Beat(weapon, game.Heart, tint, ref at, ref turn);
+            if (alone) Beat(weapon, game.Heart, tint, ref at, ref turn);
             else if (swinging || (state.Gun.Reloading && poses.reload.Length > 0))
             {
                 var frames = swinging ? poses.swing : poses.reload;
@@ -227,14 +239,10 @@ namespace PumpDump
             if (name == "Hound") Haunt(weapon, state);
 
             at += aside;
-            if (game.Heart.held && !centred)
-            {
-                turn = Quaternion.Euler(-22, 14, 0) * turn; // up and in from an elbow at your side
-                Wring(game.Heart, ref at, ref turn);
-            }
+            if (alone && !centred) Reach(game.Heart, ref at, ref turn);
 
             // Slammed back in an instant, flung a little past where it was, and shivering still.
-            var fresh = !game.Heart.held && !swinging && state.sinceShot < state.drawnFor;
+            var fresh = !alone && !swinging && state.sinceShot < state.drawnFor;
             var k = fresh ? Spring(state.sinceShot, 9, 15) : 0;
             var side = state.Gun.loaded % 2 == 0 ? 1 : -1;
             var kick = Quaternion.Euler(-poses.kick[0] * k, side * poses.kick[0] * 0.12f * k, side * poses.kick[0] * 0.3f * k);
@@ -242,13 +250,30 @@ namespace PumpDump
             at = pivot + kick * (at - pivot) + new Vector3(centred ? 0 : 0.35f * poses.kick[2], poses.kick[1], -poses.kick[2]) * k;
             turn = kick * turn;
 
-            Sway(game, mirrored ? -1 : 1, (centred ? 1 : 1.5f) * Settings.Sway.Value, ref at, ref turn);
-            if (centred && !game.Heart.held) at += new Vector3(-idle.x, -0.6f, 0);
+            var swung = Vector3.zero;
+            var tipped = Quaternion.identity;
+            Sway(game, mirrored ? -1 : 1, (centred ? 1 : 1.5f) * Settings.Sway.Value, ref swung, ref tipped);
+            (at, turn) = (at + swung, tipped * turn);
+            if (beside)
+            {
+                var heart = Get("Heart");
+                heart.root.gameObject.SetActive(true);
+                Dress(heart);
+                var where = At(heart.poses.idle);
+                var way = Turn(heart.poses.idle);
+                Beat(heart, game.Heart, tint, ref where, ref way);
+                where += Aside("Heart");
+                Reach(game.Heart, ref where, ref way);
+                var down = Mathf.SmoothStep(0, 1, lowered);
+                heart.root.localPosition = where + swung + new Vector3(-2, -13, -2) * down;
+                heart.root.localRotation = Quaternion.Euler(38 * down, 0, 24 * down) * tipped * way;
+            }
+            if (centred && !alone) at += new Vector3(-idle.x, -0.6f, 0);
             // Snatched up from below when it's brought out, or put back in your hands after a slash.
             var up = swinging ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime), 12, 13);
             at += new Vector3(1.5f, -10, -2) * up;
             weapon.root.localPosition = at;
-            weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (game.Heart.held ? 24 : -24)) * turn;
+            weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (alone ? 24 : -24)) * turn;
 
             if (!fresh || state.sinceShot >= FlashTime) return;
             var burn = state.sinceShot / FlashTime;
@@ -371,6 +396,13 @@ namespace PumpDump
                 // It darkens as it empties.
                 if (!hand) soft.material.SetColor("_BaseColor", tint * (heart.Flatlined ? new Color(0.55f, 0.5f, 0.56f) : low ? new Color(0.8f, 0.72f, 0.74f) : Color.white));
             }
+        }
+
+        /// Up and in from an elbow at your side.
+        static void Reach(HeartRules heart, ref Vector3 at, ref Quaternion turn)
+        {
+            turn = Quaternion.Euler(-22, 14, 0) * turn;
+            Wring(heart, ref at, ref turn);
         }
 
         /// Out at arm's length it's never still: it jumps with each beat, and a squeeze hauls it in to your chest and up, from

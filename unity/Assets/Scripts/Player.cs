@@ -100,7 +100,7 @@ namespace PumpDump
             {
                 wish = GameInput.Move(), yaw = yaw, pitch = pitch,
                 jump = GameInput.Pressed(Act.Jump), dash = GameInput.Pressed(Act.Dash), slam = GameInput.Pressed(Act.Slide),
-                hang = GameInput.Held(Act.Hang), slide = GameInput.Held(Act.Slide),
+                hang = GameInput.Held(Act.Hang) && !Game.I.Both, slide = GameInput.Held(Act.Slide),
             };
             var grounded = state.onGround;
             previous = state.position;
