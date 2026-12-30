@@ -178,8 +178,12 @@ namespace PumpDump
                 var turn = Quaternion.AngleAxis(360f / Sides * k, Vector3.forward);
                 b.Collide(V(0, DrumMiddle, (first + last) / 2) + turn * Vector3.down * (apothem + 8), new(2 * apothem * Mathf.Tan(Mathf.PI / Sides) + 8, 16, first - last), turn);
             }
-            // Back up on to the bridge, twice.
-            foreach (var z in new[] { first - 1020, first - 1500 }) b.Slope(V(0, DrumMiddle - apothem + 2, z + 560), V(0, -2, z), 90, Surface.Planks);
+            // Back up on to the bridge, twice: beside it, or you'd hit your head on it, with a landing to step across from.
+            foreach (var (z, s) in new[] { (first - 860, 1), (first - 1360, -1) })
+            {
+                b.Slope(V(s * 120, DrumMiddle - apothem + 2, z + 560), V(s * 120, 0, z), 90, Surface.Planks);
+                b.Box(V(s * 120 - 45, -14, z), V(s * 120 + 45, 0, z - 120), Surface.Planks, Surface.Weave, false);
+            }
             // The ends of it.
             foreach (var (z, side) in new[] { (first, 'n'), (last, 'f') })
                 foreach (var up in new[] { 0, 1 })
@@ -193,7 +197,7 @@ namespace PumpDump
                     }
                 }
             // The other end, and a gallery along it for whoever's on duty.
-            b.Room(-100, 100, 0, 150, last - 16, WellFrom + 32, Surface.Marble, Surface.Veneer, Surface.Ceiling, new Way('n', 0, 200, 150), new Way('f', 0));
+            b.Room(-100, 100, 0, 150, last - 16, DrumTo - 28, Surface.Marble, Surface.Veneer, Surface.Ceiling, new Way('n', 0, 200, 150), new Way('f', 0, 200, 150));
             foreach (var s in new[] { -1, 1 })
             {
                 b.Box(V(s * 75, -14, last + 150), V(s * 230, 0, last), Surface.Planks, Surface.Weave, false);
@@ -219,7 +223,10 @@ namespace PumpDump
             b.Doorway(V(0, 50, SmallTo), Vector3.back, 60, 100).name = "SmallOut";
             Big(b, ink, red);
 
-            // ---- the waiting rooms ----
+            // ---- the waiting rooms, and the bit of corridor from the big office to them ----
+            const float BigTo = BigFrom - (600 + Thick) * Bigger;
+            b.Room(-100, 100, 0, 150, BigTo, WaitFrom + 32, Surface.Carpet, Surface.Veneer, Surface.Ceiling, new Way('n', 0, 200, 150), new Way('f', 0, 200, 150));
+            b.Strip(V(0, 150, (BigTo + WaitFrom) / 2));
             for (var i = 0; i < 3; i++) Waiting(b, i, ink, red);
 
             // ---- and out ----
@@ -278,7 +285,7 @@ namespace PumpDump
                 b.Wall(side, from, to, face, 0, Top, Surface.Tiles, side == 'n' ? new[] { new Way('n', -250) } : System.Array.Empty<Way>());
             }
             // The way in, off the end of the drum.
-            b.Room(-336, 100, 0, 150, DrumTo - 60, WellFrom + 16, Surface.Marble, Surface.Veneer, Surface.Ceiling, new Way('n', 0, 1, 1), new Way('f', -250));
+            b.Room(-336, 100, 0, 150, DrumTo - 60, WellFrom + 16, Surface.Marble, Surface.Veneer, Surface.Ceiling, new Way('n', 0, 200, 150), new Way('f', -250));
             float mid = (WellFrom + WellTo) / 2;
             for (var turn = Mathf.FloorToInt(Low / Round); turn * Round < Top; turn++)
             {
@@ -425,7 +432,8 @@ namespace PumpDump
             return Mathf.Abs(at.x - i * Levels.OpenApart) < 340 ? i : -1;
         }
 
-        public override void Prepare()
+        /// Which doorway leads where.
+        public void Join()
         {
             foreach (var portal in GetComponentsInChildren<Portal>(true)) ways[portal.name] = portal;
             void Lead(string from, string to) => ways[from].to = ways[to];
@@ -435,7 +443,11 @@ namespace PumpDump
             ways["LongOut"].used = () => ways["LongIn"].gameObject.SetActive(true);
             for (var i = 1; i < 4; i++) Lead("OpenIn" + i, "WringOut");
             for (var i = 0; i < 4; i++) Lead("OpenOut" + i, "DrumIn");
-            ways["DrumIn"].to = null;
+            // Back the way you came, or as good as: there's nothing built behind these.
+            Lead("WringIn", "LongIn");
+            Lead("DrumIn", "OpenOut2");
+            Lead("SmallTop", "WellDown");
+            Lead("LastIn", "Wait24");
             Lead("WellDown", "WellUp");
             Lead("WellUp", "WellDown");
             ways["WellDown"].used = () => { if (++fallen == Falls) ways["WellDown"].to = ways["SmallTop"]; };
@@ -452,6 +464,11 @@ namespace PumpDump
                 var next = i + 1;
                 ways[$"Wait{i}{right[i]}"].used = () => { foreach (var hunter in staff) if (Mathf.FloorToInt((hunter.Feet.y + 100) / 1600) == next) hunter.Rouse(true); };
             }
+        }
+
+        public override void Prepare()
+        {
+            Join();
             var twists = new Vector4[8];
             twists[0] = new(plan.along + 2700, plan.along + 3560, 0.0042f, 400);
             twists[1] = new(plan.along + 13600, plan.along + 14500, -0.0075f, 400);

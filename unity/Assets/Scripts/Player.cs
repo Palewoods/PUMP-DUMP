@@ -14,6 +14,9 @@ namespace PumpDump
 
         MovementState state;
         Vector3 previous, start;
+        /// Where you last stood, looked at a few times a second.
+        Vector3 footing;
+        int stood;
         float yaw, pitch;
         bool thirdPerson;
         public bool SeesSelf => thirdPerson;
@@ -118,7 +121,9 @@ namespace PumpDump
                     step = Mathf.Clamp(step - snap, -2 * tuning.stepHeight, 2 * tuning.stepHeight);
                 }
             }
+            if (state.onGround && stood++ % 20 == 0) footing = state.position;
             if (GameInput.Pressed(Act.Restart) || state.position.y < KillHeight) Place(start);
+            else if (Lost()) state = MovementState.At(previous = footing);
             if (GameInput.Pressed(Act.View)) thirdPerson = !thirdPerson;
 
             bool dashing = state.dash != null, slamming = state.slam != null;
@@ -133,6 +138,9 @@ namespace PumpDump
             }
             (wasDashing, wasSlamming) = (dashing, slamming);
         }
+
+        /// Out of the world: well below where you stood, with nothing under you and no doorway down there either.
+        bool Lost() => !state.onGround && state.position.y < footing.y - 300 && !World.CastRay(state.position, Vector3.down * 20000, out _) && !Portal.On(EyePosition, Vector3.down * 20000, out _);
 
         /// Through a doorway, if your eyes went through one: out of the other, looking the same way as far as that can tell. The
         /// floor may well be somewhere else. You come down on it.

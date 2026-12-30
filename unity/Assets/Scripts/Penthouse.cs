@@ -68,7 +68,8 @@ namespace PumpDump
             foreach (var at in Sockets) b.Trim(at + new Vector3(-6, -16, 26), at + new Vector3(6, 16, -26), Surface.Hazard, Surface.Hazard);
             b.Words("TOM MORROW", V(0, 236, DenFrom), Vector3.forward, 40, brass);
 
-            // Outside: a terrace with a rail, a ring to land in, and the city a long way down.
+            // Outside: a terrace with a rail, a ring to land in, and the city a long way down. The roof's not for climbing on.
+            b.Solid(V(-Suite - 16, High + 16, DenTo + 14), V(Suite + 16, 900, DenTo - 14));
             b.Box(V(-Suite - 16, -40, DenTo), V(Suite + 16, 0, Terrace), Surface.Concrete, Surface.Paving, false);
             foreach (var s in new[] { -1, 1 })
             {

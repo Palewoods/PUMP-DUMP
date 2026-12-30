@@ -151,6 +151,7 @@ namespace PumpDump
             b.Box(On(-150, 0, set), On(150, Sill, deep), Surface.Brick, Surface.Brick, false);
             b.Solid(On(-150, 0, set - 18), On(150, Sill, set));
             b.Box(On(-150, high - Parapet, 0), On(150, high, 12), Surface.Brick, Surface.Concrete, false);
+            b.Solid(On(-150, high - Parapet, deep - 10), On(150, 3000, deep)); // nothing's built behind it
             if (set == 0) return;
             foreach (var x in new[] { -150, 0 }) b.Box(On(x - 14, 0, 4), On(x + 14, Sill, 32), Surface.Slabs);
         }
@@ -207,6 +208,8 @@ namespace PumpDump
                 b.Model("Rubble", V(x, 0, z), yaw, 0.8f);
                 b.Solid(V(x - 45, 0, z + 34), V(x + 45, 20, z - 34));
             }
+            foreach (var s in new[] { -1, 1 }) b.Solid(V(s * 730, 440, 1140), V(s * 740, 3000, s < 0 ? -340 : -300));
+            b.Solid(V(-740, 440, 1130), V(740, 3000, 1140));
             b.Containers(-590, 560, 2, 1);
             b.Containers(590, -40, 1, 3);
             foreach (var (x, z, yaw) in new[] { (-560, 60, 20), (-500, -190, 95), (600, 760, 180) }) b.Thing("Cargo", V(x, 0, z), new(60, 80, 48), yaw);
@@ -220,6 +223,8 @@ namespace PumpDump
             foreach (var z in new[] { -560, -1120, -1680, -2200 }) b.Thing("Bitts", V(quay + 60, 0, z), new(76, 40, 30), 90);
             b.Box(V(1100, 0, -300), V(1240, 620, Street), Surface.Brick, Surface.Roof);
             b.Box(V(740, 0, -300), V(1100, 520, -340), Surface.Brick, Surface.Roof);
+            b.Solid(V(740, 520, -300), V(1240, 3000, -310));
+            b.Solid(V(1230, 620, -300), V(1240, 3000, Street));
             b.Windows(V(1100, 0, -340), V(1100, 0, -880), Vector3.left, 220, 560, 4);
             b.Windows(V(1100, 0, -1920), V(1100, 0, -2340), Vector3.left, 220, 560, 9);
             foreach (var z in new[] { -720, -2130 }) // cranes over it, for the ship that isn't coming
@@ -298,7 +303,7 @@ namespace PumpDump
             }) b.Thing(name, V(x, y, z), size);
             b.Box(V(700, 580, -4560), V(716, 700, -4800), Surface.Brick); // and somebody's washing-up behind here
             // Shut. There's a show on.
-            b.Box(V(-side, 0, Shut), V(1250, 620, Shut - 200), Surface.Brick, Surface.Roof);
+            b.Box(V(-400, 0, Shut), V(1250, 620, Shut - 200), Surface.Brick, Surface.Roof); // right up against the theatre
             foreach (var x in new[] { -165, 165 }) Lot(b, V(x, 0, Shut), 180, x > 0 ? 4 : 1, x > 0 ? 540 : 600, 150);
             b.Box(V(side, 0, -4800), V(930, 760, Shut), Surface.Brick, Surface.Roof);
             foreach (var (x, yaw) in new[] { (-120, 6), (40, -4), (200, 9) }) b.Thing("Barrier", V(x, 0, -4860), new(130, 42, 20), yaw);
@@ -312,8 +317,9 @@ namespace PumpDump
 
             // Nobody lives over here.
             b.Solid(V(-930, 0, Street), V(HouseX - 40, 3000, -4200));
+            b.Solid(V(-940, 0, Street + 10), V(quay, 3000, Street));
             b.Solid(V(930, 0, Street), V(1250, 3000, Shut));
-            b.Solid(V(-930, 700, Shut), V(1250, 3000, Front));
+            b.Solid(V(-1910, 640, Shut), V(1250, 3000, Front));
             b.Solid(V(quay, 330, c0), V(1240, 3000, c0 - 20));
 
             // ---- the alley, and the court at the end of it ----
@@ -327,6 +333,8 @@ namespace PumpDump
             b.Box(V(HouseX, 0, HouseZ - 132), V(HouseX - 160, 520, -5140), Surface.Brick, Surface.Concrete);
             b.Windows(V(HouseX, 0, HouseZ - 132), V(HouseX, 0, -5100), Vector3.right, 220, 460, 3);
             b.Solid(V(HouseX - 40, 0, -4460), V(HouseX - 50, 3000, HouseZ + 130));
+            b.Solid(V(HouseX, 520, HouseZ - 132), V(HouseX - 10, 3000, -5140));
+            b.Solid(V(-1900, 560, -5130), V(HouseX, 3000, -5140));
             b.Solid(V(HouseX, 250, HouseZ + 132), V(HouseX - 40, 3000, HouseZ - 132));
             b.Hang(V(-1200, 176, -4936));
             b.Hang(V(-600, 200, -4812));
@@ -445,6 +453,14 @@ namespace PumpDump
                 Lot(b, V(left, 0, Front - 150 - 300 * k), 90, k * 2 + 3, 500 + 70 * (k * 2 % 3), 300);
                 Lot(b, V(right, 0, Front - 310 - 300 * k), -90, k + 1, 480 + 70 * (k % 3), 300);
             }
+            foreach (var x in new[] { left, right }) // round the corners' roofs, and on past them
+            {
+                var s = Mathf.Sign(x);
+                b.Solid(V(x, 0, Down + 290), V(x + s * 10, 3000, Down - 300));
+                b.Solid(V(x, 560, Down - 30), V(x + s * 300, 3000, Down - 40));
+                b.Solid(V(x + s * 290, 560, Down + 310), V(x + s * 300, 3000, Down - 40));
+            }
+            b.Solid(V(800, 480, Front + 400), V(810, 3000, Front));
             foreach (var x in new[] { left, right }) b.Box(V(x, 0, Down + 300 - (x == right ? 10 : 0)), V(x + Mathf.Sign(x) * 300, 560, Down - 40), Surface.Brick, Surface.Roof);
             for (var k = 0; k < 4; k++)
             {
@@ -454,6 +470,9 @@ namespace PumpDump
             b.Solid(V(left, 700, Front), V(right, 3000, Front + 20));
             b.Solid(V(left - 20, 640, Front), V(left, 3000, Down));
             b.Solid(V(left, 640, Down), V(right, 3000, Down - 20));
+            b.Solid(V(left, 0, Front + 10), V(left - 300, 3000, Front));
+            b.Solid(V(right, 640, Front - 150), V(1250, 3000, Front - 160));
+            b.Solid(V(Gate - 200, 480, Down), V(Gate + 200, 3000, Down - 300)); // over the way down to the trains
 
             // Tom Morrow, so far.
             const float sx = -500, sz = -7850;
@@ -736,7 +755,7 @@ namespace PumpDump
                 b.Box(V(s * wide, -60, Plaza + 420), V(s * open, 0, Plaza), Surface.Concrete, Surface.Paving, false);
                 for (var k = 0; k < 8; k++) Lot(b, V(s * open, 0, Plaza + 260 - 300 * k), -90 * s, k + s + 1, 500 + 70 * ((k + s + 3) % 3), 200);
                 b.Box(V(s * (wide + wall), 0, Plaza + 416), V(s * open, 460, Plaza + 440), Surface.Brick, Surface.Concrete);
-                b.Solid(V(s * open, 480, Plaza + 440), V(s * (open + 20), 3000, Doors));
+                b.Solid(V(s * open, 480, Plaza + 440), V(s * (open + 20), 3000, Doors - 60));
                 foreach (var z in new[] { -19150, -19750, -20350 }) StreetLamp(b, s * 640, z);
                 foreach (var z in new[] { -19300, -19950 })
                 {
@@ -745,10 +764,12 @@ namespace PumpDump
                 }
                 foreach (var (x, z, yaw) in new[] { (150, -19050, 5), (420, -20150, -8), (900, -19500, 80), (180, -19880, 0) }) b.Thing("Barrier", V(s * x, 0, z), new(130, 42, 20), yaw * s);
                 b.Box(V(s * 600, 0, Doors), V(s * open, 620, Doors - 60), Surface.Slabs, Surface.Slabs);
+                b.Solid(V(s * 600, 620, Doors - 50), V(s * (open + 200), 3000, Doors - 60));
+                b.Box(V(s * open, 0, Plaza - 1990), V(s * (open + 60), 620, Doors - 60), Surface.Slabs, Surface.Slabs);
                 b.Model("Banner", V(s * 900, 580, Doors), 180, 1.4f);
             }
             b.Thing("PoliceVan", V(700, 0, -18950), new(80, 88, 196), 200);
-            b.Solid(V(-open, 600, Plaza + 440), V(open, 3000, Plaza + 420));
+            b.Solid(V(-open, 350, Plaza + 440), V(open, 3000, Plaza + 420));
             b.Trim(V(-120, 0, Plaza), V(120, 1.5f, Doors), Surface.Carpet, Surface.Carpet);
             b.Model("TowerDoors", V(0, 0, Doors), 180);
             b.Solid(V(-600, 0, Doors + 6), V(600, 3000, Doors - 60));

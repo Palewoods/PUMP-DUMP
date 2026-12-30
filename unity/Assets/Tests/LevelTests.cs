@@ -487,6 +487,157 @@ namespace PumpDump
             }
         }
 
+        /// The floors that come in pieces: each piece can be walked from where you come into it to where it lets you out. `x, y, z`
+        /// are as the floor's drawn.
+        [Test]
+        public void Every_piece_of_the_tower_lets_you_out_the_other_side()
+        {
+            Build(System.Array.FindIndex(Levels.All, l => l.tower));
+            Routes.Lay(root.transform);
+            var path = new UnityEngine.AI.NavMeshPath();
+            var lost = "";
+            void Walk(System.Type kind, string what, Vector3 from, Vector3 to)
+            {
+                var along = Vector3.forward * System.Array.Find(Levels.Floors, f => f.kind == kind).along;
+                var end = from + along;
+                for (var i = 0; i < 9 && Routes.Find(end, to + along, path); i++)
+                {
+                    var gone = Vector3.Distance(end, path.corners[^1]);
+                    end = path.corners[^1];
+                    if (gone < 100) break;
+                }
+                if (Vector3.Distance(end, to + along) > 60) lost += $"{what}: from {from} you get to {end - along}, not {to}\n";
+            }
+            Vector3 V(float x, float y, float z) => LevelBuilder.V(x, y, z);
+            for (var i = 0; i < 5; i++)
+            {
+                var o = Vector3.right * Levels.OfficeApart * i;
+                foreach (var (x, z) in new[] { (836, -170), (1056, -390), (836, -610) }) Walk(typeof(Office), $"office {i}", o + V(0, 0, -200), o + V(x, 0, z));
+            }
+            Walk(typeof(Office), "the open office", V(0, 0, -940), V(0, 0, -2620));
+            Walk(typeof(TopFloor), "the penthouse", V(0, 0, -60), V(0, 0, -2100));
+            Walk(typeof(Folding), "the long corridor", V(0, 0, -60), V(0, 0, -2290));
+            Walk(typeof(Folding), "the wrung one", V(0, 0, -2740), V(0, 0, -3530));
+            for (var i = 0; i < 4; i++) Walk(typeof(Folding), $"open plan {i}", V(Levels.OpenApart * i + (i == 2 ? 0 : 60), 0, -3640), V(Levels.OpenApart * 2 * (i == 2 ? 1 : 0) + (i == 2 ? 0 : Levels.OpenApart * i + 60), 0, -5030));
+            Walk(typeof(Folding), "under the bridge", V(0, -340, -5520), V(45, 0, -6900)); // from there it's a jump
+            Walk(typeof(Folding), "the far end of the bridge", V(0, 0, -7300), V(-250, 0, -7860));
+            Walk(typeof(Folding), "the small office", V(0, 0, -8860), V(0, 0, -9410));
+            Walk(typeof(Folding), "the big office", V(0, 0, -9760), V(0, 0, -12960));
+            foreach (var (i, x, z) in new[] { (0, 130, -13430), (1, -250, -13050), (2, 250, -13310) }) Walk(typeof(Folding), $"waiting room {i}", V(0, 1600 * i, -12960), V(x, 1600 * i, z));
+            Walk(typeof(Folding), "the last corridor", V(0, 0, -13660), V(0, 0, -14560));
+            Assert.IsEmpty(lost);
+        }
+
+        /// Over the gaps in the bridge with the real movement, and off the end of it to the stairs.
+        [Test]
+        public void The_bridge_can_be_run_and_jumped()
+        {
+            Build(System.Array.FindIndex(Levels.All, l => l.tower));
+            var along = Vector3.forward * System.Array.Find(Levels.Floors, f => f.kind == typeof(Folding)).along;
+            var state = MovementState.At(LevelBuilder.V(0, 1, -5360) + along);
+            foreach (var goal in new[] { LevelBuilder.V(45, 0, -5700), LevelBuilder.V(45, 0, -7400), LevelBuilder.V(0, 0, -7560), LevelBuilder.V(0, 0, -7700), LevelBuilder.V(-250, 0, -7700), LevelBuilder.V(-250, 0, -7860) })
+            {
+                var to = goal + along;
+                for (var i = 0; i < 900 && Movement.Flat(to - state.position).magnitude > 20; i++)
+                {
+                    var way = Movement.Flat(to - state.position).normalized;
+                    var edge = state.onGround && Drop(state.position + way * 14) > 60;
+                    state = Movement.Step(state, new MoveInput { wish = Vector2.up, yaw = Mathf.Atan2(way.x, way.z), jump = edge }, Kit.I.movement, 1f / 60);
+                }
+                Assert.Less(Movement.Flat(to - state.position).magnitude, 20, $"stuck at {state.position - along} on the way to {goal}");
+                Assert.Less(Mathf.Abs(state.position.y), 130, $"fell off on the way to {goal}");
+            }
+        }
+
+        /// Fills each level the way you could get about it, jumping as high as you can and as far as you like, and looks for
+        /// anywhere there's nothing under you, for ever.
+        [Test]
+        public void There_is_nowhere_to_fall_out_of_the_world([NUnit.Framework.Range(1, 6)] int index)
+        {
+            Build(index);
+            var level = Levels.All[index];
+            var starts = new System.Collections.Generic.List<Vector3>(level.stops) { level.spawn };
+            starts.AddRange(level.hunters);
+            if (level.tower)
+                foreach (var floor in Levels.Floors)
+                    if (floor != Levels.Floors[^1])
+                    {
+                        // The far doors of the lift you leave by, which never open.
+                        var shut = new GameObject("Shut") { layer = World.Layer };
+                        shut.transform.SetParent(root.transform);
+                        shut.transform.position = LevelBuilder.V(0, 57, floor.end - Tower.Deep - 8) + Vector3.forward * floor.along;
+                        shut.AddComponent<BoxCollider>().size = new(96, 114, 5);
+                    }
+            Physics.SyncTransforms();
+            if (level.tower) root.AddComponent<Folding>().Join();
+            // The offices' are joined up as you go; the rest lead somewhere or they're only a hole in a wall.
+            var ways = root.GetComponentsInChildren<Portal>().Where(p => p.to || p.name.StartsWith("In") || p.name.StartsWith("Out")).ToArray();
+            // You're put back if you fall on the line, or off the train; and the roof's edge is for jumping off.
+            var holes = Holes(starts, ways).Where(h => !(level.city && City.Where(h.at) is not (City.Place.Town or City.Place.Office)) && !(level.tower && h.at.z > 47000));
+            Assert.IsEmpty(string.Join("\n", holes.GroupBy(h => (Mathf.RoundToInt(h.at.x / 300), Mathf.RoundToInt(h.at.z / 300))).Select(g => g.OrderBy(h => h.at.y).First()).Take(60).Select(h => $"{h.at}, last stood at {h.stood}")));
+        }
+
+        const int Across = 32, Up = 32, Climb = 320;
+
+        static System.Collections.Generic.List<(Vector3 at, Vector3 stood)> Holes(System.Collections.Generic.List<Vector3> starts, Portal[] ways)
+        {
+            var spent = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            // By how much of a jump's been used, least first.
+            var next = Enumerable.Range(0, Climb / Up + 1).Select(_ => new System.Collections.Generic.Queue<(Vector3Int at, Vector3 stood)>()).ToArray();
+            var doors = ways.Select(w => (at: w.transform.position, out_: w.transform.forward, back: Quaternion.Inverse(w.transform.rotation), w.size)).ToArray();
+            var holes = new System.Collections.Generic.List<(Vector3 at, Vector3 stood)>();
+            static Vector3 Place(Vector3Int c) => new(c.x * Across, c.y * Up, c.z * Across);
+            static bool Free(Vector3 feet) => !Physics.CheckCapsule(feet + Vector3.up * 17, feet + Vector3.up * 56, 15, World.Mask, QueryTriggerInteraction.Ignore);
+            bool Taken(Vector3 from, Vector3 to)
+            {
+                foreach (var (middle, out_, back, size) in doors)
+                {
+                    if ((middle - from).sqrMagnitude > 4e5f) continue;
+                    float a = Vector3.Dot(from + Vector3.up * 36 - middle, out_), b = Vector3.Dot(to + Vector3.up * 36 - middle, out_);
+                    if (a < 0 == b < 0) continue;
+                    var local = back * (to + Vector3.up * 36 - middle);
+                    if (Mathf.Abs(local.x) <= size.x / 2 + 16 && Mathf.Abs(local.y) <= size.y / 2 + 36) return true;
+                }
+                return false;
+            }
+            foreach (var at in starts)
+            {
+                var c = new Vector3Int(Mathf.RoundToInt(at.x / Across), Mathf.CeilToInt(at.y / Up), Mathf.RoundToInt(at.z / Across));
+                if (!Free(Place(c)) || spent.ContainsKey(c)) continue;
+                spent[c] = 0;
+                next[0].Enqueue((c, at));
+            }
+            while (spent.Count < 3000000 && System.Array.Find(next, q => q.Count > 0) is { } least)
+            {
+                var (c, stood) = least.Dequeue();
+                var used = spent[c];
+                if (used < System.Array.IndexOf(next, least) * Up) continue;
+                var here = Place(c);
+                var down = Place(c + Vector3Int.down);
+                var under = Free(down) && !Taken(here, down);
+                if (!under) (used, spent[c], stood) = (0, 0, here);
+                // Past a doorway in the floor is somewhere else; past nothing at all is a hole.
+                else if (!Physics.Raycast(here + Vector3.up * 20, Vector3.down, 20000, World.Mask, QueryTriggerInteraction.Ignore) && !doors.Any(w => Mathf.Abs(w.out_.y) > 0.9f && w.at.y < here.y + 40 && Mathf.Abs(here.x - w.at.x) < w.size.x / 2 + 20 && Mathf.Abs(here.z - w.at.z) < w.size.y / 2 + 20))
+                {
+                    holes.Add((here, stood));
+                    continue;
+                }
+                void Go(Vector3Int to, int cost)
+                {
+                    if (used + cost > Climb || (spent.TryGetValue(to, out var was) && was <= used + cost)) return;
+                    var there = Place(to);
+                    if (!Free(there) || Taken(here, there)) return;
+                    spent[to] = used + cost;
+                    next[(used + cost) / Up].Enqueue((to, stood));
+                }
+                if (under) Go(c + Vector3Int.down, 0);
+                Go(c + Vector3Int.up, Up);
+                foreach (var way in new[] { Vector3Int.left, Vector3Int.right, Vector3Int.forward, Vector3Int.back }) Go(c + way, 0);
+            }
+            Debug.Log($"HOLES looked in {spent.Count} places");
+            return holes;
+        }
+
         /// Going through one doorway and straight back leaves you where you were, whichever way they face and whatever size they are.
         [Test]
         public void A_doorway_leads_out_of_the_front_of_the_other_one()
