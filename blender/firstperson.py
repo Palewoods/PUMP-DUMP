@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from variants import DRUM, FLARE_HINGE
+from variants import CLUB, DRUM, FLARE_HINGE, IRON, club_face
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -240,15 +240,18 @@ def found(name):
     for n, o in objs.items():
         tag = o.data.attributes.get("hand")
         hands = {i for i, d in enumerate(tag.data) if d.value > 0.5} if tag else set()
-        if n.endswith("Hand") or n in ("Loader", "Shells") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
+        if n.endswith("Hand") or n in ("Loader", "Shells", "Fur2", "Fur3", "Eyes2", "Eyes3") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
             continue
         edit(o, lambda bm: bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in hands], context="VERTS"))
         keep.append(o)
-    gun = join(keep, "Found" + name)
-    corners = [gun.matrix_world @ Vector(c) for c in gun.bound_box]
-    gun.location -= sum(corners, Vector()) / 8
-    preview("Found" + name, [gun])
-    export([gun], "Found" + name, pictures=False)
+    # The club's stick stays apart: only its head is drawn in ink.
+    stick = [o for o in keep if name == "Hound" and o.name == "Frame"]
+    gun = join([o for o in keep if o not in stick], "Found" + name)
+    corners = [o.matrix_world @ Vector(c) for o in (gun, *stick) for c in o.bound_box]
+    for o in (gun, *stick):
+        o.location -= sum(corners, Vector()) / len(corners)
+    preview("Found" + name, [gun, *stick])
+    export([gun, *stick], "Found" + name, pictures=False)
 
 
 def shotgun(name="Shotgun"):
@@ -400,16 +403,36 @@ def knife(name="Knife"):
     look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (3, 6, 8, 10, 12, 14, 17))])
 
 
-def anchor():
-    """Far too heavy for one hand: hauled back slowly, then its own weight takes it all the way round."""
-    objs = load("Anchor")
-    base = bladed((6.6, -4.0, 14), (0.12, 0.55, 0.82), (-0.55, -0.62, 0.45))
-    keys = [(0, base), (0.13, bladed((8.6, -2.8, 12.5), (0.26, 0.78, 0.57), (-0.6, -0.2, 0.7))), (0.25, bladed((10, 0.2, 10.5), (0.5, 0.86, -0.08), (-0.2, 0.1, 0.97))), (0.33, bladed((7.5, 1.2, 13), (0.62, 0.42, 0.66), (-0.75, 0, 0.65))),
+def hound():
+    """Heavy at the far end: hauled back slowly, then its own weight takes it all the way round."""
+    objs = load("Hound")
+    base = bladed(*CLUB)
+    keys = [(0, base), (0.13, bladed((8.8, -3.4, 12.5), (0.2, 0.93, 0.3), (-0.6, -0.1, 0.7))), (0.25, bladed((10, 0.2, 10.5), (0.5, 0.86, -0.08), (-0.2, 0.1, 0.97))), (0.33, bladed((7.5, 1.2, 13), (0.62, 0.42, 0.66), (-0.75, 0, 0.65))),
             (0.41, bladed((0.8, -1.4, 16), (-0.1, 0.12, 1), (-1, -0.2, -0.05))), (0.5, bladed((-7.5, -3.8, 14), (-0.86, -0.08, 0.5), (-0.5, -0.2, -0.85))), (0.64, bladed((-12.5, -6.5, 10), (-0.97, -0.3, -0.1), (0.1, -0.3, -0.95))),
             (1, bladed((-13, -17, 8), (-0.8, -0.6, 0), (0, -0.4, -0.9)))]
     swing = [flow(keys, k / 40) for k in range(41)]
-    write("Anchor", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing])
-    look("Anchor", objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (5, 10, 13, 15, 17, 20, 25))])
+    others = ["Fur2", "Fur3", "Eyes2", "Eyes3"]
+    write("Hound", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing], across=[round(q, 4) for q in club_face()[1]])
+    look("Hound", objs, [(base, {}, others), *((swing[k], {}, others) for k in (5, 10, 13, 15, 17, 20, 25))])
+
+
+def harpoon():
+    base = held(3.6, -4.4, 13.5, 2.5, -1.5)
+    over = place((4.6, -5.2, 14.5), ACROSS)
+
+    def reload_pose(t):
+        away = span(t, 0.0, 0.16) * (1 - span(t, 0.62, SHUT - 0.02))
+        # Up from below by its own arm, held out past the muzzle; fed in with a turn, and rammed.
+        come, out, leave = 1 - span(t, 0.14, 0.3), 1 - whip(t, 0.28, LOAD, 0), span(t, LOAD + 0.08, 0.74)
+        reach = V(0, 0, 9 * out) + WARHEAD_ARM.normalized() * 24 * come + V(-3, 0, 5) * bump(come, 0, 1)
+        iron = place(reach, rz(-40 * (1 - span(t, 0.28, 0.44))), IRON)
+        hand = place(reach + WARHEAD_ARM.normalized() * 20 * leave)
+        gone = [n for n, seen in (("Rocket", t > 0.14), ("Line", 9 * out < 4.6), ("RocketHand", 0.14 < t < 0.74)) if not seen]
+        return {"Rocket": iron, "Line": place((0, 0, 9 * out)), "RocketHand": hand, "ForeHand": arc((-7, -24, -6), away, (-5, 0, -2), (-15, 0, -35))}, gone, {"ForeHand": span(away, 0.1, 0.8), "RocketHand": span(leave, 0.1, 0.8)}
+    # Swung across you with its nose up, rammed so hard it drops, then thrown back up to the shoulder.
+    weapon("Harpoon", base, 1.25, [(0.12, held(4.8, -5.8, 11.5, -8, 4, 10)), (0.28, place((3.6, -5.8, 14), turn(12, -34, 4))), (0.47, over), (0.6, place((4.8, -6.4, 14), turn(14, -40, 12))),
+                                   (0.7, held(5.4, -7.0, 12, -14, -6, 14)), (0.8, held(4.4, -2.4, 11.5, 14, -3, -12))], reload_pose, (0, 0, 17.5),
+           [(OPEN, (0, -40, -20, -160, 0, 90)), (LOAD, (60, -30, -90, -120, 160, 60)), (SHUT, (0, -60, -30, -190, 0, 110))], over, ("RocketHand",), kick=(13, 1.1, 5.5), scale=0.9, flash=15)
 
 
 def nail_gun():
@@ -468,7 +491,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Anchor", "NailGun", "FlareGun", "Heart")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Hound", "Harpoon", "NailGun", "FlareGun", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_anchor": anchor, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_hound": hound, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun,
 }

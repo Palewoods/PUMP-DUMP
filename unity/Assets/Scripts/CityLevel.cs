@@ -35,7 +35,7 @@ namespace PumpDump
                 spawn = V(0, 152, 900), exit = V(0, 0, Doors + 60), way = null, leave = "NOBODY'S ON THE DOOR. GO UP", done = "HEAD OFFICE WILL SEE YOU NOW", city = true,
                 hunters = people.ConvertAll(p => p.at).ToArray(), looks = people.ConvertAll(p => p.look).ToArray(),
                 guns = new[] { (WeaponKind.Launcher, V(-160, 0, -8370)) },
-                secrets = new[] { (WeaponKind.Shotgun, V(280, Hall, -9650)) },
+                secrets = new[] { ("FlareGun", V(280, Hall, -9650)) },
                 hearts = new[] { V(1010, 0, -1800), V(860, 580, -4640), V(-1700, 240, -6480) },
                 calls = new[]
                 {

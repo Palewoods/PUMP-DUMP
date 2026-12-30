@@ -134,6 +134,11 @@ def flare():
     save("Fizz", cut(hiss, "high", 1400), 0.5, 1.5, 0.9)
 
 
+def harpoon():
+    """The harpoon gun: a cannon's thump, the iron ringing as it leaves, and the line running out after it."""
+    save("Harpoon", mix((0, clip(BANG + "cannon_03.ogg", pitch=0.95), 1), (0, thump(120, 40, 0.25), 0.9), (0.01, clip(METAL + "metal_hit_05.ogg", pitch=1.5), 0.35), (0.06, cut(clip(SWISH.format(3), pitch=0.8), "high", 1200), 0.6)), 0.85, 2.0, 0.9)
+
+
 def reloads():
     click = lambda at, long=0.3, pitch=1.0: clip(CLICKS, at - 0.02, long, pitch)
     metal = lambda name, pitch=1.0: clip(METAL + name + ".ogg", pitch=pitch)
@@ -197,7 +202,7 @@ def moving():
         save(f"Whoosh{i + 1}", clip(SWISH.format(swish), pitch=0.85), 0.55, 1.5, 0.6)
     for i, swish in enumerate((22, 17, 12, 20)):
         save(f"Swish{i + 1}", clip(SWISH.format(swish), pitch=1.1), 0.55, 1.5, 0.3)
-    # The anchor going round, and stopping.
+    # The club going round, and stopping.
     for i, swish in enumerate((38, 26)):
         save(f"Heave{i + 1}", mix((0, clip(SWISH.format(swish), pitch=0.62), 1), (0.05, clip(METAL + "keys_04.ogg", pitch=0.6), 0.18)), 0.6, 1.7, 0.75)
     for i, (punch, crunch) in enumerate(((21, 1), (22, 3))):

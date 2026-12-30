@@ -20,7 +20,7 @@ MonoBehaviour:
     swing: 0.28
     lands: 0
     shove: 0
-  anchor:
+  club:
     damage: 65
     reach: 165
     arc: 130

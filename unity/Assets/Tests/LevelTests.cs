@@ -70,11 +70,10 @@ namespace PumpDump
                 Assert.IsTrue(Fits(at), $"the {gun} is stuck in something");
                 Assert.IsNotNull(Kit.I.Prop("Found" + gun));
             }
-            foreach (var (gun, at) in level.secrets)
+            foreach (var (odd, at) in level.secrets)
             {
-                Assert.Less(Mathf.Abs(Drop(at)), 3, Odd.Of(gun));
-                Assert.IsTrue(Fits(at), $"the {Odd.Of(gun)} is stuck in something");
-                Assert.IsNotNull(Kit.I.Prop("Found" + Odd.Of(gun)));
+                Assert.Less(Mathf.Abs(Drop(at)), 3, odd);
+                Assert.IsTrue(Fits(at), $"the {odd} is stuck in something");
             }
             foreach (var at in level.hearts)
             {
@@ -111,7 +110,7 @@ namespace PumpDump
             for (var i = 0; i < level.hunters.Length; i++) Walk(level.hunters[i], level.spawn, $"hunter {i}");
             if (level.exit is { } exit) Walk(level.spawn, exit, "you");
             foreach (var (gun, at) in level.guns) Walk(level.spawn, at, $"you, to the {gun},");
-            foreach (var (gun, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {gun},");
+            foreach (var (odd, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {odd},");
             foreach (var at in level.hearts) Walk(level.spawn, at, "you, to the heart,");
             Assert.IsEmpty(lost);
         }
@@ -156,35 +155,50 @@ namespace PumpDump
         public void One_stab_is_never_enough()
         {
             foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.knife.damage * tier.damage, Hunter.Full / 1.5f, tier.name);
-            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.anchor.damage * tier.damage, Hunter.Full, $"{tier.name}, with the anchor");
+            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.club.damage * tier.damage, Hunter.Full, $"{tier.name}, with the club");
         }
 
         /// The odd ones: hidden, one of a kind, and only swapped in when you say so.
         [Test]
         public void An_odd_weapon_stands_in_only_once_found_and_only_when_picked()
         {
-            var hidden = Levels.All.SelectMany(level => level.secrets).Select(s => s.gun).ToArray();
-            CollectionAssert.AllItemsAreUnique(hidden);
-            foreach (var gun in hidden)
+            // The club isn't in the list: it's what the white house leaves behind.
+            CollectionAssert.AreEquivalent(Odd.All.Select(o => o.name), Levels.All.SelectMany(level => level.secrets).Select(s => s.odd).Append("Hound"));
+            int found = PlayerPrefs.GetInt("OddFound"), used = PlayerPrefs.GetInt("OddUsed");
+            var had = Odd.All.Select(o => o.kind).Distinct().ToDictionary(kind => kind, Odd.Used);
+            try
             {
-                int found = PlayerPrefs.GetInt("OddFound"), used = PlayerPrefs.GetInt("OddUsed");
-                var had = Odd.Used(gun);
-                Odd.Use(gun, false);
-                string usual = Weapons.Model(gun, new Upgrades()), name = Weapons.Name(gun);
-                if (!Odd.Found(gun))
+                foreach (var (odd, gun) in Odd.All)
                 {
-                    Odd.Use(gun, true);
-                    Assert.IsFalse(Odd.Used(gun), $"swapped to an {Odd.Of(gun)} nobody's found");
+                    Odd.Use(gun, null);
+                    string usual = Weapons.Model(gun, new Upgrades()), name = Weapons.Name(gun);
+                    if (!Odd.Found(odd))
+                    {
+                        Odd.Use(gun, odd);
+                        Assert.IsNull(Odd.Used(gun), $"swapped to a {odd} nobody's found");
+                    }
+                    Odd.Find(odd);
+                    Assert.AreEqual(odd, Odd.Used(gun));
+                    Assert.AreEqual(odd, Weapons.Model(gun, new Upgrades()));
+                    Assert.AreNotEqual(name, Weapons.Name(gun));
+                    Assert.IsTrue(System.Array.Exists(Kit.I.held, h => h.name == odd), $"nothing to hold for the {odd}");
+                    Assert.IsNotNull(Kit.I.Prop("Found" + odd));
+                    Odd.Use(gun, null);
+                    Assert.AreEqual(usual, Weapons.Model(gun, new Upgrades()));
+                    Assert.IsTrue(Odd.Found(odd), "putting it away lost it");
                 }
-                Odd.Find(gun);
-                Assert.IsTrue(Odd.Used(gun));
-                Assert.AreEqual(Odd.Of(gun), Weapons.Model(gun, new Upgrades()));
-                Assert.AreNotEqual(name, Weapons.Name(gun));
-                Assert.IsTrue(System.Array.Exists(Kit.I.held, h => h.name == Odd.Of(gun)), $"nothing to hold for the {Odd.Of(gun)}");
-                Odd.Use(gun, false);
-                Assert.AreEqual(usual, Weapons.Model(gun, new Upgrades()));
-                Assert.IsTrue(Odd.Found(gun), "putting it away lost it");
-                Odd.Use(gun, had);
+                // Swapping goes through every one you've found, and back to the usual one.
+                var seen = new System.Collections.Generic.List<string>();
+                for (var k = 0; k < 3; k++)
+                {
+                    seen.Add(Odd.Next(WeaponKind.Shotgun));
+                    Odd.Use(WeaponKind.Shotgun, seen[^1]);
+                }
+                CollectionAssert.AreEqual(new[] { "Harpoon", "FlareGun", null }, seen);
+            }
+            finally
+            {
+                foreach (var (gun, odd) in had) Odd.Use(gun, odd);
                 PlayerPrefs.SetInt("OddFound", found);
                 PlayerPrefs.SetInt("OddUsed", used);
             }

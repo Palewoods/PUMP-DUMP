@@ -16,15 +16,18 @@ MonoBehaviour:
   weapons: {fileID: 11400000, guid: 3a497589f6191e14e8630d62aef3ea49, type: 2}
   heart: {fileID: 11400000, guid: d67957c37d1e4ff4e8e46fce1023dbc7, type: 2}
   held:
-  - name: Anchor
-    model: {fileID: 919132149155446097, guid: 61099e88658c9f4468152c715d778789, type: 3}
-    poses: {fileID: 4900000, guid: 1fc7d0b6883fa0a40bc4457cb75ee772, type: 3}
   - name: FlareGun
     model: {fileID: 919132149155446097, guid: 8196133dee9d69046ae75ea0fd5069a3, type: 3}
     poses: {fileID: 4900000, guid: e4168f75771035b4cae5955639801fc5, type: 3}
+  - name: Harpoon
+    model: {fileID: 919132149155446097, guid: 8f05bbb246f0dbc468cb7f22c8e61696, type: 3}
+    poses: {fileID: 4900000, guid: 83179511daf411c449b700552c6f6b5e, type: 3}
   - name: Heart
     model: {fileID: 919132149155446097, guid: 226d36c93451a1f4ab769eb39adcd3de, type: 3}
     poses: {fileID: 4900000, guid: 180157e1ba4d59641b2edda230b32b26, type: 3}
+  - name: Hound
+    model: {fileID: 919132149155446097, guid: 228fa9e2c8652fd458aa7c0579c44827, type: 3}
+    poses: {fileID: 4900000, guid: 6c09de5e85a193f42b627c74118fb931, type: 3}
   - name: Knife
     model: {fileID: 919132149155446097, guid: 813ab15cca3ec894991824a1604bfe3f, type: 3}
     poses: {fileID: 4900000, guid: a02229ba8c647b144a5a9379affb8166, type: 3}
@@ -91,6 +94,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: c99ba1452937e8e4c8a66b1ee6b86e9e, type: 3}
   - {fileID: 8300000, guid: 982342cd783eea542a7f92b1438bc64c, type: 3}
   - {fileID: 8300000, guid: dc575aed87ee88643a7106366b976e3d, type: 3}
+  - {fileID: 8300000, guid: 1157d6f050c18cb4482b3ddc1b20aab9, type: 3}
   - {fileID: 8300000, guid: 1ef39ee3dbbe8db4f9c5e2b6cc057496, type: 3}
   - {fileID: 8300000, guid: 83445221b8b3f1b44ba1f67487ddfe2b, type: 3}
   - {fileID: 8300000, guid: 1633becb7e27a5949ae1a79c470014b8, type: 3}
@@ -278,13 +282,16 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 9742df308de01c047abc7d77a202992b, type: 3}
   - {fileID: 919132149155446097, guid: fba9ca1d6404b514f936ee631c0885df, type: 3}
   - {fileID: 919132149155446097, guid: a1de5cfec9c8b5c47bd4179e5f1e9aa3, type: 3}
+  - {fileID: 919132149155446097, guid: 2d9d3fe5619230d478fa835f0adfbff2, type: 3}
+  - {fileID: 919132149155446097, guid: b869cd9b85c0e0945a5389db14a59a05, type: 3}
   - {fileID: 919132149155446097, guid: b99edd5affa82104b95f180b8b52dd22, type: 3}
   - {fileID: 919132149155446097, guid: e0c0087e71de18840b9ea7011e3498b1, type: 3}
   - {fileID: 919132149155446097, guid: c5a98570a38a1b64fb96541ea673731c, type: 3}
   - {fileID: 919132149155446097, guid: 23075926dcdef3d46abf5ba8de9464b3, type: 3}
-  - {fileID: 919132149155446097, guid: 4046ec7a8d957cc46b1359cb23d588de, type: 3}
   - {fileID: 919132149155446097, guid: 373e3a43233eba047a1a27e9e27c6e41, type: 3}
+  - {fileID: 919132149155446097, guid: d9c532b5b6213894f9a937fca58a58a0, type: 3}
   - {fileID: 919132149155446097, guid: 88c3725dac2d6d444b4f56a9a858eee2, type: 3}
+  - {fileID: 919132149155446097, guid: 3e529cfb8aee7bf4a998cdbcc191c31c, type: 3}
   - {fileID: 919132149155446097, guid: 5cc76d96034d63946828c27fbbbb1b96, type: 3}
   - {fileID: 919132149155446097, guid: eea8be074e72e514c9c7f0bae9aac711, type: 3}
   - {fileID: 919132149155446097, guid: 55a0acb6413600141bfd420d020f5e1f, type: 3}
@@ -294,6 +301,7 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 773fb33ad7b814842af97ca5a5b07d86, type: 3}
   - {fileID: 919132149155446097, guid: 0cf60f1042dea124bb38f9dfb907cb70, type: 3}
   - {fileID: 919132149155446097, guid: 7e56c7a2a7163ca41b95921f494b8082, type: 3}
+  - {fileID: 919132149155446097, guid: 9d9c9f0f7ee063645bea0bef16bed9d9, type: 3}
   - {fileID: 919132149155446097, guid: d80d1ec03ed4bd14c850847f6d5c1166, type: 3}
   - {fileID: 919132149155446097, guid: cce1ee9f2510b0249963b24033705495, type: 3}
   - {fileID: 919132149155446097, guid: 475dfb3d6cb8f6248afc22e390e02987, type: 3}
@@ -420,6 +428,8 @@ MonoBehaviour:
   bolt: {fileID: 2100000, guid: fb32d9037e8692a48a4dd6e588150d97, type: 2}
   paper: {fileID: 2100000, guid: a25ec5772b5266244a0600b416cc926a, type: 2}
   ink: {fileID: 2100000, guid: 56ea051310f3a774eadf0a268a41d731, type: 2}
+  black: {fileID: 2100000, guid: f0a9ffb1b62c52e4eb7b4f00e759b4b2, type: 2}
+  boil: {fileID: 2100000, guid: 76b10e5579144dc47ab8f331897215fd, type: 2}
   art:
   - {fileID: 2800000, guid: 524cfbeabacad4244962e958af0157a7, type: 3}
   - {fileID: 2800000, guid: 18d9f64d70fc12f41baab4ce2b75cecb, type: 3}

@@ -99,6 +99,8 @@ namespace PumpDump
         float untilBeat, hearing;
         AudioSource air;
         ColorAdjustments brightness;
+        /// So much white would spill light over what has to stay black.
+        Bloom spill;
 
         void Awake()
         {
@@ -115,6 +117,8 @@ namespace PumpDump
             over.priority = 1;
             brightness = over.profile.Add<ColorAdjustments>();
             brightness.postExposure.overrideState = true;
+            spill = over.profile.Add<Bloom>();
+            spill.intensity.Override(0);
             air = gameObject.AddComponent<AudioSource>();
             air.loop = true;
             Player = Player.Create();
@@ -211,7 +215,7 @@ namespace PumpDump
             if (Level.exit is { } exit) Exit.Put(exit);
             Found.when = -99;
             foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
-            foreach (var (gun, at) in Level.secrets) Found.Put(gun, at, true);
+            foreach (var (odd, at) in Level.secrets) Found.Put(Odd.Of(odd), at, odd);
             foreach (var at in Level.hearts) if (!Secrets.Contains((LevelIndex, at))) Found.Put(null, at);
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             Kills = 0;
@@ -305,6 +309,7 @@ namespace PumpDump
             Settings.Apply();
             air.volume = 0.3f * Settings.Air.Value * (1 - Hush);
             brightness.postExposure.value = Mathf.Log(Settings.Brightness.Value, 2);
+            spill.active = Unarmed;
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             {
                 var scale = Mathf.Clamp((float)Settings.Lines / Screen.height, 0.1f, 1);
@@ -532,16 +537,21 @@ namespace PumpDump
         /// What a spare heart adds to your health.
         public const float Spare = 10;
         WeaponKind? gun;
-        /// The one that stands in for it.
-        bool odd;
+        /// The one that stands in for it, if it's one of those.
+        string odd;
         Vector3 feet;
 
-        public static void Put(WeaponKind? gun, Vector3 feet, bool odd = false)
+        public static void Put(WeaponKind? gun, Vector3 feet, string odd = null)
         {
             var found = new GameObject("Found").AddComponent<Found>();
             (found.gun, found.feet, found.odd) = (gun, feet, odd);
-            var model = Instantiate(Kit.I.Prop("Found" + (gun is not { } kind ? "Heart" : odd ? Odd.Of(kind) : gun.ToString())), found.transform);
+            var model = Instantiate(Kit.I.Prop("Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
             model.transform.localScale *= gun == null ? 3 : Size;
+            if (odd == "Hound")
+            {
+                foreach (var look in model.GetComponentsInChildren<Renderer>()) if (!look.name.StartsWith("Frame")) Held.Boil(look);
+                model.transform.localRotation = Quaternion.Euler(-80, 0, 0) * model.transform.localRotation; // on its end, so you see its face
+            }
             var warm = gun == null ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
             var glow = new GameObject("Glow").AddComponent<Light>();
@@ -566,7 +576,7 @@ namespace PumpDump
                 game.Health.Heal(game.Health.max);
                 Sfx.Play("Squelch");
             }
-            (latest, when, secret) = (gun, game.Clock, odd || gun == null);
+            (latest, when, secret) = (gun, game.Clock, odd != null || gun == null);
             if (secret) game.Secrets.Add((game.LevelIndex, feet));
             Destroy(gameObject);
         }
@@ -574,10 +584,11 @@ namespace PumpDump
         public static string Remark(WeaponKind? gun) => gun switch
         {
             null => "SOMEBODY'S. IT STILL WORKS",
-            WeaponKind.Knife => "SHE WASN'T PLANNING TO STOP ANYWAY",
-            WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
+            WeaponKind.Knife => "IT KNOWS WHAT DAY IT IS",
+            WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) != null => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
-            WeaponKind.Shotgun when Odd.Used(WeaponKind.Shotgun) => "NOBODY CAME BACK FOR IT",
+            WeaponKind.Shotgun when Odd.Used(WeaponKind.Shotgun) == "Harpoon" => "FOR SAVING LIVES, IT SAYS ON THE SIDE",
+            WeaponKind.Shotgun when Odd.Used(WeaponKind.Shotgun) == "FlareGun" => "NOBODY CAME BACK FOR IT",
             WeaponKind.Shotgun => "BORROWED FROM A NEIGHBOUR",
             WeaponKind.Rifle => "FELL OUT OF A CONTAINER",
             _ => "PLEASE CONSULT YOUR SAFETY OFFICER BEFORE USE",

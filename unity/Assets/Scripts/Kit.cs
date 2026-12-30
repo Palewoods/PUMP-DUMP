@@ -31,6 +31,10 @@ namespace PumpDump
         public Material puff, burst, drop, explosion, flame, spray, splat, hole, slug, glow, muzzle, tracer, pulse, beacon, seen, shade, tuft, sky, sea, rain, bolt;
         /// What the white house is drawn on, and with: no light and no fog.
         public Material paper, ink;
+        /// Nothing at all comes back from it.
+        public Material black;
+        /// What the club's head is drawn in: see Boil.shader.
+        public Material boil;
         /// The HUD's and menus' pieces.
         public Texture2D[] art;
         public TextAsset fonts;

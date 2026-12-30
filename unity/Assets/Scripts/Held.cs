@@ -22,6 +22,8 @@ namespace PumpDump
         {
             /// Position, then turn (x y z w).
             public float[] idle, muzzle, kick;
+            /// Which way the club's eyes can slide.
+            public float[] across;
             public float scale, flash;
             public string[] hidden;
             public Pose[] reload, swing;
@@ -67,7 +69,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Anchor", new Vector3(1.2f, 0, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3, -0.4f, 0.6f)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Hound", new Vector3(1.2f, 0, 0)), ("Harpoon", new Vector3(2.4f, -0.3f, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
         };
 
         static readonly Dictionary<string, Poses> read = new();
@@ -164,6 +166,7 @@ namespace PumpDump
                 part.gameObject.layer = Layer;
                 look.shadowCastingMode = ShadowCastingMode.Off;
                 look.renderingLayerMask |= LitBy;
+                if (name == "Hound" && !part.name.StartsWith("Frame")) Boil(look);
                 part.SetParent(weapon.root, true);
                 weapon.parts[part.name.Replace("(Clone)", "")] = (part, part.localPosition, part.localRotation);
             }
@@ -220,7 +223,8 @@ namespace PumpDump
                     Put(weapon, a.pieces[i].name, Vector3.Lerp(At(a.pieces[i].at), At(b.pieces[i].at), f), Quaternion.Slerp(Turn(a.pieces[i].at), Turn(b.pieces[i].at), f), a.pieces[i].gone);
             }
             else
-                foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0 || (part == "Rocket" && state.Gun.loaded == 0));
+                foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0 || (part is "Rocket" or "Line" && state.Gun.loaded == 0));
+            if (name == "Hound") Haunt(weapon, state);
 
             at += aside;
             if (game.Heart.held && !centred)
@@ -283,6 +287,57 @@ namespace PumpDump
             p.part.localRotation = turn * p.turn;
             p.part.gameObject.SetActive(!gone);
         }
+
+        /// Out of the light and into ink.
+        public static void Boil(Renderer look)
+        {
+            var paint = look.sharedMaterial.mainTexture;
+            look.material = Kit.I.boil;
+            look.material.mainTexture = paint;
+            look.material.SetVector("_Middle", look.localBounds.center);
+            // White bleeds a little into the paint beside it, so what has none isn't asked; and nothing crawls over its face.
+            if (look.name.StartsWith("Fur") || look.name.StartsWith("Head")) look.material.SetFloat("_Painted", 0);
+            if (look.name.StartsWith("Head")) look.material.SetFloat("_Lines", 0);
+        }
+
+        /// The club's head. It's drawn again eight times a second, it looks about, it blinks, its ears trail behind wherever you swing it,
+        /// and it bites whatever you hit with it.
+        void Haunt(Weapon weapon, Weapons state)
+        {
+            var time = Time.time;
+            var drawing = (int)(time * 8) % 3 + 1;
+            var shut = Mathf.Repeat(time, 4.1f) < 0.12f || Mathf.Repeat(time, 11.3f) < 0.12f;
+            for (var k = 1; k <= 3; k++)
+            {
+                Put(weapon, "Fur" + k, Vector3.zero, Quaternion.identity, k != drawing);
+                Put(weapon, "Eyes" + k, Vector3.zero, Quaternion.identity, k != drawing || shut);
+            }
+            // It stares, and now and then looks at something else.
+            var glance = (int)(time / 0.9f);
+            var to = Mathf.PerlinNoise(glance * 0.37f, 4) < 0.5f ? Vector3.zero : At(weapon.poses.across) * (0.7f * Mathf.PerlinNoise(glance * 1.7f, 9) - 0.35f) + Vector3.forward * (0.7f * Mathf.PerlinNoise(glance * 2.3f, 2) - 0.35f);
+            Put(weapon, "Pupils", to, Quaternion.identity, shut);
+            var lands = Kit.I.weapons.club.lands;
+            // It pants. Swung, it opens wide, snaps shut as it lands, and chatters for a moment after.
+            var gap = state.Swinging ? state.sinceSwing < lands ? 0.8f * Mathf.SmoothStep(0, 1, state.sinceSwing / (lands * 0.6f)) : 0 : state.sinceSwing < state.SwingTime + 0.5f ? 0.25f * Mathf.Abs(Mathf.Sin(time * 40)) : 0.3f + 0.1f * Mathf.Sin(time * 5);
+            Put(weapon, "TeethTop", Vector3.forward * (gap * 0.4f), Quaternion.identity, false);
+            Put(weapon, "TeethLow", Vector3.back * gap, Quaternion.identity, false);
+            var way = (weapon.root.position - flungFrom) / Mathf.Max(Time.deltaTime, 1e-3f) - Game.I.Player.State.velocity;
+            flungFrom = weapon.root.position;
+            // Its own swing isn't in that: it turns about your hand.
+            var tip = weapon.root.forward;
+            way += (tip - pointed) * (18 / Mathf.Max(Time.deltaTime, 1e-3f));
+            pointed = tip;
+            flung = Vector3.Lerp(flung, Vector3.ClampMagnitude(way * -0.035f, 5) + weapon.root.right * (0.7f * Mathf.Sin(time * 2.3f)) + weapon.root.up * (0.5f * Mathf.Sin(time * 3.1f)), 1 - Mathf.Exp(-11 * Time.deltaTime));
+            var middle = weapon.parts["Fur1"].part.GetComponent<Renderer>().localBounds.center;
+            foreach (var paint in weapon.paint)
+                if (paint.HasVector("_Bend"))
+                {
+                    paint.SetVector("_Bend", flung);
+                    paint.SetVector("_Middle", middle); // one drawing across all its pieces
+                }
+        }
+        /// Where the club was and which way it pointed, last frame, and how far that has flung its ears.
+        Vector3 flungFrom, pointed, flung;
 
         /// The heart's top half pushes first, then the bottom, then the pipes swell. A squeeze wrings the lot.
         static void Beat(Weapon weapon, HeartRules heart, Color tint, ref Vector3 at, ref Quaternion turn)

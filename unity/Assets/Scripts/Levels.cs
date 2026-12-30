@@ -36,11 +36,12 @@ namespace PumpDump
         public Vector3[] hunters, dummies = { };
         /// Guns lying about, waiting for you.
         public (WeaponKind gun, Vector3 at)[] guns = { };
-        /// The odd weapons, hidden: each stands in for the usual one of its kind.
-        public (WeaponKind gun, Vector3 at)[] secrets = { };
+        /// The odd weapons, hidden.
+        public (string odd, Vector3 at)[] secrets = { };
         /// Spare hearts, hidden too: each makes you a little harder to kill, until you start again.
         public Vector3[] hearts = { };
-        public int Hidden => secrets.Length + hearts.Length;
+        /// The white house has something in it too.
+        public int Hidden => secrets.Length + hearts.Length + (city ? 1 : 0);
         public Mood mood;
         public System.Action<LevelBuilder> build;
         /// What stands at the way out (nothing, if it's part of the place already), what you're told once it's open, and what it says when you've taken it.
@@ -144,7 +145,7 @@ namespace PumpDump
                 },
                 looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2, 2, 3, 2, 2, 3, 2, 3, 2, 3, 2, 2, 3, 2, 2, 3 },
                 guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
-                secrets = new[] { (WeaponKind.Revolver, V(-1425, 0, -2150)) },
+                secrets = new[] { ("NailGun", V(-1425, 0, -2150)) },
                 hearts = new[] { V(-1050, -140, -9150) },
                 mood = new Mood
                 {
@@ -170,7 +171,7 @@ namespace PumpDump
                 },
                 looks = new[] { 11, 10, 11, 10, 10, 11, 10, 10, 11, 11, 10, 11, 11, 10, 10, 11, 11, 11, 10, 11, 10, 11, 11, 10, 11, 10, 11, 10, 10, 11, 10, 11, 10, 11, 12, 12, 12, 11, 10, 11, 11, 10, 11, 10, 12, 11 },
                 guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
-                secrets = new[] { (WeaponKind.Knife, V(0, 0, 1290)) },
+                secrets = new[] { ("Harpoon", V(0, 0, 1290)) },
                 hearts = new[] { V(790, -420, -8350) },
                 calls = new[]
                 {

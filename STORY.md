@@ -63,7 +63,9 @@ you like. Once found it's yours in every run after.
 | Odd one | Stands in for | Where it's hidden | What's different |
 |---|---|---|---|
 | Nail gun | Revolver | The Yard, behind the tall stack by the left wall, where the parcels get their lids nailed down | Thirty nails, fired for as long as you hold the trigger, but only close up |
-| Anchor | Ritual knife | The Ship, right up in the bow, behind where you come aboard | Slow and heavy. Reaches further, hits everybody in front of you and knocks them back |
+| Harpoon gun | Shotgun | The Ship, right up in the bow, behind where you come aboard | One shot on a line. Whoever lives through it is hauled over to you. It doesn't pull you anywhere |
+| Flare gun | Shotgun | The City, in lost property | One burning shot that sets people alight |
+| The Hound | Ritual knife | The City, on the pavement where the white house was | A blackthorn stick with a dog's lead wound round the grip and a studded collar, and above that a drawn black head: ears, fur, long teeth and two white ring eyes. It moves, looks about, and bites. Slow and heavy; hits everybody in front of you and knocks them back |
 
 ### What they're copied from
 
@@ -79,7 +81,8 @@ somebody's own.
 | Rifle | Galil | Two magazines taped together, as its upgrade |
 | Rocket launcher | RPG-7, then M202 | A clip that loads all four at once |
 | Nail gun | N80 coil nailer | Somebody's pencil taped to it |
-| Anchor | Admiralty pattern | Whipped with cord to be held |
+| Harpoon gun | The 45/70 line-throwing gun every ship had on the bridge | A whaling iron in it, and a score of five kept on the drum of line |
+| The Hound | A blackthorn fighting stick, up to the collar. The rest came out of a drawing | It is the one thing |
 | Neighbours | 870 pump guns, and another 311 | Parcel tape; a cuff of shells |
 | Homeowners Association | SP1 | A white parade sling |
 | Loss Prevention | 700 with a scope, M79, 336 lever gun, light harpoon gun | Sacking; a stock sewn up in hide; a stock bound with rope; its own line |
@@ -171,13 +174,12 @@ drawn and recorded by us: none of its pictures or sound.
   Handwriting on the walls praises small victories, one a room: a bed and an alarm clock, a treadmill, a desk with a
   half-finished black scribble of somebody. All that's left to hear is your own heart, and something moving downstairs.
 - The door behind you is gone. The only way on is the stairs down, where the writing tells you to ignore the noises.
-- The basement is white and empty, except for a thin figure with a wide, flat, horned head, standing in the corner: a model that looks
-  scribbled in black pencil. It does nothing until you go close. Then it's right up in your face, two small eyes in the scribble.
-  It stays a drawing throughout: no change to grey, realistic film as in the episode.
+- The basement is white and empty, except for a thin black figure standing in the corner, the blackest thing in the game, its head one wide
+  wedge drawn out to a point either side. It does nothing until you go close. Then it's right up in your face, its head
+  wider than all you can see, with two small wet eyes. It's the only thing in the house that isn't drawn.
 - It whispers its questions, slowly, with long gaps: whether you know what day it is, when you last went outside, when you last saw
   your friends, and your family. You can't answer. You've been dead for some of that.
-- Black. You're thrown out on the pavement, the house is a brick wall, and a secret weapon will lie where the step was. **It's still to be chosen, so for now nothing
-  is there** (`Step` in `WhiteHouse.cs` marks the place).
+- Black. You're thrown out on the pavement, the house is a brick wall, and the Hound is lying where the step was.
 
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 

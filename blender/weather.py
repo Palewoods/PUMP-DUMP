@@ -168,7 +168,7 @@ REAL = {
     "peacoat": ("cloth", (0.017, 0.022, 0.038)), "watchcap": ("cloth", (0.03, 0.026, 0.024)), "jersey": ("cloth", (0.2, 0.18, 0.135)), "denim": ("cloth", (0.03, 0.042, 0.068)), "beard": ("hair", (0.06, 0.032, 0.018)),
     "oilskin": ("hide", (0.05, 0.056, 0.03)), "kapok": ("cloth", (0.42, 0.105, 0.02)), "tape": ("cloth", (0.3, 0.27, 0.2)), "hardhat": ("paint", (0.36, 0.34, 0.28)), "whitecoat": ("cloth", (0.44, 0.42, 0.35)), "scrubs": ("cloth", (0.13, 0.2, 0.165)),
     "glass": ("wet", (0.02, 0.026, 0.032)), "paint_red": ("paint", (0.2, 0.022, 0.016)), "hair_brown": ("hair", (0.05, 0.026, 0.012)),
-    "moulded": ("moulded", (0.013, 0.013, 0.014)), "card": ("paper", (0.24, 0.16, 0.08)),
+    "moulded": ("moulded", (0.013, 0.013, 0.014)), "blackthorn": ("wood", (0.034, 0.015, 0.01)), "lead": ("hide", (0.12, 0.016, 0.011)), "ink": ("ink", (0.002, 0.002, 0.0025)), "chalk": ("paper", (0.85, 0.85, 0.82)), "buoy": ("paint", (0.42, 0.1, 0.016)), "card": ("paper", (0.24, 0.16, 0.08)),
     "patent": ("wet", (0.006, 0.006, 0.008)),
     "tunic": ("cloth", (0.015, 0.017, 0.026)), "capcloth": ("cloth", (0.014, 0.015, 0.021)), "livery": ("cloth", (0.066, 0.013, 0.016)), "mac": ("cloth", (0.22, 0.165, 0.095)), "headscarf": ("cloth", (0.2, 0.036, 0.03)), "visor": ("wet", (0.03, 0.036, 0.042)), "signwhite": ("paint", (0.4, 0.38, 0.33)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
@@ -306,6 +306,11 @@ def real(maps, names, seed=1, spills=()):
             c *= (0.85 + 0.3 * mid)[..., None]
             c = mix(c, (0.05, 0.05, 0.052), 0.6 * outer)
             g, h = 0.45 - 0.2 * mid, 0.015 * fine
+        elif kind == "ink":  # drawn over and over with a pencil until it's black, its edges rubbed
+            strokes = step(0.6, 0.8, value(p, (7, 7, 1.2), seed + 60))
+            c = mix(c, (0.01, 0.01, 0.011), 0.7 * strokes)
+            c = mix(c, (0.024, 0.024, 0.026), 0.7 * outer)
+            g, h = 0.16 + 0.1 * strokes, 0.01 * strokes
         elif kind == "horn":
             cracks = ridge(p, (2.2, 2.2, 1.1), seed + 40, 18) * step(0.45, 0.65, mid)
             c = mix(c, np.array(base) * (0.42, 0.33, 0.25), 0.9 * step(0.4, 0.75, mid))
@@ -374,7 +379,7 @@ def real(maps, names, seed=1, spills=()):
         elif n.startswith("duster"):  # his sleeves, held up: the same coat
             c = c * 1.8
             g = 0.05
-        if "usedsteel" in names and kind != "cloth":
+        if "usedsteel" in names and kind not in ("cloth", "ink", "paper"):
             much, wet = spilt(p, seed)
             thick = step(0.25, 0.9, much)
             rim = much * (1 - step(0.15, 0.6, much)) * 2  # it dries from the outside in, and darkest there

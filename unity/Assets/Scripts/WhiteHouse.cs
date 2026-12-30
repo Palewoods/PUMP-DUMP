@@ -15,6 +15,10 @@ namespace PumpDump
         const float Opens = 330, Quiet = 820;
         /// How close he lets you come, how quickly he's there, how long each question hangs, and how long it's dark.
         const float TooClose = 215, Lunge = 0.2f, Each = 3.9f, Dark = 2.6f, Lit = 1.8f;
+        /// How high up him you're made to look, how close he comes, and how often his eyes jump.
+        const float Level = 100, Close = 32, Jump = 0.7f;
+        const int Drawings = 4;
+        static readonly Vector3[] Eyes = { new(-3.9f, 107, 7), new(2.6f, 107.6f, 7) };
         static readonly Vector3 Corner = new(-196, Down, End - 60);
         public static readonly string[] Questions = { "DO YOU KNOW WHAT DAY IT IS?", "WHEN DID YOU LAST GO OUTSIDE?", "WHEN DID YOU LAST SEE YOUR FRIENDS?", "WHEN DID YOU LAST SEE YOUR FAMILY?" };
         public const string Hallway = "THINGS HAVE BEEN DIFFICULT", Resolve = "SO LET'S TRY|SMALL VICTORIES", Morning = "1. UP AT A|REASONABLE HOUR", Exercise = "2. SOME EXERCISE", Noises = "IGNORED THE NOISES|DOWNSTAIRS", Busy = "3. STAYED BUSY", Again = "IGNORED THEM AGAIN";
@@ -31,12 +35,14 @@ namespace PumpDump
         public float Heard { get; private set; }
 
         Transform door, room, bricked;
-        GameObject gone;
+        GameObject gone, far, near;
+        Material[] eyes;
+        readonly Texture2D[] scraps = new Texture2D[2 * Drawings];
         float since, untilNoise = 4, swing;
         Vector3 from;
         int asked = -1;
 
-        /// Where it leaves you, and where the step was. Something's to be found there one day: the player's still deciding what.
+        /// Where it leaves you, and where the step was, with something lying on it.
         public static readonly Vector3 Pavement = V(Levels.HouseX + 190, 1, Levels.HouseZ), Step = V(Levels.HouseX + 40, 0, Levels.HouseZ);
 
         public static WhiteHouse Begin(Transform root)
@@ -233,34 +239,69 @@ namespace PumpDump
             gone.SetActive(false);
         }
 
-        /// Him. Pencil, gone over and over: long thin legs, long thin arms, and a head much too wide, with horns.
+        /// Him, as he stands in his corner and as he is up close: see blender/figure.py. The only thing in the house that isn't drawn.
         void Figure()
         {
-            var s = Sketch.Begin("Room", transform);
-            s.solid = false;
-            s.shake = 0.9f;
-            foreach (var e in new[] { -1, 1 })
-            {
-                s.Scribble(16, 1.5f, new(1.5f, 1.5f, 1.5f), new(e * 7, 0, 3), new(e * 5, 28, 0), new(e * 3.5f, 58, 0));
-                s.Scribble(13, 1.2f, new(1.2f, 2.5f, 1.2f), new(e * 7, 92, 0), new(e * 12, 66, -1), new(e * 11, 38, 3));
-                for (var f = -1; f < 3; f++) s.Scribble(3, 0.9f, new(0.4f, 1, 0.4f), new(e * 11, 39, 3), new(e * (11 + f), 24, 4 + f));
-                // Out, along, and up at the end.
-                s.Scribble(26, 1.7f, new(1.6f, 1.9f, 1.8f), new(e * 4, 111, 0), new(e * 20, 113, 0), new(e * 34, 116, 0));
-                s.Scribble(14, 1.4f, new(1.1f, 1.1f, 1.1f), new(e * 32, 116, 0), new(e * 40, 123, 0), new(e * 42, 137, 0));
-                s.Scribble(9, 1.1f, new(0.8f, 0.8f, 0.8f), new(e * 25, 115, 0), new(e * 29, 124, 0), new(e * 28, 131, 0));
-            }
-            s.Scribble(34, 1.8f, new(3, 2, 2.4f), new(0, 54, 0), new(0, 76, 0), new(0, 96, 0));
-            s.Scribble(12, 1.4f, new(1.4f, 1, 1.4f), new(0, 94, 0), new(0, 108, 0));
-            s.Scribble(46, 2, new(5, 3.4f, 3.2f), new(-10, 111, 0), new(0, 109, 1), new(10, 111, 0));
-            for (var t = 0; t < 9; t++) s.Ring(new(0, 110, 0.4f * t - 2), new(1, 0.02f * (t - 4), 0), new(0.03f * (t - 4), 0.52f, 0), 15 + s.Astray(1).x, 1.3f);
-            foreach (var e in new[] { -1, 1 })
-            {
-                Vector3 eye = new(e * 5.2f, 111, 6.4f);
-                s.Sheet(eye + new Vector3(-1.5f, 0, 0), eye + new Vector3(0, 1.4f, 0), eye + new Vector3(1.5f, 0, 0), eye + new Vector3(0, -1.4f, 0));
-            }
-            s.Finish();
-            room = s.transform;
+            room = new GameObject("Room").transform;
+            room.SetParent(transform, false);
             room.localPosition = Corner;
+            GameObject Him(string which)
+            {
+                var him = Instantiate(Kit.I.Prop(which), room);
+                foreach (var look in him.GetComponentsInChildren<Renderer>())
+                {
+                    look.sharedMaterial = Kit.I.black;
+                    look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                }
+                return him;
+            }
+            far = Him("FigureFar");
+            near = Him("FigureNear");
+            // His left is on your right.
+            eyes = new[] { Eye(Eyes[0]), Eye(Eyes[1]) };
+            for (var i = 0; i < scraps.Length; i++) scraps[i] = Scraps(i >= Drawings, i);
+            near.SetActive(false);
+        }
+
+        /// Flat: a white scrap and a greyer one, either side of a thick black slit, torn a little differently every time they jump.
+        /// `dim`: the one that's mostly in the dark.
+        static Texture2D Scraps(bool dim, int seed)
+        {
+            const int size = 32;
+            var chance = new System.Random(seed);
+            float Any(float most) => ((float)chance.NextDouble() * 2 - 1) * most;
+            var paint = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            // Half the time they meet over the top of the slit.
+            float top = seed % 2 == 0 ? 0.72f : 1.5f, lean = Any(0.12f), a = 0, b = 0, c = 0;
+            for (var y = 0; y < size; y++)
+            {
+                var v = (y + 0.5f) * 2 / size - 1;
+                if (y % 2 == 0) (a, b, c) = (Any(0.07f), Any(0.07f), Any(0.07f));
+                var edge = 0.9f * Mathf.Pow(Mathf.Max(0, 1 - v * v), 0.38f);
+                var slit = 0.3f * Mathf.Sqrt(Mathf.Max(0, 1 - Mathf.Pow((v + 0.35f) / (top + 0.35f), 2)));
+                for (var x = 0; x < size; x++)
+                {
+                    // The quad's seen from behind, so left is right.
+                    float u = 1 - (x + 0.5f) * 2 / size - lean * v, k = (float)chance.NextDouble(), lit = 0;
+                    if (v > -0.8f && u > slit + c / 2 && u < edge + a) lit = !dim ? k < 0.85f ? 0.95f : 0.75f : v > -0.45f && (u > 0.42f || v > 0.45f) ? v > 0.15f ? 0.78f : 0.5f : 0;
+                    else if (v > -0.7f && v < 0.8f && u < -slit - c / 2 && u > -(edge + b) * 0.92f) lit = !dim ? k < 0.75f ? 0.68f : 0.5f : v > 0.6f ? 0.62f : k < 0.55f ? 0.2f : 0;
+                    paint.SetPixel(x, y, lit > 0 ? new Color(lit, lit, lit, 1) : Color.clear);
+                }
+            }
+            paint.Apply();
+            return paint;
+        }
+
+        Material Eye(Vector3 at)
+        {
+            var eye = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            DestroyImmediate(eye.GetComponent<Collider>());
+            eye.transform.SetParent(near.transform, false);
+            eye.transform.localPosition = at;
+            eye.transform.localScale = new(2.9f, 3.3f, 1);
+            var look = eye.GetComponent<Renderer>();
+            look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return look.material = new Material(Kit.I.paper);
         }
 
         // ---- the game's turn ----
@@ -324,7 +365,8 @@ namespace PumpDump
                     foreach (Transform piece in transform) piece.gameObject.SetActive(false);
                     bricked.gameObject.SetActive(true);
                     Physics.SyncTransforms();
-                    player.Place(Pavement, Mathf.PI / 2, -0.5f);
+                    Found.Put(WeaponKind.Knife, Step, "Hound");
+                    player.Place(Pavement, -Mathf.PI / 2, -0.25f); // backwards, so you see what's left
                     player.Shove(new Vector3(260, 120, 0));
                     player.Shake(1);
                     Sfx.Play("Thud");
@@ -348,8 +390,13 @@ namespace PumpDump
         void Ask(Player player)
         {
             var eye = player.Eye;
-            player.Gaze(room.TransformPoint(new(0, 111, 0)), since < Lunge ? 0.35f : 0.12f);
-            var close = eye.position + Movement.Flat(eye.forward).normalized * 31 + Vector3.down * 109 + Random.insideUnitSphere * 0.5f;
+            player.Gaze(room.TransformPoint(new(0, Level, 0)), since < Lunge ? 0.35f : 0.12f);
+            far.SetActive(false);
+            near.SetActive(true);
+            // Never quite as they were.
+            var jump = new System.Random((int)(since / Jump));
+            for (var i = 0; i < 2; i++) eyes[i].mainTexture = scraps[i * Drawings + jump.Next(Drawings)];
+            var close = eye.position + Movement.Flat(eye.forward).normalized * Close + Vector3.down * Level + Random.insideUnitSphere * 0.5f;
             room.position = Vector3.Lerp(from, close, Mathf.Clamp01(since / Lunge));
             var look = Movement.Flat(eye.position - room.position);
             if (look.magnitude > 1) room.rotation = Quaternion.LookRotation(look.normalized);

@@ -61,7 +61,7 @@ namespace PumpDump
 
         public MeleeTuning Knife(WeaponsTuning t)
         {
-            var knife = Odd.Used(WeaponKind.Knife) ? t.anchor : t.knife;
+            var knife = Odd.Used(WeaponKind.Knife) != null ? t.club : t.knife;
             if (!Has(WeaponKind.Knife, 1)) return knife;
             knife = knife.Copy();
             knife.damage *= 1.6f;
@@ -73,7 +73,7 @@ namespace PumpDump
         /// A bullet gun's numbers with this run's upgrades. Null for the knife and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) ? t.nailGun : t.revolver, WeaponKind.Shotgun => Odd.Used(kind) ? t.flareGun : t.shotgun, WeaponKind.Rifle => t.rifle, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) != null ? t.nailGun : t.revolver, WeaponKind.Shotgun => Odd.Used(kind) switch { "FlareGun" => t.flareGun, "Harpoon" => t.harpoon, _ => t.shotgun }, WeaponKind.Rifle => t.rifle, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -81,7 +81,8 @@ namespace PumpDump
                 gun.automatic = true;
                 gun.interval *= 0.55f;
             }
-            else if (kind != WeaponKind.Shotgun || !Odd.Used(kind)) gun.magazine *= 2;
+            else if (Odd.Used(kind) == "Harpoon") gun.damage *= 1.5f;
+            else if (Odd.Used(kind) == null) gun.magazine *= 2;
             if (Has(kind, 2)) gun.damage *= kind switch { WeaponKind.Shotgun => 1.25f, WeaponKind.Rifle => 1.2f, _ => 1 };
             return gun;
         }
@@ -95,10 +96,11 @@ namespace PumpDump
 
         public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
         {
-            (WeaponKind.Knife, 1) when Odd.Used(kind) => ("DEAD WEIGHT", "Hits much harder and reaches further, in a wider arc."),
-            (WeaponKind.Revolver, 1) when Odd.Used(kind) => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
-            (WeaponKind.Revolver, _) when Odd.Used(kind) => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
-            (WeaponKind.Shotgun, 1) when Odd.Used(kind) => ("MAGNESIUM", "They burn for longer, and it catches: whoever's standing near them goes up too."),
+            (WeaponKind.Knife, 1) when Odd.Used(kind) != null => ("OFF THE LEAD", "Hits much harder and reaches further, in a wider arc."),
+            (WeaponKind.Revolver, 1) when Odd.Used(kind) != null => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
+            (WeaponKind.Revolver, _) when Odd.Used(kind) != null => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
+            (WeaponKind.Shotgun, 1) when Odd.Used(kind) == "Harpoon" => ("WHALING IRON", "A heavier head: it hits half as hard again."),
+            (WeaponKind.Shotgun, 1) when Odd.Used(kind) == "FlareGun" => ("MAGNESIUM", "They burn for longer, and it catches: whoever's standing near them goes up too."),
             (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "For board meetings. Hits much harder and reaches further, in a wider arc."),
             (WeaponKind.Knife, _) => ("BLOODLETTER", "Every hit heals you and puts a little blood back in your heart."),
             (WeaponKind.Revolver, 1) => ("DOUBLE ACTION", "Hold the trigger to empty it, nearly twice as fast."),

@@ -7,29 +7,51 @@ namespace PumpDump
     /// run and the next, to swap for the usual one whenever you like.
     public static class Odd
     {
-        static int found = Kept("OddFound"), used = Kept("OddUsed");
+        /// What its models, poses and sounds go by, and what it stands in for. Players' saves go by the order.
+        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Hound", WeaponKind.Knife) };
 
-        /// A scripted run (see Dev) neither has the player's nor changes them.
-        static int Kept(string key) => Dev.Running ? 0 : PlayerPrefs.GetInt(key);
-
-        /// What its models, poses and sounds go by. Null where nothing stands in.
-        public static string Of(WeaponKind kind) => kind switch { WeaponKind.Knife => "Anchor", WeaponKind.Revolver => "NailGun", WeaponKind.Shotgun => "FlareGun", _ => null };
-
-        public static bool Found(WeaponKind kind) => (found >> (int)kind & 1) == 1;
-        public static bool Used(WeaponKind kind) => (used >> (int)kind & 1) == 1;
-
-        public static void Find(WeaponKind kind)
+        /// On its own, so it's only read once somebody asks: the list above is wanted before Unity lets anyone at the saves.
+        static class Saved
         {
-            found |= 1 << (int)kind;
-            Use(kind, true);
+            public static int found = Kept("OddFound"), used = Kept("OddUsed");
+
+            /// A scripted run (see Dev) neither has the player's nor changes them.
+            static int Kept(string key) => Dev.Running ? 0 : PlayerPrefs.GetInt(key);
         }
 
-        public static void Use(WeaponKind kind, bool odd)
+        /// Where it comes in the list; -1 for null.
+        public static int Index(string odd) => System.Array.FindIndex(All, o => o.name == odd);
+        public static WeaponKind Of(string odd) => All[Index(odd)].kind;
+        public static bool Found(string odd) => (Saved.found >> Index(odd) & 1) == 1;
+
+        /// The one that's standing in for it, or null.
+        public static string Used(WeaponKind kind)
         {
-            used = odd && Found(kind) ? used | 1 << (int)kind : used & ~(1 << (int)kind);
+            for (var i = 0; i < All.Length; i++) if (All[i].kind == kind && (Saved.used >> i & 1) == 1) return All[i].name;
+            return null;
+        }
+
+        /// After the usual one, each of its stand-ins you've found, and round again.
+        public static string Next(WeaponKind kind)
+        {
+            for (var i = Index(Used(kind)) + 1; i < All.Length; i++) if (All[i].kind == kind && (Saved.found >> i & 1) == 1) return All[i].name;
+            return null;
+        }
+
+        public static void Find(string odd)
+        {
+            Saved.found |= 1 << Index(odd);
+            Use(Of(odd), odd);
+        }
+
+        /// `odd`: null for the usual one.
+        public static void Use(WeaponKind kind, string odd)
+        {
+            for (var i = 0; i < All.Length; i++) if (All[i].kind == kind) Saved.used &= ~(1 << i);
+            if (odd != null && Found(odd)) Saved.used |= 1 << Index(odd);
             if (Dev.Running) return;
-            PlayerPrefs.SetInt("OddFound", found);
-            PlayerPrefs.SetInt("OddUsed", used);
+            PlayerPrefs.SetInt("OddFound", Saved.found);
+            PlayerPrefs.SetInt("OddUsed", Saved.used);
         }
     }
 
@@ -51,7 +73,7 @@ namespace PumpDump
         public WeaponKind current;
         readonly bool[] owned = new bool[5];
         /// The usual five, then their stand-ins.
-        readonly Gun[] guns = { new(), new(), new(), new(), new(), new(), new(), new(), new(), new() };
+        readonly Gun[] guns = System.Array.ConvertAll(new int[5 + Odd.All.Length], _ => new Gun());
         /// Seconds since: the weapon came out, a slash began, a shot, a hit, a kill.
         public float drawnFor, sinceSwing = 9, sinceShot = 9, sinceHit = 9, sinceKill = 9;
         float meleeCooldown;
@@ -70,10 +92,10 @@ namespace PumpDump
         public bool Has(WeaponKind kind) => owned[(int)kind];
 
         /// Found one, or the `odd` one that stands in for it: it goes straight into your hands, unless they're full of heart.
-        public void Take(WeaponKind kind, bool odd = false)
+        public void Take(WeaponKind kind, string odd = null)
         {
-            if (odd) Odd.Find(kind);
-            else Odd.Use(kind, false);
+            if (odd != null) Odd.Find(odd);
+            else Odd.Use(kind, null);
             owned[(int)kind] = true;
             Sfx.Play("Take");
             if (!Game.I.Heart.held) Draw(kind);
@@ -94,24 +116,24 @@ namespace PumpDump
             return (WeaponKind)i;
         }
 
-        public Gun Gun => guns[(int)current + (Odd.Used(current) ? 5 : 0)];
+        public Gun Gun => guns[Odd.Used(current) is { } odd ? 5 + Odd.Index(odd) : (int)current];
         MeleeTuning Blade => Game.I.Upgrades.Knife(Kit.I.weapons);
         /// Seconds for a slash to play out.
         public float SwingTime => Blade.swing;
         public bool Swinging => sinceSwing < SwingTime;
-        bool Nailing => current == WeaponKind.Revolver && Odd.Used(current);
-        bool Flaring => current == WeaponKind.Shotgun && Odd.Used(current);
+        bool Nailing => Odd.Used(current) == "NailGun";
+        bool Flaring => Odd.Used(current) == "FlareGun";
+        bool Whaling => Odd.Used(current) == "Harpoon";
 
-        public static string Name(WeaponKind kind, Upgrades upgrades = null) => kind switch
+        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Hound" => "THE HOUND", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", _ => kind switch
         {
-            WeaponKind.Knife when Odd.Used(kind) => "ANCHOR", WeaponKind.Revolver when Odd.Used(kind) => "NAIL GUN", WeaponKind.Shotgun when Odd.Used(kind) => "FLARE GUN",
             WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
-        };
+        } };
 
         /// Which model shows it.
         public static string Model(WeaponKind kind, Upgrades upgrades)
         {
-            if (Odd.Used(kind)) return Odd.Of(kind);
+            if (Odd.Used(kind) is { } odd) return odd;
             var big = upgrades.Has(kind, 1);
             return kind switch
             {
@@ -145,10 +167,10 @@ namespace PumpDump
                 Draw(wanted);
                 Sfx.Play("Draw");
             }
-            else if (GameInput.Pressed(Act.Swap) && Odd.Found(current) && !game.Heart.held && !Swinging)
+            else if (GameInput.Pressed(Act.Swap) && Odd.Next(current) != Odd.Used(current) && !game.Heart.held && !Swinging)
             {
                 Draw(current);
-                Odd.Use(current, !Odd.Used(current));
+                Odd.Use(current, Odd.Next(current));
                 Sfx.Play("Draw");
             }
             drawnFor += dt;
@@ -181,9 +203,9 @@ namespace PumpDump
                 {
                     var at = blow.at * reload;
                     if (before >= at || Gun.reloading < at) continue;
-                    Sfx.Play((Nailing ? "NailGun" : current.ToString()) + blow.sound);
+                    Sfx.Play((Nailing ? "NailGun" : Whaling ? "Launcher" : current.ToString()) + blow.sound);
                     game.Player.Kick(blow.knock);
-                    if (blow.empty && !Nailing && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
+                    if (blow.empty && !Nailing && !Whaling && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
                 }
             if (!events.fired) return;
 
@@ -194,6 +216,7 @@ namespace PumpDump
             if (!Nailing) Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle ? 1.3f : 2.2f);
             if (current == WeaponKind.Launcher) Launch(eye);
             else if (Flaring) Light(eye, gun);
+            else if (Whaling) Cast(eye, gun);
             else Shoot(eye, gun);
             // Boomstick: every shot throws you backwards.
             if (current == WeaponKind.Shotgun && game.Upgrades.Has(current, 2)) game.Player.Shove(-eye.forward * Upgrades.BoomstickShove);
@@ -215,7 +238,7 @@ namespace PumpDump
             meleeCooldown = Blade.interval;
             sinceSwing = 0;
             struck = false;
-            Sfx.Play(Odd.Used(WeaponKind.Knife) ? "Heave" : "Swish");
+            Sfx.Play(Odd.Used(WeaponKind.Knife) != null ? "Heave" : "Swish");
         }
 
         void Strike()
@@ -223,7 +246,7 @@ namespace PumpDump
             var game = Game.I;
             var eye = game.Player.Eye;
             var knife = Blade;
-            var anchor = Odd.Used(WeaponKind.Knife);
+            var club = Odd.Used(WeaponKind.Knife) != null;
             struck = true;
             var hit = false;
             for (var i = Target.All.Count - 1; i >= 0; i--)
@@ -239,8 +262,8 @@ namespace PumpDump
             }
             if (hit)
             {
-                Sfx.Play(anchor ? "Clobber" : "Chop");
-                game.Player.Kick(anchor ? 1.3f : 0.5f);
+                Sfx.Play(club ? "Clobber" : "Chop");
+                game.Player.Kick(club ? 1.3f : 0.5f);
                 // Bloodletter: every hit feeds you.
                 if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
                 game.Health.Heal(Upgrades.BloodletterHeal);
@@ -249,7 +272,7 @@ namespace PumpDump
             else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall))
             {
                 Fx.I.Dust(wall.point, wall.normal, true);
-                if (!anchor) return;
+                if (!club) return;
                 Sfx.Play("Clank");
                 game.Player.Kick(0.8f);
             }
@@ -332,6 +355,16 @@ namespace PumpDump
             // From the middle, or it lands beside what you're aiming at.
             Flare.Launch(eye.position + eye.forward * 20 + eye.up * -4, Assist(eye.position, eye.forward, gun), gun.damage * game.Boosts.damage, catches ? 6 : 4, catches);
         }
+
+        void Cast(Transform eye, GunTuning gun)
+        {
+            var game = Game.I;
+            Sfx.Play("Harpoon");
+            Harpoon.Launch(eye.position + eye.forward * 20 + eye.up * -4, Assist(eye.position, eye.forward, gun), gun.damage * game.Boosts.damage);
+        }
+
+        /// Where the line comes out.
+        public static Vector3 Reel => Game.I.Player.Eye.TransformPoint(Muzzle);
 
         /// The nearest target (by angle) a shot would only just miss, and the way there.
         static Vector3 Assist(Vector3 origin, Vector3 way, GunTuning gun)
