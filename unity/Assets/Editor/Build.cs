@@ -311,11 +311,9 @@ namespace PumpDump.EditorTools
             };
             kit.shade = Flat("Shade", null);
             kit.paper = Flat("Paper", null, colour: Color.white * 0.93f, solid: true);
-            kit.ink = Flat("Ink", null, colour: new Color(0.004f, 0.004f, 0.005f), solid: true);
             kit.black = Flat("Black", null, colour: Color.black, solid: true);
-            foreach (var drawn in new[] { kit.paper, kit.ink, kit.black }) drawn.SetFloat("_Fade", 2);
+            foreach (var drawn in new[] { kit.paper, kit.black }) drawn.SetFloat("_Fade", 2);
             kit.portal = Look("Portal", "PumpDump/Portal");
-            kit.boil = Look("Boil", "PumpDump/Boil");
             kit.tuft = Leaves("Tuft");
             kit.puff = Flat("Puff", "Puff");
             kit.burst = Flat("Burst", "Burst");

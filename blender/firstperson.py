@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from variants import CLIP, CLUB, DRUM, WELL, FLARE_HINGE, IRON, club_face
+from variants import CLIP, DRUM, FLARE_HINGE, IRON, MACHETE, WELL
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -240,18 +240,15 @@ def found(name):
     for n, o in objs.items():
         tag = o.data.attributes.get("hand")
         hands = {i for i, d in enumerate(tag.data) if d.value > 0.5} if tag else set()
-        if n.endswith("Hand") or n in ("Loader", "Shells", "Fur2", "Fur3", "Eyes2", "Eyes3") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
+        if n.endswith("Hand") or n in ("Loader", "Shells") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
             continue
         edit(o, lambda bm: bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in hands], context="VERTS"))
         keep.append(o)
-    # The club's stick stays apart: only its head is drawn in ink.
-    stick = [o for o in keep if name == "Hound" and o.name == "Frame"]
-    gun = join([o for o in keep if o not in stick], "Found" + name)
-    corners = [o.matrix_world @ Vector(c) for o in (gun, *stick) for c in o.bound_box]
-    for o in (gun, *stick):
-        o.location -= sum(corners, Vector()) / len(corners)
-    preview("Found" + name, [gun, *stick])
-    export([gun, *stick], "Found" + name, pictures=False)
+    gun = join(keep, "Found" + name)
+    corners = [gun.matrix_world @ Vector(c) for c in gun.bound_box]
+    gun.location -= sum(corners, Vector()) / len(corners)
+    preview("Found" + name, [gun])
+    export([gun], "Found" + name, pictures=False)
 
 
 def shotgun(name="Shotgun"):
@@ -403,17 +400,16 @@ def knife(name="Knife"):
     look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (3, 6, 8, 10, 12, 14, 17))])
 
 
-def hound():
-    """Heavy at the far end: hauled back slowly, then its own weight takes it all the way round."""
-    objs = load("Hound")
-    base = bladed(*CLUB)
-    keys = [(0, base), (0.13, bladed((8.8, -3.4, 12.5), (0.2, 0.93, 0.3), (-0.6, -0.1, 0.7))), (0.25, bladed((10, 0.2, 10.5), (0.5, 0.86, -0.08), (-0.2, 0.1, 0.97))), (0.33, bladed((7.5, 1.2, 13), (0.62, 0.42, 0.66), (-0.75, 0, 0.65))),
-            (0.41, bladed((0.8, -1.4, 16), (-0.1, 0.12, 1), (-1, -0.2, -0.05))), (0.5, bladed((-7.5, -3.8, 14), (-0.86, -0.08, 0.5), (-0.5, -0.2, -0.85))), (0.64, bladed((-12.5, -6.5, 10), (-0.97, -0.3, -0.1), (0.1, -0.3, -0.95))),
+def machete():
+    """All arm: hauled back over the shoulder, held there a moment, then right through whatever it is and a long way past."""
+    objs = load("Machete")
+    base = bladed(*MACHETE)
+    keys = [(0, base), (0.14, bladed((8.8, -2.2, 12), (0.24, 0.93, 0.28), (-0.5, -0.1, 0.85))), (0.27, bladed((9.8, 1.0, 9.5), (0.36, 0.88, -0.3), (-0.3, 0.3, 0.85))), (0.34, bladed((7.4, 1.0, 12.5), (0.42, 0.62, 0.66), (-0.75, -0.1, 0.6))),
+            (0.41, bladed((1.2, -0.8, 16), (-0.05, 0.1, 1), (-0.97, -0.28, -0.02))), (0.49, bladed((-6.5, -4.2, 14.5), (-0.84, -0.18, 0.5), (-0.48, -0.36, -0.8))), (0.62, bladed((-12, -8, 10.5), (-0.95, -0.42, -0.05), (0.05, -0.4, -0.9))),
             (1, bladed((-13, -17, 8), (-0.8, -0.6, 0), (0, -0.4, -0.9)))]
     swing = [flow(keys, k / 40) for k in range(41)]
-    others = ["Fur2", "Fur3", "Eyes2", "Eyes3"]
-    write("Hound", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing], across=[round(q, 4) for q in club_face()[1]])
-    look("Hound", objs, [(base, {}, others), *((swing[k], {}, others) for k in (5, 10, 13, 15, 17, 20, 25))])
+    write("Machete", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing])
+    look("Machete", objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (5, 10, 13, 15, 17, 20, 25))])
 
 
 def harpoon():
@@ -524,7 +520,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Hound", "Harpoon", "NailGun", "FlareGun", "Homobonus", "Heart")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Machete", "Harpoon", "NailGun", "FlareGun", "Homobonus", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_hound": hound, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun, "v_homobonus": homobonus,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_machete": machete, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun, "v_homobonus": homobonus,
 }

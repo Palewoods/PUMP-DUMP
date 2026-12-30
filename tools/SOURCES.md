@@ -27,3 +27,7 @@ Each is in a folder named after the last part of its address, `https://opengamea
 
 `sfx/`: `chunky-explosion`, `crickets-ambient-noise-loopable`, `equipment-clicks-iii`, `gun-reload-sounds`,
 `heartbeat-single-sound`, `muffled-distant-explosion`, `wind1`
+
+## `raw/`: from Freesound
+
+`wheeze-borgory/353663.mp3`: "Heavy Breath Wheezing" by Borgory, https://freesound.org/people/Borgory/sounds/353663/

@@ -46,7 +46,7 @@ namespace PumpDump
         public Vector3[] rockets = { };
         /// Where you come back to, in the order you get to them. You've got to one once you're as far along as it is.
         public Vector3[] stops = { };
-        /// The white house has something in it too.
+        /// There's what you wake up with in the City, too.
         public int Hidden => secrets.Length + hearts.Length + (city ? 1 : 0);
         public Mood mood;
         public System.Action<LevelBuilder> build;
@@ -54,7 +54,7 @@ namespace PumpDump
         public string way = "ExitPad", leave = "THEY'RE ALL DEAD. GET OUT", done = "YOU GOT OUT";
         /// The loudspeakers: how far along each announcement comes, and what it says.
         public (float z, string words)[] calls = { };
-        /// There's a train to catch, and somewhere to stay away from: see City and WhiteHouse.
+        /// There's a train to catch, and somebody to leave alone: see City and Rooftop.
         public bool city;
         /// It goes up: see Tower.
         public bool tower;

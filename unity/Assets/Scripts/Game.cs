@@ -53,18 +53,20 @@ namespace PumpDump
                 return found;
             }
         }
-        /// What only the City has: its train and its armoured car, and a house that isn't on any map.
+        /// What only the City has: its train and its armoured car, and somebody on holiday.
         public City City { get; private set; }
-        public WhiteHouse House { get; private set; }
+        public Rooftop Roof { get; private set; }
         /// And what only the Tower has: floors.
         public Tower Tower { get; private set; }
         /// What you need telling right now, if anything.
         public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : null;
-        /// Nothing in your hands and nothing to fight, for as long as you're in there.
-        public bool Unarmed => (House && House.Inside) || (Tower && Tower.Now.Eyes != null);
+        /// Where a scene has put your eyes, if one's got hold of you.
+        public (Vector3 at, Quaternion turn)? Eyes => Roof && Roof.Eyes != null ? Roof.Eyes : Tower ? Tower.Now.Eyes : null;
+        /// Nothing in your hands and nothing to fight, for as long as that lasts.
+        public bool Unarmed => Eyes != null;
         /// How dark it's gone, and how far the music and the street have faded: 0..1.
         public float Dark { get; set; }
-        public float Hush => House ? House.Hush : 0;
+        public float Hush => Roof ? Roof.Hush : 0;
         /// Everybody in the level, whether they've turned up yet or not.
         public IReadOnlyList<Hunter> Crowd => hunters;
         /// You've seen it, this run.
@@ -120,8 +122,6 @@ namespace PumpDump
         float untilBeat, hearing;
         AudioSource air;
         ColorAdjustments brightness;
-        /// So much white would spill light over what has to stay black.
-        Bloom spill;
 
         void Awake()
         {
@@ -138,8 +138,6 @@ namespace PumpDump
             over.priority = 1;
             brightness = over.profile.Add<ColorAdjustments>();
             brightness.postExposure.overrideState = true;
-            spill = over.profile.Add<Bloom>();
-            spill.intensity.Override(0);
             air = gameObject.AddComponent<AudioSource>();
             air.loop = true;
             Player = Player.Create();
@@ -226,7 +224,7 @@ namespace PumpDump
             hunters.Clear();
             Ritual = null;
             City = null;
-            House = null;
+            Roof = null;
             Tower = null;
             Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
@@ -258,7 +256,7 @@ namespace PumpDump
             if (Level.city)
             {
                 City = City.Begin(built.root);
-                House = WhiteHouse.Begin(built.root);
+                Roof = Rooftop.Begin(built.root);
             }
             if (Level.tower) Tower = Tower.Begin(built);
             foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
@@ -374,7 +372,6 @@ namespace PumpDump
             Settings.Apply();
             air.volume = 0.3f * Settings.Air.Value * (1 - Hush);
             brightness.postExposure.value = Mathf.Log(Settings.Brightness.Value, 2);
-            spill.active = Unarmed;
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset pipeline)
             {
                 var scale = Mathf.Clamp((float)Settings.Lines / Screen.height, 0.1f, 1);
@@ -412,8 +409,8 @@ namespace PumpDump
                 Clock += dt;
                 return;
             }
-            if (House) House.Tick(dt);
-            if ((House && House.Held) || (Tower && Tower.Now.Eyes != null)) Player.Still();
+            if (Roof) Roof.Tick(dt);
+            if (Unarmed) Player.Still();
             else Player.Tick(dt);
             if (City) City.Tick(dt);
             if (Tower) Tower.Tick(dt);
@@ -651,11 +648,6 @@ namespace PumpDump
             (found.gun, found.feet, found.odd, found.rockets) = (gun, feet, odd, rockets);
             var model = Instantiate(Kit.I.Prop(rockets ? "RocketCrate" : "Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
             model.transform.localScale *= gun == null && !rockets ? 3 : Size;
-            if (odd == "Hound")
-            {
-                foreach (var look in model.GetComponentsInChildren<Renderer>()) if (!look.name.StartsWith("Frame")) Held.Boil(look);
-                model.transform.localRotation = Quaternion.Euler(-80, 0, 0) * model.transform.localRotation; // on its end, so you see its face
-            }
             var warm = gun == null && !rockets ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
             var glow = new GameObject("Glow").AddComponent<Light>();
@@ -700,7 +692,7 @@ namespace PumpDump
         public static string Remark(WeaponKind? gun) => gun switch
         {
             null => "SOMEBODY'S. IT STILL WORKS",
-            WeaponKind.Knife => "IT KNOWS WHAT DAY IT IS",
+            WeaponKind.Knife => "STILL IN DATE. NO REFUNDS",
             WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) == "Homobonus" => "THE PATRON SAINT OF BUSINESSMEN. HE'S HOLDING THE MONEY",
             WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) != null => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",

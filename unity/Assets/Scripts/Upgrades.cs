@@ -61,7 +61,7 @@ namespace PumpDump
 
         public MeleeTuning Knife(WeaponsTuning t)
         {
-            var knife = Odd.Used(WeaponKind.Knife) != null ? t.club : t.knife;
+            var knife = Odd.Used(WeaponKind.Knife) != null ? t.machete : t.knife;
             if (!Has(WeaponKind.Knife, 1)) return knife;
             knife = knife.Copy();
             knife.damage *= 1.6f;

@@ -13,7 +13,7 @@ namespace PumpDump
         const float Caught = 0.4f, Stamped = 4.74f, Booted = 8.62f;
         /// How long the way down takes, where it goes over, and how far it is from the skylight to the floor.
         const float FallTime = 2.7f, Turns = 0.95f, Lands = 1.75f, Depth = 620;
-        const float Gravity = 520, Arm = 22, Skid = 78;
+        const float Gravity = 520, Long = 22, Skid = 78;
         /// Along the skid: your left hand and your right.
         static readonly float[] Along = { 5, 23 };
         /// From your wrist to the middle of what you're holding, for the right hand.
@@ -74,7 +74,7 @@ namespace PumpDump
         readonly float[,] open = new float[2, 5], opening = new float[2, 5];
         readonly bool[] holding = new bool[2];
         Pull legs, twist;
-        float reach = Arm, slack;
+        float reach = Long, slack;
         Vector3 startedAt, startedGoing, startedEye;
         Quaternion startedTurn, startedLook;
         // The way down.
@@ -261,13 +261,13 @@ namespace PumpDump
                     Noise(i == 0 ? "Thud" : "Clank");
                     Jolt(0.45f);
                     rock.going += new Vector3(0, -26, -20);
-                    if (i == 1) (going, reach) = (carried - 55 * heli.right + 90 * Vector3.down, Arm);
+                    if (i == 1) (going, reach) = (carried - 55 * heli.right + 90 * Vector3.down, Long);
                 }
 
             // Pulling yourself up, twice; hanging at the end of your arms the rest of the time.
             var hauling = t is > 3 and < Stamped or > 7.95f;
             if (Passed(3, dt) || Passed(7.95f, dt)) Noise("Heave", 0.8f);
-            reach = Mathf.MoveTowards(reach, hauling ? 13.5f : Arm, dt * (hauling ? t > 7 ? 21 : 9.5f : 160));
+            reach = Mathf.MoveTowards(reach, hauling ? 13.5f : Long, dt * (hauling ? t > 7 ? 21 : 9.5f : 160));
 
             if (Passed(Stamped, dt))
             {
@@ -339,7 +339,7 @@ namespace PumpDump
                 {
                     // Dead weight, or the length of a finger short.
                     if (reaching) for (var f = 0; f < 5; f++) opening[0, f] = 0.62f;
-                    var want = reaching ? Vector3.ClampMagnitude(on + heli.right * 2 - Shoulder(0), Arm - 0.4f) + Shoulder(0) : Shoulder(0) + facing.at * new Vector3(-6, -18, 4) - 0.03f * (going - carried);
+                    var want = reaching ? Vector3.ClampMagnitude(on + heli.right * 2 - Shoulder(0), Long - 0.4f) + Shoulder(0) : Shoulder(0) + facing.at * new Vector3(-6, -18, 4) - 0.03f * (going - carried);
                     wrists[0].To(want, reaching ? 9 : 7, reaching ? 0.7f : 0.28f, dt);
                 }
             }
@@ -524,26 +524,8 @@ namespace PumpDump
             foreach (var (side, foot, lifted) in new[] { ("L", left.at, Time_ > 6 || Now != Part.Hanging), ("R", right.at, Time_ < 6 && Now == Part.Hanging) })
                 him.Reach("Thigh" + side, "Shin" + side, "Foot" + side, heli.TransformPoint(foot), front * new Vector3(side == "L" ? -0.35f : 0.35f, 0.2f, 1), front * Quaternion.Euler(lifted ? -toes.at.x : 0, side == "L" ? -8 : 8, 0));
 
-            // You, from the shoulders down.
             var turn = facing.at;
-            var bend = Mathf.Clamp(0.22f * (legs.at.x + legs.at.y), -14, 26);
-            you.body.SetPositionAndRotation(at - turn * new Vector3(0, you.Rest("ArmL").y, 0), turn);
-            you.Turn("Hips", turn * Quaternion.Euler(-bend, 0, legs.at.z));
-            you.Turn("Spine", turn * Quaternion.Euler(-bend * 0.5f, 0, legs.at.z * 0.5f));
-            you.Turn("Chest", turn);
-            you["Hips"].position += at - (you["ArmL"].position + you["ArmR"].position) / 2;
-            var blown = Now == Part.Hanging ? 1 : 2.6f;
-            foreach (var (side, lift, s) in new[] { ("L", legs.at.x, -1), ("R", legs.at.y, 1) })
-            {
-                var thigh = turn * Quaternion.Euler(-lift, 0, legs.at.z + s * 5);
-                var shin = thigh * Quaternion.Euler(Mathf.Max(6, 16 + 0.75f * lift), 0, 0);
-                you.Turn("Thigh" + side, thigh);
-                you.Turn("Shin" + side, shin);
-                you.Turn("Foot" + side, shin * Quaternion.Euler(24, 0, 0));
-                float Flap(float speed) => blown * (7 * Mathf.Sin(Time_ * speed + 2 * s) + 4 * Mathf.Sin(Time_ * speed * 1.7f + s));
-                you.Turn("TailF" + side, turn * Quaternion.Euler(-0.7f * Mathf.Max(0, lift) + Flap(11) - 4, 0, legs.at.z + s * 6 * blown));
-                you.Turn("TailB" + side, turn * Quaternion.Euler(12 * blown + Flap(13), 0, legs.at.z + s * 5 * blown));
-            }
+            Pose(you, at, turn, legs.at, Now == Part.Hanging ? 1 : 2.6f, Time_);
             var hold = Hold();
             for (var i = 0; i < 2; i++)
             {
@@ -553,11 +535,41 @@ namespace PumpDump
                 // Let go of, a hand carries on the way its arm was going.
                 var loose = Quaternion.FromToRotation(turn * rest, there - you["Arm" + side].position) * turn;
                 var hand = holding[i] ? hold : Now == Part.Hanging && Time_ < Stamped ? Quaternion.Slerp(loose, hold, Time_ / Caught) : loose;
-                you.Reach("Arm" + side, "Fore" + side, "Hand" + side, there, turn * new Vector3(s * 0.9f, -0.5f, 0.35f), hand);
-                for (var f = 0; f < 5; f++)
-                    for (var j = 0; j < 3; j++)
-                        you.Turn($"Finger{side}{f}{j}", hand * Quaternion.Euler((f == 4 ? 26 : -46) * (j + 1) * open[i, f], 0, 0));
+                Arm(you, i, there, turn * new Vector3(s * 0.9f, -0.5f, 0.35f), hand, f => open[i, f]);
             }
+        }
+
+        /// You, from the shoulders down, hanging from `at`, the middle of them. `legs`: how far each thigh's up, and how far
+        /// over they are together. `blown`: how much your coat flaps.
+        public static void Pose(Rig you, Vector3 at, Quaternion turn, Vector3 legs, float blown, float t)
+        {
+            var bend = Mathf.Clamp(0.22f * (legs.x + legs.y), -14, 26);
+            you.body.SetPositionAndRotation(at - turn * new Vector3(0, you.Rest("ArmL").y, 0), turn);
+            you.Turn("Hips", turn * Quaternion.Euler(-bend, 0, legs.z));
+            you.Turn("Spine", turn * Quaternion.Euler(-bend * 0.5f, 0, legs.z * 0.5f));
+            you.Turn("Chest", turn);
+            you["Hips"].position += at - (you["ArmL"].position + you["ArmR"].position) / 2;
+            foreach (var (side, lift, s) in new[] { ("L", legs.x, -1), ("R", legs.y, 1) })
+            {
+                var thigh = turn * Quaternion.Euler(-lift, 0, legs.z + s * 5);
+                var shin = thigh * Quaternion.Euler(Mathf.Max(6, 16 + 0.75f * lift), 0, 0);
+                you.Turn("Thigh" + side, thigh);
+                you.Turn("Shin" + side, shin);
+                you.Turn("Foot" + side, shin * Quaternion.Euler(24, 0, 0));
+                float Flap(float speed) => blown * (7 * Mathf.Sin(t * speed + 2 * s) + 4 * Mathf.Sin(t * speed * 1.7f + s));
+                you.Turn("TailF" + side, turn * Quaternion.Euler(-0.7f * Mathf.Max(0, lift) + Flap(11) - 4, 0, legs.z + s * 6 * blown));
+                you.Turn("TailB" + side, turn * Quaternion.Euler(12 * blown + Flap(13), 0, legs.z + s * 5 * blown));
+            }
+        }
+
+        /// And one of your arms: which way its elbow goes, and how far each finger's opened from round a bar.
+        public static void Arm(Rig you, int i, Vector3 there, Vector3 bend, Quaternion hand, System.Func<int, float> open)
+        {
+            var side = i == 0 ? "L" : "R";
+            you.Reach("Arm" + side, "Fore" + side, "Hand" + side, there, bend, hand);
+            for (var f = 0; f < 5; f++)
+                for (var j = 0; j < 3; j++)
+                    you.Turn($"Finger{side}{f}{j}", hand * Quaternion.Euler((f == 4 ? 26 : -46) * (j + 1) * open(f), 0, 0));
         }
 
         void OnDisable()

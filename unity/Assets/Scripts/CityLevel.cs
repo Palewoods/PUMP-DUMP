@@ -18,8 +18,8 @@ namespace PumpDump
         public const float Track = -150, OtherTrack = 140, Tunnel = -5, Edge = -282, Pitch = 760;
         /// Head Office: where its trains stop (or don't), its floor, the plaza, and the doors.
         public const float Buffers = -17300, OfficeFloor = -208, Plaza = -18716, Doors = -20800;
-        /// The white house's front step.
-        public const float HouseX = -2700, HouseZ = -4800;
+        /// The court up the alley: the wall at the end of it, how high the roof over that is, and the bin under it.
+        public const float RoofX = -2700, RoofHigh = 620, BinX = -2500, BinZ = -4552;
 
         /// How far along the middle of a carriage is, from the last one; and the cab after the five of them.
         public static float Carriage(int i) => i < 5 ? Tail - 360 - Pitch * i : Tail - Pitch * 5 - 150;
@@ -172,7 +172,7 @@ namespace PumpDump
             const int side = 330;
 
             b.Ground(V(quay, -60, back), V(1250, 0, Street), Surface.Concrete, Surface.Concrete);
-            b.Ground(V(HouseX, -140, Street), V(1250, 0, Down), Surface.Concrete, Surface.Asphalt, (V(-1860, -100, -5750), V(-440, 0, -6600)));
+            b.Ground(V(RoofX, -140, Street), V(1250, 0, Down), Surface.Concrete, Surface.Asphalt, (V(-1860, -100, -5750), V(-440, 0, -6600)));
             b.Sea(V(-6000, -54, 4500), V(6000, -54, Street + 40), 0.12f, 0, Vector4.zero);
 
             // ---- the landing: she came in through the wall ----
@@ -316,7 +316,7 @@ namespace PumpDump
             b.Light(V(-450, 126, -3900));
 
             // Nobody lives over here.
-            b.Solid(V(-930, 0, Street), V(HouseX - 40, 3000, -4200));
+            b.Solid(V(-930, 0, Street), V(RoofX, 3000, -4200));
             b.Solid(V(-940, 0, Street + 10), V(quay, 3000, Street));
             b.Solid(V(930, 0, Street), V(1250, 3000, Shut));
             b.Solid(V(-1910, 640, Shut), V(1250, 3000, Front));
@@ -324,31 +324,58 @@ namespace PumpDump
 
             // ---- the alley, and the court at the end of it ----
             b.Box(V(-930, 0, -4500), V(-2100, 460, -4800), Surface.Brick, Surface.Roof);
-            b.Solid(V(-930, 460, -4200), V(HouseX - 40, 3000, -4800));
-            b.Solid(V(-330, 640, -4800), V(HouseX - 40, 3000, Shut));
+            b.Solid(V(-930, 460, -4200), V(-2100, 3000, -4800));
+            b.Solid(V(-330, 640, -4800), V(-2100, 3000, Shut));
             b.Windows(V(-930, 0, -4800), V(-2100, 0, -4800), Vector3.forward, 220, 420, 5);
-            b.Box(V(-2100, 0, -4460), V(HouseX, 560, -4500), Surface.Brick, Surface.Concrete);
-            b.Box(V(-1900, 0, -5100), V(HouseX, 560, -5140), Surface.Brick, Surface.Concrete);
-            b.Box(V(HouseX, 0, -4460), V(HouseX - 160, 620, HouseZ + 132), Surface.Brick, Surface.Concrete);
-            b.Box(V(HouseX, 0, HouseZ - 132), V(HouseX - 160, 520, -5140), Surface.Brick, Surface.Concrete);
-            b.Windows(V(HouseX, 0, HouseZ - 132), V(HouseX, 0, -5100), Vector3.right, 220, 460, 3);
-            b.Solid(V(HouseX - 40, 0, -4460), V(HouseX - 50, 3000, HouseZ + 130));
-            b.Solid(V(HouseX, 520, HouseZ - 132), V(HouseX - 10, 3000, -5140));
-            b.Solid(V(-1900, 560, -5130), V(HouseX, 3000, -5140));
-            b.Solid(V(HouseX, 250, HouseZ + 132), V(HouseX - 40, 3000, HouseZ - 132));
+            b.Box(V(-2100, 0, -4000), V(RoofX, 560, -4500), Surface.Brick, Surface.Roof);
+            b.Box(V(-1900, 0, -5100), V(RoofX, 560, -5500), Surface.Brick, Surface.Roof);
+            b.Solid(V(-2100, 560, -4480), V(RoofX, 3000, -4500));
+            b.Solid(V(-1900, 560, -5100), V(RoofX, 3000, -5120));
             b.Hang(V(-1200, 176, -4936));
             b.Hang(V(-600, 200, -4812));
-            b.Thing("Dumpster", V(-1700, 0, -4834), new(160, 80, 60));
+            b.Thing("Dumpster", V(-1700, 0, -4848), new(90, 80, 160), -90);
             b.Thing("Barrel", V(-1420, 0, -4920), new(30, 46, 30));
-            b.Thing("Dumpster", V(-2300, 0, -4550), new(160, 80, 60), 90);
             b.Crate(-2160, 0, -5050, 64);
             b.Light(V(-2250, 200, -4950));
-            // For afterwards: see WhiteHouse.
-            b.Part("Bricked").Box(V(HouseX, 0, HouseZ + 132), V(HouseX - 40, 520, HouseZ - 132), Surface.Brick, Surface.Concrete);
+            BuildRoof(b);
 
             BuildTheatre(b);
             BuildSquare(b);
             BuildHall(b);
+        }
+
+        /// Up the fire escape at the end of the court, and what's in the bin underneath: see Rooftop.
+        static void BuildRoof(LevelBuilder b)
+        {
+            const float west = RoofX - 560, near = -4460, far = -5140, lip = 26;
+            b.Box(V(RoofX, 0, near), V(west, RoofHigh, far), Surface.Brick, Surface.Roof);
+            b.Windows(V(RoofX, 0, -4640), V(RoofX, 0, -4890), Vector3.right, 220, 560, 3);
+            // Four landings, one after another, and no ladder: somebody's had it.
+            for (var i = 0; i < 4; i++)
+            {
+                float y = 126 * (i + 1), z = i % 2 == 0 ? -5010 : -4905;
+                b.Box(V(RoofX, y - 6, z), V(RoofX + 96, y, z - 88), Surface.Plates, Surface.Grating, false);
+                foreach (var x in new[] { 6, 92 }) b.Trim(V(RoofX + x - 2, y - 6, z - 42), V(RoofX + x + 2, y - (i < 2 ? y : 126), z - 46), Surface.Plates, Surface.Plates);
+                foreach (var up in new[] { 20, 38 }) b.Trim(V(RoofX + 93, y + up, z), V(RoofX + 96, y + up + 3, z - 88), Surface.Plates, Surface.Plates);
+                foreach (var along in new[] { 0, 85 }) b.Trim(V(RoofX + 93, y, z - along), V(RoofX + 96, y + 41, z - along - 3), Surface.Plates, Surface.Plates);
+            }
+            // A wall round it, except where you come up and where you go down.
+            foreach (var (from, to) in new[] { (near, -4480f), (-4640f, -4890f), (-5110f, far) }) b.Box(V(RoofX, RoofHigh, from), V(RoofX - 14, RoofHigh + lip, to), Surface.Brick, Surface.Concrete);
+            b.Box(V(RoofX, RoofHigh, near), V(west, RoofHigh + lip, near - 14), Surface.Brick, Surface.Concrete);
+            b.Box(V(RoofX, RoofHigh, far + 14), V(west, RoofHigh + lip, far), Surface.Brick, Surface.Concrete);
+            b.Solid(V(RoofX, RoofHigh, near + 10), V(west, 3000, near));
+            b.Solid(V(RoofX, RoofHigh, far), V(west, 3000, far - 10));
+            // Next door's taller, and has the view.
+            b.Box(V(west, 0, near + 260), V(west - 300, 1080, far - 260), Surface.Brick, Surface.Roof);
+            b.Windows(V(west, 0, far), V(west, 0, near), Vector3.right, RoofHigh + 90, 1000, 9);
+            b.Solid(V(west, 1080, near), V(west - 10, 3000, far));
+            b.Thing("Vent", V(-2960, RoofHigh, -4990), new(96, 60, 74));
+            b.Thing("WaterTower", V(-3130, RoofHigh, -4820), new(110, 220, 110));
+            b.Thing("Aerial", V(-3180, RoofHigh, -5050), new(20, 130, 20));
+            b.Hang(V(-2880, RoofHigh + 150, -4840));
+            b.Thing("Dumpster", V(BinX, 0, BinZ), new(90, 80, 160), -90);
+            b.Trim(V(-2446, 92, -4500), V(-2394, 132, -4501), Surface.White, Surface.White, false);
+            b.Words("GOOD\nEFFORT", V(-2420, 112, -4501), Vector3.forward, 10, new Color(0.06f, 0.05f, 0.12f), "Ink");
         }
 
         /// The staff awards: in at the stage door, on in front of everybody, and out through the foyer.

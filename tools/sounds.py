@@ -219,7 +219,7 @@ def moving():
         save(f"Whoosh{i + 1}", clip(SWISH.format(swish), pitch=0.85), 0.55, 1.5, 0.6)
     for i, swish in enumerate((22, 17, 12, 20)):
         save(f"Swish{i + 1}", clip(SWISH.format(swish), pitch=1.1), 0.55, 1.5, 0.3)
-    # The club going round, and stopping.
+    # Something heavy going round, and stopping.
     for i, swish in enumerate((38, 26)):
         save(f"Heave{i + 1}", mix((0, clip(SWISH.format(swish), pitch=0.62), 1), (0.05, clip(METAL + "keys_04.ogg", pitch=0.6), 0.18)), 0.6, 1.7, 0.75)
     for i, (punch, crunch) in enumerate(((21, 1), (22, 3))):
@@ -335,7 +335,7 @@ def gathering():
 
 
 def city():
-    """A train that isn't stopping, and somebody in a basement."""
+    """A train that isn't stopping."""
     metal = lambda name, pitch: clip(METAL + name + ".ogg", pitch=pitch)
     rng, long = np.random.default_rng(51), 8
     even = lambda x: x / x.std()
@@ -358,28 +358,19 @@ def city():
     save("Brakes", mix((0, even(squeal) * 0.3, 0.55), (0, even(grind) * 0.3, 0.6), (0, metal("door_open_01", 0.3), 0.6)), 0.75, 1.8, 3)
     bell = lambda f: sum(a * np.sin(TAU * f * k * time(1.5)) for k, a in ((1, 1), (2.76, 0.3), (5.4, 0.1))) * np.exp(-time(1.5) * 3)
     save("Chime", cut(cut(np.tanh(mix((0, bell(659), 1), (0.38, bell(523), 1), (0.76, bell(392), 1.1)) * 2), "high", 400), "low", 3200), 0.55, 1.8, 2.6)
-    # Breath, shaped like words and not saying any.
-    mouth = ((700, 1200, 2500), (430, 1900, 2550), (320, 2200, 2900), (480, 900, 2400), (600, 1600, 2500))
-    for i, beats in enumerate((7, 8, 9, 8)):
-        out, at = np.zeros(int(3.2 * RATE)), 0.05
-        for k in range(beats):
-            n = int(rng.uniform(0.17, 0.3) * RATE)
-            air = rng.normal(size=n)
-            shape = np.sin(np.pi * np.linspace(0, 1, n)) ** 0.7
-            word = sum(cut(air, "band", (f * 0.88, f * 1.12)) * a for f, a in zip(mouth[rng.integers(5)], (1, 0.9, 0.6))) * shape
-            hiss = cut(rng.normal(size=int(0.07 * RATE)), "high", 3800) * np.hanning(int(0.07 * RATE)) * (0.5 if rng.random() < 0.6 else 0)
-            a = int(at * RATE)
-            out[a:a + n] += word[:len(out) - a]
-            out[a:a + len(hiss)] += hiss[:len(out) - a] * 0.4
-            at += n / RATE * rng.uniform(0.8, 1.1) + (0.16 if k % 3 == 2 else 0)
-        low = cut(out, "low", 700) * 0.6
-        save(f"Whisper{i + 1}", mix((0, out, 1), (0.043, out, 0.4), (0.09, low, 0.4)), 0.8, 2.2, 3.4)
-    # A pencil, pressed too hard.
-    for i, (rate, seconds) in enumerate(((7.5, 1.1), (9.5, 0.8), (6, 1.5))):
-        t = time(seconds)
-        stroke = np.abs(np.sin(np.pi * rate * t + 0.4 * np.sin(5 * t))) ** 0.6
-        x = cut(rng.normal(size=len(t)), "band", (1400, 6500)) * stroke + cut(rng.normal(size=len(t)), "band", (250, 700)) * stroke * 0.7
-        save(f"Scratch{i + 1}", x * np.interp(t, (0, 0.03, seconds - 0.1, seconds), (0, 1, 1, 0)), 0.55, 1.6, seconds + 0.2)
+
+
+def roof():
+    """Somebody very big getting his breath back: in and then out, each a whole breath. Every one's worse than the last in the
+    recording, so the first few are how he starts and the last few are what you've done to him."""
+    for name, breaths in (("Wheeze", ((3.55, 7.4), (7.45, 11.6), (11.85, 16.2))), ("Gasp", ((46.65, 50.3), (50.85, 54.9), (63.45, 67.1)))):
+        for i, (start, end) in enumerate(breaths):
+            x = cut(recording("raw/wheeze-borgory/353663.mp3")[int(start * RATE):int(end * RATE)], "high", 90)
+            # Out's a good deal quieter than in: brought up until you can hear the whistle in it.
+            loud = np.sqrt(np.maximum(cut(x * x, "low", 3, 1), 1e-9))
+            x = x / (loud + 0.12 * loud.max()) ** 0.7
+            x[:2000] *= np.linspace(0, 1, 2000)
+            save(f"{name}{i + 1}", x, 0.7, 1.8)
 
 
 def lift():
@@ -455,7 +446,7 @@ def lift():
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), flare(), lift()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), roof(), flare(), lift()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

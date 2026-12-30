@@ -49,9 +49,21 @@ def srgb(c):
     return np.where(c < 0.0031308, c * 12.92, 1.055 * np.maximum(c, 1e-9) ** (1 / 2.4) - 0.055)
 
 
-def stamp(mask, centre, right, up, width, colour, depth=8, worn=0.5):
-    """A stencil or label: `mask` (rows top first) thrown onto the surface facing it. `width` in units."""
-    return dict(mask=mask, centre=np.array(centre, float), right=np.array(right, float), up=np.array(up, float), width=width, colour=np.array(colour, float), depth=depth, worn=worn)
+def stamp(mask, centre, right, up, width, colour, depth=8, worn=0.5, on=None):
+    """A stencil or label: `mask` (rows top first) thrown onto the surface facing it. `width` in units. `on`: the only material it takes on."""
+    return dict(mask=mask, centre=np.array(centre, float), right=np.array(right, float), up=np.array(up, float), width=width, colour=np.array(colour, float), depth=depth, worn=worn, on=on)
+
+
+def printed(d, pos, nrm):
+    """How much of a `stamp` is on each pixel."""
+    facing = -np.cross(d["right"], d["up"])
+    rel = pos - d["centre"]
+    h, w = d["mask"].shape
+    u, v = rel @ d["right"] / d["width"] + 0.5, 0.5 - rel @ d["up"] / (d["width"] * h / w)
+    on = (u > 0) & (u < 1) & (v > 0) & (v < 1) & (nrm @ facing > 0.5) & (np.abs(rel @ facing) < d["depth"])
+    m = np.zeros(pos.shape[:-1])
+    m[on] = d["mask"][np.clip((v[on] * h).astype(int), 0, h - 1), np.clip((u[on] * w).astype(int), 0, w - 1)]
+    return m
 
 
 def drip(at, length, width=1.2):
@@ -122,14 +134,7 @@ def paint(maps, names, colours, decals=(), scale=1.0, seed=1, dusty=True):
             lay(on * np.clip(1 - fall, 0, 1) ** 0.7, RUST, 0.8)
             smooth = np.where(on & (fall < 0.7), 0.1, smooth)
             continue
-        facing = -np.cross(d["right"], d["up"])
-        rel = pos - d["centre"]
-        h, w = d["mask"].shape
-        u, v = rel @ d["right"] / d["width"] + 0.5, 0.5 - rel @ d["up"] / (d["width"] * h / w)
-        on = (u > 0) & (u < 1) & (v > 0) & (v < 1) & (nrm @ facing > 0.5) & (np.abs(rel @ facing) < d["depth"])
-        m = np.zeros(shape)
-        m[on] = d["mask"][np.clip((v[on] * h).astype(int), 0, h - 1), np.clip((u[on] * w).astype(int), 0, w - 1)]
-        lay(m, d["colour"], 0.92)
+        lay(printed(d, pos, nrm), d["colour"], 0.92)
 
     # Edges: every one catches a little light; only some stretches are worn through.
     lay(outer * step(0.2, 0.6, outer), np.clip(rgb * 1.35 + 0.05, 0, 1), 0.55)
@@ -170,6 +175,8 @@ REAL = {
     "glass": ("wet", (0.02, 0.026, 0.032)), "paint_red": ("paint", (0.2, 0.022, 0.016)), "hair_brown": ("hair", (0.05, 0.026, 0.012)),
     "moulded": ("moulded", (0.013, 0.013, 0.014)), "blackthorn": ("wood", (0.034, 0.015, 0.01)), "lead": ("hide", (0.12, 0.016, 0.011)), "ink": ("ink", (0.002, 0.002, 0.0025)), "chalk": ("paper", (0.85, 0.85, 0.82)), "buoy": ("paint", (0.42, 0.1, 0.016)), "card": ("paper", (0.24, 0.16, 0.08)),
     "patent": ("wet", (0.006, 0.006, 0.008)),
+    "sodden": ("skin", (0.3, 0.225, 0.18)), "print": ("soaked", (0.014, 0.055, 0.07)), "shorts": ("soaked", (0.17, 0.125, 0.07)), "sock": ("soaked", (0.4, 0.37, 0.3)), "straw": ("soaked", (0.36, 0.23, 0.085)), "nylon": ("soaked", (0.2, 0.018, 0.075)), "webbing": ("soaked", (0.02, 0.02, 0.022)),
+    "map": ("soaked", (0.42, 0.39, 0.3)), "souvenir": ("moulded", (0.5, 0.455, 0.33)),
     "engraved": ("engraved", (0.4, 0.375, 0.32)), "nickel": ("steel", (0.36, 0.335, 0.285)), "pearl": ("pearl", (0.56, 0.54, 0.475)),
     "plating": ("coated", (0.026, 0.029, 0.035)), "eyeshade": ("wet", (0.012, 0.09, 0.035)), "blazer": ("cloth", (0.013, 0.042, 0.029)), "tweed": ("cloth", (0.1, 0.072, 0.042)),
     "tunic": ("cloth", (0.015, 0.017, 0.026)), "capcloth": ("cloth", (0.014, 0.015, 0.021)), "livery": ("cloth", (0.066, 0.013, 0.016)), "mac": ("cloth", (0.22, 0.165, 0.095)), "headscarf": ("cloth", (0.2, 0.036, 0.03)), "visor": ("wet", (0.03, 0.036, 0.042)), "signwhite": ("paint", (0.4, 0.38, 0.33)),
@@ -353,7 +360,9 @@ def bled(p, spills, seed):
 
 def real(maps, names, seed=1, spills=()):
     """Colour (sRGB), metal, smoothness and height (in units, for the bumps) of believable materials, by where
-    things are on the model. Wear follows the shape: rubbed where it sticks out, dirty where it doesn't."""
+    things are on the model. Wear follows the shape: rubbed where it sticks out, dirty where it doesn't. `spills`: where
+    blood has got to, and any `stamp`s printed on it."""
+    prints, spills = [s for s in spills if isinstance(s, dict)], [s for s in spills if not isinstance(s, dict)]
     ids = maps["ids"]
     shape = ids.shape
     done = np.zeros(shape, bool)
@@ -483,6 +492,34 @@ def real(maps, names, seed=1, spills=()):
             c = mix(c, np.array(base) * (0.42, 0.33, 0.25), 0.9 * step(0.4, 0.75, mid))
             c = mix(c, (0.03, 0.016, 0.01), np.clip(0.8 * cracks + 0.8 * deep, 0, 1))
             g, h = 0.4 - 0.15 * mid, -0.02 * cracks + 0.006 * fine
+        elif kind == "soaked":  # wet right through: dark, clinging, and running
+            if n == "print":  # flowers and leaves, by the yard
+                a = np.arctan2(p[..., 0], p[..., 2])
+                # Round his body; and on the sleeves, which were cut from another piece, straight through.
+                n_ = np.abs(maps["nrm"][here])
+                flat_ = np.where(n_[..., :1] > n_[..., 1:].max(-1, keepdims=True), p[..., [2, 1]], np.where(n_[..., 1:2] > n_[..., 2:], p[..., [0, 2]], p[..., :2]))
+                q = np.where(np.abs(p[..., :1]) > 11, flat_ + 40, np.stack([a * 9.5, p[..., 1]], -1)) / 4.6
+                q[..., 0] += 0.5 * (np.floor(q[..., 1]) % 2)
+                cell = np.floor(q)
+                toss = lambda k: np.mod(np.sin(cell[..., 0] * (12.99 + k) + cell[..., 1] * (78.23 - 3 * k)) * 43758.5, 1)
+                off = (q - cell - 0.5 - 0.22 * np.stack([toss(1) - 0.5, toss(2) - 0.5], -1)) * 4.6
+                far, way = np.hypot(off[..., 0], off[..., 1]), np.arctan2(off[..., 1], off[..., 0]) + 6 * toss(3)
+                leaf = step(0.1, 0.0, far - 2.35 * np.abs(np.cos(1.5 * way + 1)) ** 2.5) * (1 - 0.5 * step(0.05, 0.0, np.abs(np.sin(1.5 * way + 1.0) * far)))
+                c = mix(c, (0.03, 0.1, 0.045), leaf)
+                petal = 1.72 * (0.62 + 0.38 * np.abs(np.cos(2.5 * way)) ** 0.6)
+                tone = np.where(toss(4)[..., None] > 0.45, (0.52, 0.4, 0.27), (0.5, 0.1, 0.035))
+                on = step(0.06, 0.0, far - petal)
+                c = mix(c, tone * (1.1 - 0.5 * step(0.9, 0.0, far))[..., None], on)
+                c = mix(c, (0.5, 0.28, 0.03), step(0.4, 0.28, far))
+            if n == "map":
+                c = mix(c, (0.1, 0.17, 0.24), step(0.5, 0.52, fbm(p, 0.8, seed + 60, 2)))
+                c = mix(c, (0.35, 0.05, 0.03), 0.8 * step(0.975, 0.995, np.maximum(np.abs(np.sin(p[..., 0] * 2.1 + 0.4 * p[..., 1])), np.abs(np.sin(p[..., 1] * 2.6 - 0.5 * p[..., 0])))))
+            weave = value(p, 21 if n != "straw" else (3.0, 13, 3.0), seed + 61)
+            run = fbm(p, (1.3, 0.1, 1.3), seed + 62, 3)  # down
+            c *= (0.62 + 0.3 * mid + (0.3 if n != "straw" else 0.75) * weave)[..., None]
+            c = mix(c, c * 0.5, step(0.42, 0.62, run) + 0.7 * deep)
+            c = mix(c, c * 1.5 + 0.01, 0.4 * outer)
+            g, h = 0.4 + 0.3 * step(0.45, 0.65, run) - 0.12 * weave, 0.006 * weave + 0.05 * mid
         elif kind == "wet":
             c *= (0.6 + 0.8 * mid)[..., None]
             g, h = 0.82 - 0.25 * fine, 0.05 * mid
@@ -554,6 +591,9 @@ def real(maps, names, seed=1, spills=()):
             m, g = m * (1 - np.clip(much * 1.4, 0, 1)), g * (1 - much) + much * (0.2 + 0.58 * wet)
             h = h + 0.02 * thick
         rgb[here], metal[here], smooth[here], high[here] = c, m, g, h
+    for d in prints:  # cheaply: it's coming off already
+        much = printed(d, maps["pos"], maps["nrm"]) * (ids == names.index(d["on"]) if d["on"] else 1) * step(0.2, 0.32, fbm(maps["pos"], 3.1, seed + 90, 3))
+        rgb = mix(rgb, d["colour"], 0.9 * much)
     spread(done, rgb, metal, smooth)
     assert all(np.isfinite(a).all() for a in (rgb, metal, smooth, high)), "a mark painted NaN, which bakes as black"
     return srgb(np.clip(rgb, 0, 1)), np.clip(metal, 0, 1), np.clip(smooth, 0.03, 0.95), high

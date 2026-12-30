@@ -329,7 +329,7 @@ namespace PumpDump
             var toPlayer = eyes - eye;
             var distance = toPlayer.magnitude;
             // The suburbs mind their own business until you're outside their house, or at their checkpoint.
-            var sees = distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, eyes);
+            var sees = !Game.I.Unarmed && distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, eyes);
             if (Neighbour && noticed < Stare)
             {
                 sees = false;

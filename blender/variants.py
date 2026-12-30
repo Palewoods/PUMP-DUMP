@@ -1,6 +1,7 @@
-"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: a club for the knife, a nail
+"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: a machete for the knife, a nail
 gun and a pistol for the revolver, and a harpoon gun and a flare gun for the shotgun."""
 from weapons import *
+from stranger import tag
 from weather import PISTOL
 
 DRUM = (0, -4.3, 2.4)  # the middle of the nail gun's drum
@@ -8,133 +9,50 @@ FLARE_HINGE = (0, -1.2, 3.55)  # what the flare gun breaks open on
 IRON = (0, 0, 9.5)  # the foot of the harpoon, down the barrel
 CLIP = (0, -5.86, -3.75)  # the foot of the pistol's magazine
 WELL = V(0, -0.983, -0.184)  # which way it comes out
-CLUB = (7.8, -7.4, 15.5), (-0.1, 0.84, 0.54), (-0.55, -0.35, 0.7)  # where the club rests: its place, which way it points, and the back of the hand
+MACHETE = (6.6, -5.6, 14.0), (0.05, 0.76, 0.65), (-0.5, -0.35, 0.8)  # where it rests: its place, which way it points, and which way it cuts
 
 
-def club_face():
-    """Which way, in the club's own axes, its face has to look to be turned towards whoever's holding it: (out, across)."""
-    at, tip, edge = (V(*q) for q in CLUB)
+def machete():
+    """The issue machete of the forties, copied ever since: eighteen inches of plain steel, broad towards the end, and two black
+    plates riveted through it for a grip. What's different about this one is that nobody's taken the price off."""
+    back, belly = [(0.0, 0.7), (0.4, 0.74), (13.0, 0.8), (16.2, 0.76), (17.3, 0.62), (18.0, 0.36), (18.35, 0.0)], [(0.0, -0.66), (0.5, -0.7), (3.0, -0.76), (8.0, -0.95), (12.5, -1.24), (14.8, -1.3), (16.3, -1.14), (17.4, -0.76), (18.05, -0.34), (18.35, -0.02)]
+    top, low = (np.array(curve(q, 0.06)) for q in (back, belly))
+    rng = random.Random(12)
+    nicks = [(rng.uniform(3, 17), rng.uniform(0.04, 0.13), rng.uniform(0.05, 0.16)) for _ in range(13)] + [(11.4, 0.22, 0.17), (14.9, 0.17, 0.12)]
+    chip = lambda z: max(d * max(0, 1 - abs(z - at) / w) for at, d, w in nicks) + 0.007 * math.sin(z * 11) + 0.005 * math.sin(z * 27)
+    body, edge = [], []
+    for z in np.arange(0, 18.33, 0.06):
+        y1, y0 = float(np.interp(z, top[:, 0], top[:, 1])), float(np.interp(z, low[:, 0], low[:, 1]))
+        k = min(1, (y1 - y0) / 0.6)
+        ground = 0.34 * k * min(1, max(0.02, (z - 0.7) / 0.8))
+        t, bend = 0.062 * lerp(1, 0.75, z / 18) * max(0.12, k), 0.05 * math.sin(z * 0.23)  # it's been used to lever something
+        y0 += chip(z) * min(1, z / 2) * k
+        body.append([(bend + x, y, z) for x, y in ((t, y1 - 0.03), (t * 0.4, y1), (-t * 0.4, y1), (-t, y1 - 0.03), (-t, y0 + ground), (t, y0 + ground))])
+        edge.append([(bend + x, y, z) for x, y in ((t, y0 + ground + 0.004), (0.004, y0), (-0.004, y0), (-t, y0 + ground + 0.004))])
+    parts = [panel(loft(body, "galvanised", 0), 25), panel(loft(edge, "usededge", 0), 25)]
+    # The tang, as deep as the grip, showing all the way round between the plates.
+    side = [(0.35, 0.72, 0.15), (0.3, -0.86, 0.2), (-0.35, -1.0, 0.25), (-0.95, -0.72, 0.4), (-2.6, -0.6, 0.8), (-4.0, -0.68, 0.6), (-4.9, -1.12, 0.35), (-5.55, -1.2, 0.3), (-5.75, -0.5, 0.3), (-5.6, 0.66, 0.35), (-4.4, 0.74, 0.5), (-2.4, 0.86, 0.8), (-0.8, 0.72, 0.4)]
+    parts.append(slab(side, -0.062, 0.062, "galvanised", 0.01))
+    middle = lambda k: [(-2.7 + (z + 2.7) * k, -0.03 + (y + 0.03) * (k - 0.02), *r) for z, y, *r in side]
+    for s in (-1, 1):
+        parts.append(slab(middle(0.985), *sorted((s * 0.055, s * 0.46)), "moulded", 0.2))
+        for z, y in ((-0.75, 0.02), (-2.75, 0.12), (-4.7, -0.12)):
+            parts.append(turned((s * 0.4, y, z), (s * 0.5, y, z), [(0, 0.24), (0.06, 0.24), (0.09, 0.2), (0.1, 0.1)], "nickel", 16))
+    # The price, tied round the root of the blade and hanging down over the hand that's got it, the right way round to read.
+    at, tip, cuts = (V(*q) for q in MACHETE)
     z = tip.normalized()
-    y = -(edge - z * edge.dot(z)).normalized()
+    y = -(cuts - z * cuts.dot(z)).normalized()
     x = y.cross(z)
-    back = -(at + z * 13)
-    out = V(back.dot(x), back.dot(y), 0).normalized()
-    return out, V(0, 0, 1).cross(out)
-
-
-def club_stick(out, across):
-    """What the head's on: a blackthorn, its root left on for a knob and its thorns cut to stubs, with a dog's lead wound crosswise
-    round the grip and the dog's collar, buckle, studs and tag, where the head begins."""
-    shape = np.array(curve([(-6.75, 0.25, 0.3), (-6.5, 0.72, 0.8), (-5.9, 0.98, 1.08), (-5.3, 0.86, 0.98), (-4.6, 0.56, 0.7), (-3.9, 0.45, 0.6), (0, 0.45, 0.6), (1.8, 0.44, 0.58), (3, 0.5, 0.62), (4, 0.64, 0.76), (4.6, 0.68, 0.8)], 0.08))
-    # Where thorns grew: (height, which way, how far it's swollen, how long a stub's left).
-    thorns = [(2.35, 0.75, 0.2, 0.34), (3.05, -0.65, 0.22, 0.42), (2.75, 2.5, 0.2, 0.36), (2.2, -2.1, 0.17, 0.3), (3.3, 1.5, 0.15, 0.3), (-4.75, 0.5, 0.18, 0.3), (-5.2, 2.2, 0.2, 0.26), (-5.6, -0.7, 0.22, 0.2), (-5.0, -2.2, 0.2, 0.28), (-6.0, 1.3, 0.2, 0.16)]
-    way = lambda a: across * math.sin(a) + out * math.cos(a)  # 0 is the side the face is on
-
-    def skin(z, a, more=0.0):
-        rx_, ry_ = (float(np.interp(z, shape[:, 0], shape[:, k])) for k in (1, 2))
-        d = way(a)
-        r = 1 / math.sqrt((d.x / rx_) ** 2 + (d.y / ry_) ** 2)
-        r += sum(h * math.exp(-((z - tz) / 0.24) ** 2 - (((a - ta + math.pi) % math.tau - math.pi) * r / 0.26) ** 2) for tz, ta, h, _ in thorns)
-        r += (0.05 if z < -4.4 else 0.012) * (math.sin(3 * a + 2 * z) + math.sin(5 * a - 3.1 * z))  # never quite round
-        crook = 0.13 * math.sin((z - 1.8) * 1.5) * min(1, max(0, z - 1.8)) * max(0, 1 - max(0, z - 3.2))
-        return d * (r + more) + across * crook + V(0, 0, z)
-    parts = [panel(loft([[skin(z, math.tau * i / 36) for i in range(36)] for z in shape[:, 0]], "blackthorn", 0), 60)]
-    for z, a, h, long in thorns:
-        foot, tip = skin(z, a, -0.1), skin(z, a, long) + V(0, 0, long * 0.5)
-        end = foot.lerp(tip, 0.97)
-        parts.append(panel(tube([foot, foot.lerp(tip, 0.5), end], [0.2, 0.14, 0.12], "blackthorn", up=(0, 0, 1), exact=9), 45))
-        parts.append(tube([end - (tip - foot).normalized() * 0.03, tip], [0.105, 0.095], "woodup", up=(0, 0, 1), exact=9))
-
-    def wound(z0, z1, turns, start, mat, thick, wide, lift, weave=0.0, sides=6):
-        n = round(abs(turns) * 28)
-        points = [skin(lerp(z0, z1, i / n), start + math.tau * turns * i / n, lift + weave * math.sin(math.tau * turns * 2 * i / n)) for i in range(n + 1)]
-        return panel(tube(points, [(thick, wide)] * (n + 1), mat, up=(0, 0, 1), exact=sides), 50)
-    # The lead, both ways round, over and under itself; its ends tied down with cord.
-    parts += [wound(-3.9, 1.65, 3.2, 0.3, "lead", 0.045, 0.27, 0.05, 0.035), wound(-3.9, 1.65, -3.2, 0.3, "lead", 0.045, 0.27, 0.05, 0.035)]
-    parts += [wound(1.4, 1.95, 5, 0, "rope", 0.06, 0.06, 0.11), wound(-4.2, -3.75, 4, 0, "rope", 0.06, 0.06, 0.11)]
-    # The collar.
-    ring = lambda a, more=0.0, z=4.2: way(a) * (0.86 + more) + V(0, 0, z)
-    parts.append(panel(tube([ring(math.tau * i / 40) for i in range(41)], [(0.075, 0.42)] * 41, "lead", up=(0, 0, 1), exact=8), 45))
-    for edge in (-0.3, 0.3):  # stitched along both edges
-        parts += [tube([ring(a - 0.045, 0.075, 4.2 + edge), ring(a + 0.045, 0.075, 4.2 + edge)], [0.022, 0.022], "rope", up=(0, 0, 1), exact=5) for a in (math.tau * k / 38 for k in range(38))]
-    buckle = 0.95
-    for k in range(11):
-        a = math.tau * (k + 0.5) / 11
-        if abs(a - buckle) > 0.5:
-            parts.append(panel(tube([ring(a, 0.05), ring(a, 0.1), ring(a, 0.27)], [0.17, 0.16, 0.01], "brass", up=(0, 0, 1), exact=4), 20))
-    corners = [(-0.3, -0.52), (0.3, -0.52), (0.3, 0.52), (-0.3, 0.52), (-0.3, -0.52), (0.3, -0.52)]
-    parts.append(panel(tube([ring(buckle + u, 0.13, 4.2 + h) for u, h in corners], [0.065] * 6, "usedsteel", up=tuple(way(buckle)), exact=6), 40))
-    parts.append(tube([ring(buckle - 0.32, 0.19), ring(buckle, 0.2), ring(buckle + 0.34, 0.2)], [0.05, 0.05, 0.035], "usedsteel", up=(0, 0, 1), exact=6))
-    # The tag, on its ring.
-    loop = ring(0.12, 0.17, 3.76)
-    parts.append(tube([loop + way(0.12) * (0.17 * math.cos(t)) + V(0, 0, 0.17 * math.sin(t)) for t in (math.tau * i / 14 for i in range(15))], [0.035] * 15, "usedsteel", up=tuple(way(0.12 + math.pi / 2)), exact=6))
-    middle, face = loop + V(0, 0, -0.6) + way(0.12) * 0.02, (way(0.12) + V(0, 0, 0.1)).normalized()
-    parts.append(panel(turned(middle - face * 0.04, middle + face * 0.05, [(0, 0.44), (0.02, 0.47), (0.07, 0.47), (0.09, 0.44), (0.09, 0.39), (0.06, 0.37), (0.06, 0.01)], "brass"), 30))
-    return parts
-
-
-def hound():
-    """A club with somebody's head on the end: all black, tall and narrow, two sharp ears, and jagged fur standing off it down to a
-    dog's collar. Three drawings of the fur and of the white rings it has for eyes, for the game to flick
-    through, so it's never quite still; pupils that move by themselves; and long teeth, that open wide when it's swung."""
-    out, across = club_face()
-    centre = lambda z: out * (0.02 * max(0, z - 5) ** 2) + V(0, 0, z)  # it leans over to look at you
-    shape = np.array(curve([(4.2, 0.55, 0.66), (5.4, 1.0, 0.95), (7, 1.3, 1.2), (9.5, 1.5, 1.4), (12, 1.8, 1.6), (13.8, 1.95, 1.65), (15.2, 1.75, 1.45), (16.2, 1.15, 1.0), (16.6, 0.5, 0.5)], 0.25))
-    size = lambda z: [float(np.interp(z, shape[:, 0], shape[:, k])) for k in (1, 2)]
-    skin = lambda z, a, k=1.0: centre(z) + across * (math.sin(a) * size(z)[0] * k) + out * (math.cos(a) * size(z)[1] * k)  # a: 0 at the face
-    head = panel(loft([[skin(z, math.tau * i / 28) for i in range(28)] for z in shape[:, 0]], "ink", 0), 60)
-    parts = club_stick(out, across)
-    parts += Hand((0, 0, -1.3), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.64, 0.82), (2.0, -2.3, -6.2), (4.5, -8.6, -18.2), sweep=(238, 248, 248, 238), start=58, thumb=(-55, -165),
-                  thumb_rise=1.3).build("club hand")
-    pieces = {"Frame": join(parts, "Frame"), "Head": join([head], "Head")}
-
-    def spike(at, way, long, r):
-        way = way.normalized()
-        sag = V(0, 0, 1) * 0.16 * long
-        return tube([at - way * 0.35, at + way * long * 0.45, at + way * long * 0.8 + sag * 0.6, at + way * long + sag], [(r, r * 0.6), (r * 0.62, r * 0.4), (r * 0.25, r * 0.18), (0.01, 0.01)], "ink", exact=5)
-    for drawing in range(1, 4):
-        still, rng = random.Random(3), random.Random(20 + drawing)  # the same fur each time, drawn by a hand that shakes
-        fur = []
-        z = 4.9
-        while z < 15.9:
-            for k in range(12):
-                a = math.tau * (k + 0.5 * still.random() + (0.5 if round(z / 0.8) % 2 else 0)) / 12
-                off = abs((a + math.pi) % math.tau - math.pi)  # from the face
-                long, r = still.uniform(1.0, 1.9) * lerp(0.75, 1.15, abs(math.sin(a))), still.uniform(0.3, 0.46)
-                a += rng.uniform(-0.09, 0.09)
-                long *= rng.uniform(0.85, 1.15)
-                if off < 1.0 and z > 7.4:
-                    continue  # nothing over its face
-                h = z + still.uniform(-0.25, 0.25)
-                fur.append(spike(skin(h, a, 0.92), (skin(h, a) - centre(h)).normalized() * 0.9 + V(0, 0, still.uniform(0.35, 0.95)), long, r))
-            z += 0.8
-        for s in (-1, 1):  # the ears
-            foot = centre(15.2) + across * (s * 1.15)
-            tip = foot + across * (s * (0.7 + rng.uniform(-0.12, 0.12))) - out * 0.2 + V(0, 0, 7.6 + rng.uniform(-0.3, 0.3))
-            fur.append(tube([foot - V(0, 0, 0.7), foot + V(0, 0, 0.7), foot.lerp(tip, 0.5) + across * (s * 0.12), foot.lerp(tip, 0.82), tip], [(0.95, 0.7), (0.86, 0.6), (0.5, 0.36), (0.2, 0.15), (0.01, 0.01)], "ink", up=tuple(out), exact=8))
-        pieces[f"Fur{drawing}"] = join([panel(o, 50) for o in fur], f"Fur{drawing}")
-        # Each eye: a ring gone round with a pen, not meeting at the top or the bottom.
-        eyes = []
-        for s in (-1, 1):
-            for side in (0, math.pi):
-                points = []
-                for i in range(9):
-                    a = side + lerp(-1.3, 1.3, i / 8)
-                    r = 0.74 + rng.uniform(-0.04, 0.04)
-                    points.append(on_face(skin, centre, size, across, out, s * 0.84 + math.cos(a) * r * 0.86, 13.1 + math.sin(a) * r * 1.12, 0.1))
-                eyes.append(tube(points, [(w, 0.05) for w in (0.03, 0.08, 0.1, 0.11, 0.12, 0.11, 0.1, 0.08, 0.03)], "chalk", up=tuple(out), exact=6))
-        pieces[f"Eyes{drawing}"] = join([panel(o, 60) for o in eyes], f"Eyes{drawing}")
-    spot = lambda u, z, up=0.12: on_face(skin, centre, size, across, out, u, z, up)
-    pieces["Pupils"] = join([panel(tube([spot(s * 0.84, 13.1 + h, 0.12) for h in (-0.32, -0.2, 0, 0.2, 0.32)], [(w, 0.05) for w in (0.03, 0.08, 0.1, 0.08, 0.03)], "chalk", up=tuple(out), exact=6), 60) for s in (-1, 1)], "Pupils")
-    # Two rows, each tooth between two of the other row's, in a grin that goes up at the ends.
-    for name, root, way, longs in (("TeethTop", 11.05, -1, (0.8, 1.45, 1.0, 1.05, 1.5, 0.75)), ("TeethLow", 9.0, 1, (0.7, 1.3, 0.95, 1.1, 0.95, 1.35, 0.7))):
-        teeth = []
-        for k, long in enumerate(longs):
-            u = (k - (len(longs) - 1) / 2) * 0.42
-            up = root + 0.32 * u * u
-            teeth.append(tube([spot(u, up + way * long * t, 0.2) for t in (0, 0.3, 0.65, 1)], [(0.17, 0.06), (0.14, 0.06), (0.08, 0.05), (0.01, 0.02)], "chalk", up=tuple(out), exact=6))
-        pieces[name] = join([panel(o, 60) for o in teeth], name)
-    finish(pieces, "Hound", 2048, views=((out.x, out.y, 0.25, 0.7), (out.x + across.x, out.y + across.y, 0.3, 0.7), (-out.x, -out.y, 0.5, 0.7)))
+    into = lambda q: V(q.dot(x), q.dot(y), q.dot(z))
+    out, up = into(-(at + z * 2)).normalized(), into(V(0, 1, 0))
+    up = (up - out * up.dot(out)).normalized()
+    root = [V(q * 0.14, y_, 0.62) for q, y_ in ((-1, 0.7), (1, 0.7), (1, -0.66), (-1, -0.66), (-1, 0.7))]
+    parts.append(panel(tube(root, [0.045] * 5, "rope", exact=6), 60))
+    card, price = tag(V(0.2 if out.x > 0 else -0.2, 0.05, 0.62) + out * 1.45, Matrix((up.cross(out), up, out)).transposed() @ rz(9), 1.35)
+    parts += card
+    parts += Hand((0, -0.02, -2.5), (0, -0.03, -1), (1, 0.3, 0), (0, -1, 0), (0.56, 0.74), (2.0, -2.5, -7.4), (4.5, -8.8, -19.4), sweep=(238, 248, 248, 238), start=58, thumb=(-55, -165),
+                  thumb_rise=1.3).build("machete hand")
+    finish({"Frame": join(parts, "Frame")}, "Machete", 2048, at=(9.5, -7, 13), prints=[price])
 
 
 def on_face(skin, centre, size, across, out, u, z, up):
@@ -429,4 +347,4 @@ def homobonus():
     finish({"Frame": join(parts, "Frame"), "Slide": join(slide, "Slide"), "Magazine": join(clip, "Magazine", CLIP), "MagazineHand": join(push, "MagazineHand", CLIP), "SlideHand": join(haul, "SlideHand")}, "Homobonus", 2048, (("eye", (5.5, -5.4, 13), 0.92), (-1, 0.12, 0.05, 0.42), (1, 0.25, -0.35, 0.5), (-0.7, 0.9, -0.5, 0.45)), scale=0.92)
 
 
-ALL = {"homobonus": homobonus, "hound": hound, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}
+ALL = {"homobonus": homobonus, "machete": machete, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}

@@ -8,7 +8,7 @@ namespace PumpDump
     public static class Odd
     {
         /// What its models, poses and sounds go by, and what it stands in for. Players' saves go by the order.
-        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Hound", WeaponKind.Knife), ("Homobonus", WeaponKind.Revolver) };
+        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Machete", WeaponKind.Knife), ("Homobonus", WeaponKind.Revolver) };
 
         /// On its own, so it's only read once somebody asks: the list above is wanted before Unity lets anyone at the saves.
         static class Saved
@@ -152,7 +152,7 @@ namespace PumpDump
         bool Whaling => Odd.Used(current) == "Harpoon";
         bool Trading => Odd.Used(current) == "Homobonus";
 
-        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Hound" => "THE HOUND", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", "Homobonus" => "HOMOBONUS", _ => kind switch
+        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Machete" => "MACHETE", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", "Homobonus" => "HOMOBONUS", _ => kind switch
         {
             WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         } };
@@ -281,12 +281,15 @@ namespace PumpDump
             Sfx.Play(Odd.Used(WeaponKind.Knife) != null ? "Heave" : "Swish");
         }
 
+        /// The machete's for people who aren't expecting it.
+        public static float Cut(float damage, bool machete, bool unaware) => machete && unaware ? Mathf.Max(damage, Hunter.Full) : damage;
+
         void Strike()
         {
             var game = Game.I;
             var eye = game.Player.Eye;
             var knife = Blade;
-            var club = Odd.Used(WeaponKind.Knife) != null;
+            var machete = Odd.Used(WeaponKind.Knife) != null;
             struck = true;
             var hit = false;
             for (var i = Target.All.Count - 1; i >= 0; i--)
@@ -296,14 +299,15 @@ namespace PumpDump
                 // The nearest point of it, so big things are easier to hit.
                 var to = target.Nearest(eye.position) - eye.position;
                 if (to.magnitude > knife.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > knife.arc / 2)) continue;
-                Damage(target, knife.damage * game.Boosts.damage, eye.forward, Wound.Blade);
-                if (knife.shove > 0 && target is Hunter hunter) hunter.Stagger(Movement.Flat(eye.forward).normalized * knife.shove);
+                var hunter = target as Hunter;
+                Damage(target, Cut(knife.damage * game.Boosts.damage, machete, hunter && !hunter.Angry), eye.forward, Wound.Blade);
+                if (knife.shove > 0 && hunter) hunter.Stagger(Movement.Flat(eye.forward).normalized * knife.shove);
                 hit = true;
             }
             if (hit)
             {
-                Sfx.Play(club ? "Clobber" : "Chop");
-                game.Player.Kick(club ? 1.3f : 0.5f);
+                Sfx.Play("Chop");
+                game.Player.Kick(machete ? 1.1f : 0.5f);
                 // Bloodletter: every hit feeds you.
                 if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
                 game.Health.Heal(Upgrades.BloodletterHeal);
@@ -312,7 +316,7 @@ namespace PumpDump
             else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall))
             {
                 Fx.I.Dust(wall.point, wall.normal, true);
-                if (!club) return;
+                if (!machete) return;
                 Sfx.Play("Clank");
                 game.Player.Kick(0.8f);
             }

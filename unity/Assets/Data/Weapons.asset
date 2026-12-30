@@ -20,14 +20,14 @@ MonoBehaviour:
     swing: 0.28
     lands: 0
     shove: 0
-  club:
+  machete:
     damage: 65
-    reach: 165
-    arc: 130
+    reach: 185
+    arc: 100
     interval: 0.95
     swing: 0.62
     lands: 0.24
-    shove: 420
+    shove: 160
   revolver:
     magazine: 6
     automatic: 0

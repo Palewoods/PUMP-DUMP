@@ -71,12 +71,12 @@ you like. Once found it's yours in every run after.
 | Nail gun | Revolver | The Yard, behind the tall stack by the left wall, where the parcels get their lids nailed down | Thirty nails, fired for as long as you hold the trigger, but only close up |
 | Harpoon gun | Shotgun | The Ship, right up in the bow, behind where you come aboard | One shot on a line. Whoever lives through it is hauled over to you. It doesn't pull you anywhere |
 | Flare gun | Shotgun | The City, in lost property | One burning shot that sets people alight |
-| The Hound | Ritual knife | The City, on the pavement where the white house was | A blackthorn stick with a dog's lead wound round the grip and a studded collar, and above that a drawn black head: ears, fur, long teeth and two white ring eyes. It moves, looks about, and bites. Slow and heavy; hits everybody in front of you and knocks them back |
+| Machete | Ritual knife | The City, in the court up the alley. Inconspicuous Man leaves it for you by the bin | Slow, and it reaches a long way. Whoever hasn't noticed you yet dies in one hit; everybody else takes as many as they would from anything else |
 | Homobonus | Revolver | Morrow's Tower, in the drawer by Tom Morrow's bed. His bedroom's behind the bookcase in his office marked NOT A DOOR, and it only opens while nobody's fighting | Thirteen weaker rounds, fired quicker. It leaves your other hand free for your heart, as the revolver does |
 
 ### What they're copied from
 
-Every weapon is a real one, from between 1950 and 1980 except for the knife, and each has one thing done to it that makes it
+Every weapon is a real one, from between 1940 and 1980 except for the knife, and each has one thing done to it that makes it
 somebody's own.
 
 | Weapon | The real one | What's been done to it |
@@ -90,7 +90,7 @@ somebody's own.
 | Nail gun | N80 coil nailer | Somebody's pencil taped to it |
 | Homobonus | High Power, a 9 mm of 1935 that armies carried right through to the eighties | Engraved all over, with the patron saint of businessmen on its pearl grips. He's holding the money |
 | Harpoon gun | The 45/70 line-throwing gun every ship had on the bridge | A whaling iron in it, and a score of five kept on the drum of line |
-| The Hound | A blackthorn fighting stick, up to the collar. The rest came out of a drawing | It is the one thing |
+| Machete | The eighteen-inch one the army was issued in the forties, and everybody else bought afterwards | The price tag's still on |
 | Neighbours | 870 pump guns, and another 311 | Parcel tape; a cuff of shells |
 | Homeowners Association | SP1 | A white parade sling |
 | Loss Prevention | 700 with a scope, M79, 336 lever gun, light harpoon gun | Sacking; a stock sewn up in hide; a stock bound with rope; its own line |
@@ -177,21 +177,18 @@ Night, after the storm: wet streets, steam, lit windows, and one tower visible f
    shoots across. The driver has left. There's a dead man's handle, and you're the man for it. It doesn't stop in time.
 8. **Head Office.** A marble station, up into the plaza, a last stand in front of the tower, and the doors.
 
-**The white house (secret).** A nod to the first episode of a web series, following it from start to end. Everything here is
-drawn and recorded by us: none of its pictures or sound.
+**Inconspicuous Man (secret).** A very large man on holiday, and a joke about knock-offs. He's ours from head to foot: the mask is
+a cheap souvenir one, with I WAS HERE across the forehead and the price tag still on.
 
-- Up an alley behind the theatre, between two brick buildings, stands a small house that is white all over: walls, roof, door,
-  step. No sign, no enemies. The music and the street noise fade as you come near, and the door opens by itself as you pass.
-- Inside, everything is white with wobbly black pen lines for edges, as if you'd walked into a drawing. Your hands are empty.
-  Handwriting on the walls praises small victories, one a room: a bed and an alarm clock, a treadmill, a desk with a
-  half-finished black scribble of somebody. All that's left to hear is your own heart, and something moving downstairs.
-- The door behind you is gone. The only way on is the stairs down, where the writing tells you to ignore the noises.
-- The basement is white and empty, except for a thin black figure standing in the corner, the blackest thing in the game, its head one wide
-  wedge drawn out to a point either side. It does nothing until you go close. Then it's right up in your face, its head
-  wider than all you can see, with two small wet eyes. It's the only thing in the house that isn't drawn.
-- It whispers its questions, slowly, with long gaps: whether you know what day it is, when you last went outside, when you last saw
-  your friends, and your family. You can't answer. You've been dead for some of that.
-- Black. You're thrown out on the pavement, the house is a brick wall, and the Hound is lying where the step was.
+- Up an alley behind the theatre there's a court, with a bin in it and a fire escape missing its ladder. You can hear somebody
+  wheezing from the bottom. On the roof he's looking at the view: sun hat, flowered shirt, camera, bum bag, map, sandals and
+  socks, and soaking wet. Nobody ever says there's anything odd about him.
+- Go up to him and he turns round and puts his fists up, so you do too. There's nothing in your hands. His health bar never
+  moves. He doesn't flinch, he only wheezes, and the more you hit him the worse it gets. So do you: every punch is slower than the last.
+- After twenty-two, or if you stand there like a lemon, he holds his breath, winds up very slowly, and hits you once. You go off
+  the roof backwards.
+- You come round in the bin. He's leaning over the edge, a long way up, waving. You blink, and he's gone. There's a machete, and a
+  note on the wall: GOOD EFFORT.
 
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 

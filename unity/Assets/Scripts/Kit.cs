@@ -31,14 +31,12 @@ namespace PumpDump
         /// Surfaces and things on walls, named as their textures are.
         public Material[] pictures;
         public Material puff, burst, drop, explosion, flame, spray, splat, hole, slug, glow, muzzle, tracer, pulse, beacon, seen, shade, tuft, sky, sea, rain, bolt;
-        /// What the white house is drawn on, and with: no light and no fog.
-        public Material paper, ink;
+        /// White, whatever the light and the fog are doing.
+        public Material paper;
         /// What hangs in a doorway that leads somewhere else: see Portal.
         public Material portal;
         /// Nothing at all comes back from it.
         public Material black;
-        /// What the club's head is drawn in: see Boil.shader.
-        public Material boil;
         /// The HUD's and menus' pieces.
         public Texture2D[] art;
         public TextAsset fonts;

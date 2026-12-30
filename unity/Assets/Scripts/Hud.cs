@@ -12,19 +12,14 @@ namespace PumpDump
         /// Seconds the monitor takes to draw across.
         const float SweepTime = 2.4f;
 
-        /// What he says, white on a black strip: behind it there's him, and white wall.
-        static void Ask(string question, float heard)
+        /// Somebody who has to be got through, and how much of them's left.
+        static void Bar(string name, float share)
         {
-            var lines = Paint.Wrap(question, "Ink", (int)Paint.Width - 80);
-            const int tall = 34;
-            var (middle, top) = (Mathf.Round(Paint.Width / 2), Paint.Height - 36 - lines.Count * tall);
-            foreach (var line in lines)
-            {
-                var wide = Paint.Measure(line, "Ink") + 20;
-                Paint.Fill(middle - Mathf.Round(wide / 2), top, wide, tall, new Color(0.02f, 0.02f, 0.025f, heard));
-                Paint.Text(line, middle, top + 4, "Ink", new Color(0.96f, 0.96f, 0.96f, heard), 0.5f);
-                top += tall;
-            }
+            var middle = Mathf.Round(Paint.Width / 2);
+            Paint.Text(name, middle, 40, "Body", Bone, 0.5f, Dark);
+            Paint.Fill(middle - 131, 54, 262, 7, Dark);
+            Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(share)), 5, Blood);
+            Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(share)), 1, new Color(0.8f, 0.2f, 0.16f));
         }
 
         void OnGUI()
@@ -38,10 +33,11 @@ namespace PumpDump
                 game.Menu.Draw();
                 return;
             }
-            if (game.Unarmed) // in the white house there's nothing between you and it
+            if (game.Unarmed)
             {
+                if (game.Roof && game.Roof.Bar is { } who) Bar(who, 1); // it doesn't go down
+                if (game.Roof && game.Roof.Line is { } line) Paint.Text(line, Mathf.Round(Paint.Width / 2), 68, "Body", new Color(1, 0.72f, 0.3f), 0.5f, Dark);
                 if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
-                if (game.House && game.House.Asking != null) Ask(game.House.Asking, game.House.Heard);
                 return;
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
@@ -170,13 +166,7 @@ namespace PumpDump
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
-            if (game.Tower && game.Tower.Now.Bar is { } bar)
-            {
-                Say(bar.name, 40, Bone);
-                Paint.Fill(middle - 131, 54, 262, 7, Dark);
-                Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 5, Blood);
-                Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 1, new Color(0.8f, 0.2f, 0.16f));
-            }
+            if (game.Tower && game.Tower.Now.Bar is { } bar) Bar(bar.name, bar.share);
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {

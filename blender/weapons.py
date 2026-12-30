@@ -66,12 +66,12 @@ def shell(at, long=2.9, r=0.58):
             turned((x, y, z - 0.4), (x, y, z - 0.3), [(0, r * 0.35), (0.1, r * 0.35)], "chrome", 10)]
 
 
-def finish(pieces, name, size=1024, views=None, at=(7.5, -8, 14), scale=1.0):
-    """Bake, preview, export. `pieces`: {object name: object}."""
+def finish(pieces, name, size=1024, views=None, at=(7.5, -8, 14), scale=1.0, prints=()):
+    """Bake, preview, export. `pieces`: {object name: object}. `prints`: what's stamped on the first."""
     objs = list(pieces.values())
     for i, o in enumerate(objs):  # apart, or the pieces that swap places cast shade on each other
         o.location.x += 300 * i
-    bake(objs, os.path.join(MODELS, name), size, 0.07, 0.8, [], 0.16, dusty=False, real=True)
+    bake(objs, os.path.join(MODELS, name), size, 0.07, 0.8, list(prints), 0.16, dusty=False, real=True)
     for i, o in enumerate(objs):
         o.location.x -= 300 * i
     preview(name, objs, views or (("eye", at, scale), (1.3, 0.8, -1.3, 0.5), (-1.5, 0.5, 0.6, 0.55)), 640)
