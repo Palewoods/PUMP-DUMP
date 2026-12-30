@@ -11,6 +11,7 @@ from props import CREAM, INK, WHITE, finish, front, left, right
 from ritual import combed, face
 from scenery import disc, rod as bar
 from ship import cable
+from tower import sunrise, telephone
 from weapons import circle, trigger
 from zombie import ease
 
@@ -404,7 +405,105 @@ def rotor():
     finish(parts, "Rotor", 512, 0.5, 6, (0.5, 0.6, 1), [], 1)
 
 
+# ---- the chairman's bedroom ----
+
+def pillow(x, y, z, turn=0, dent=0.0, mat="sheet"):
+    """26 across, 17 deep. `dent`: how far somebody's head has sunk into it."""
+    n = 20
+    verts, faces = [], []
+    for side in (1, -1):
+        for i in range(n + 1):
+            for j in range(n + 1):
+                u, v = 2 * i / n - 1, 2 * j / n - 1
+                high = 3.6 * ((1 - abs(u) ** 2.6) * (1 - abs(v) ** 2.6)) ** 0.5
+                if side > 0:
+                    high -= dent * math.exp(-((u / 0.42) ** 2 + (v / 0.5) ** 2))
+                pinch = 1 - 0.06 * (1 - abs(u * v))
+                verts.append(V(13 * u * pinch, 3.6 + side * high + 0.25 * math.sin(7 * u + 3 * v) * (1 - u * u) * (1 - v * v), 8.5 * v * pinch))
+        o = (0 if side > 0 else 1) * (n + 1) ** 2
+        faces += [(o + i * (n + 1) + j, o + i * (n + 1) + j + 1, o + (i + 1) * (n + 1) + j + 1, o + (i + 1) * (n + 1) + j) for i in range(n) for j in range(n)]
+    return moved(panel(make("pillow", verts, faces, mat), 60), (x, y, z), ry(turn))
+
+
+def morrow_bed():
+    """A bed for two, 84 across, 100 long and 68 high at the head, which is at -z. One side's been slept in. The other's
+    been given to his briefcase, which has its own pillow and is tucked in."""
+    parts = [b_(-39.5, 39.5, 8, 17, -46, 50, "wood", 1), b_(-40, 40, 16, 25, -45, 48, "sheet", 2)]
+    parts += [hull([(x, y, z) for z in (-50, -46) for x, y in ((-44, 0), (44, 0), (44, 50), (32, 60), (12, 66), (-12, 66), (-32, 60), (-44, 50))], "wood", 1), hull([(x, y, z) for z in (50, 53.5) for x, y in ((-44, 0), (44, 0), (44, 28), (30, 33), (-30, 33), (-44, 28))], "wood", 1)]
+    parts += [box((s * 28, 40, -45.6), (22, 26, 1), "wood", edge=0.8) for s in (-1, 1)] + sunrise(0, 40, -45.6, 14)
+    parts += [disc((s * 43, y, z), (s * 43, y + 7, z), [(0, 2.2), (1, 3), (3, 1.6), (4.5, 3), (7, 0.6)], "brass", 16) for s in (-1, 1) for y, z in ((49, -48), (27, 51.7))]
+    parts += [pillow(-20, 25, -34, 4, 2.6), pillow(20, 25, -34, -2)]
+    # The case, on its back with its handle up on the pillow.
+    parts += [box((20, 30.4, -13), (24, 7, 30), "leather", rot=rx(4), edge=1.4), box((20, 31.6, -13), (24.6, 0.8, 30.6), "darksteel", rot=rx(4), edge=0.3), cable([(14, 32, -28), (14, 32.6, -32), (26, 32.6, -32), (26, 32, -28)], 1.1, "leather", 0.4, 8)] + [box((x, 32.6, -28.4), (3, 2.4, 1), "brass", edge=0.3) for x in (12, 28)]
+
+    def cover(x0, x1, z0, z1, lift, mat, seed, turned_back=0.0):
+        """A blanket over whatever `lift` says is under it, falling down the sides."""
+        nx, nz = 70, 56
+        rows = []
+        for j in range(nz + 1):
+            z, row = lerp(z0, z1, j / nz), []
+            for i in range(nx + 1):
+                x = lerp(x0, x1, i / nx)
+                over = max(0.0, abs(x) - 41)
+                y = 26 + lift(x, z) if not over else 25.4 - over * 0.96
+                out = min(abs(x), 41) + (1.4 + 0.9 * math.sin(z * 0.42 + seed) + 0.6 * math.sin(z * 0.93)) * min(1, over / 5)
+                row.append(V(math.copysign(out, x), y, z + 0.4 * math.sin(x * 0.3)))
+            rows.append(row)
+        obj = sheet(rows, mat)
+        p = spots(obj)
+        p[:, 1] += (1.5 * (fbm(p, (0.09, 0.09, 0.05), seed, 4) - 0.5) + 0.7 * (1 - 2 * np.abs(2 * fbm(p, (0.14, 0.1, 0.07), seed + 4, 3) - 1))) * (np.abs(p[:, 0]) < 41)
+        put_back(obj, p)
+        return panel(thicken(obj, 0.8), 60)
+    case = lambda x, z: 8.4 * (1 / (1 + math.exp((abs(x - 20) - 13.5) * 1.1))) * (1 / (1 + math.exp((z - 3) * 0.9)))
+    slept = lambda x, z: 2.2 * math.exp(-((x + 14) / 5) ** 2) * (1 + math.sin(z * 0.1)) - 1.1 * math.exp(-((x + 23) / 9) ** 2)
+    parts += [cover(-56, 56, -12, 48.5, lambda x, z: 0.8 + case(x, z) + slept(x, z), "velvet", 3), cover(-54, 54, -17, -8, lambda x, z: 2.0 + case(x, z) + slept(x, z), "sheet", 9)]
+    finish(parts, "MorrowBed", 1024, 0.35, 8, (0.8, 0.7, 1), [], 0.9)
+
+
+def nightstand():
+    """32 across, 24 deep and 32 high, facing +z. The top drawer's a thing of its own (NightDrawer); there's a hole for it."""
+    parts = [b_(-16, 16, 30, 32, -12, 13, "wood", 0.7), b_(-15, 15, 3, 5, -11, 11, "wood", 0.4), b_(-15, 15, 17, 18.4, -11, 11, "wood", 0.2), b_(-15, 15, 3, 31, -11.6, -10.4, "wood", 0.2)]
+    parts += [b_(*sorted((s * 15, s * 13.6)), 3, 31, -11, 12, "stave", 0.4) for s in (-1, 1)] + [hull([(s * x, y, z) for x, y in ((15.4, 4), (12, 4), (14.6, 0), (13, 0)) for z in (e, e + 3)], "stave", 0.4) for s in (-1, 1) for e in (-11, 8.6)]
+    parts += [b_(-13.2, 13.2, 5.4, 16.6, 10, 12.6, "wood", 0.6), b_(-11, 11, 7.4, 14.6, 12.2, 13.1, "wood", 0.5), disc((0, 11, 13), (0, 11, 15.6), [(0, 0.7), (1, 0.7), (1.6, 1.4), (2.6, 0.9)], "brass", 14)]
+    parts += telephone(8.4, 32, -4, 14, "enamel")
+    # An alarm clock with two bells, set for before anybody else's.
+    parts += [disc((-8, 36.4, -1.8), (-8, 36.4, 1.8), [(0, 3.6), (0.4, 4), (3.2, 4), (3.6, 3.6), (3.4, 3.2)], "brass", 26), disc((-8, 36.4, 1.1), (-8, 36.4, 1.5), [(0, 3.3), (0.4, 3.3)], "clockface", 24), box((-8, 37.4, 1.7), (0.4, 2.4, 0.2), "ink", edge=0), box((-8.9, 36.0, 1.7), (2, 0.4, 0.2), "ink", rot=rz(25), edge=0)]
+    parts += [disc((-8 + s * 2.4, 40.2, 0), (-8 + s * 3.1, 41.8, 0), [(0, 1.8), (0.7, 1.6), (1.7, 0.3)], "brass", 14) for s in (-1, 1)] + [bar((-8 + s * 2.4, 33.6, 0), (-8 + s * 3.4, 32, 0), 0.5, "brass", 6) for s in (-1, 1)]
+    finish(parts, "Nightstand", 512, 0.4, 5, (0.6, 0.5, 1), [], 0.5)
+
+
+def night_drawer():
+    """The drawer: 27 across, 21 deep and 11 high, its front at z = 12.6 when it's shut, lined, and all but empty. A box of nine
+    millimetre and a birthday card he sent himself."""
+    parts = [b_(-13.2, 13.2, 19, 29.6, 10, 12.6, "wood", 0.6), b_(-11, 11, 21, 27.6, 12.2, 13.1, "wood", 0.5), disc((0, 24.3, 13), (0, 24.3, 15.6), [(0, 0.7), (1, 0.7), (1.6, 1.4), (2.6, 0.9)], "brass", 14)]
+    parts += [b_(-12.6, 12.6, 19, 19.8, -9.6, 10.4, "wood", 0), b_(-11.8, 11.8, 19.7, 20.2, -8.8, 10, "velvet", 0), b_(-12.6, 12.6, 19, 28, -9.6, -8.6, "wood", 0.2)] + [b_(*sorted((s * 12.6, s * 11.7)), 19, 28, -9.6, 10.4, "stave", 0.2) for s in (-1, 1)]
+    parts += [box((8.8, 21.3, -5.6), (4.6, 2.4, 5), "red", rot=ry(12), edge=0.15), box((-7.6, 20.5, -5.2), (6.4, 0.3, 5), "signwhite", rot=ry(-14), edge=0)]
+    finish(parts, "NightDrawer", 512, 0.3, 3, (0.3, 1.2, 1), [], 0.4)
+
+
+def bookcase():
+    """What stands in front of the way in: the same shelves as the others, 120 across, 118 high and 14 deep, full of one book."""
+    parts = [b_(-60, 60, 0, 6, -14, 0, "wood", 0.6), b_(-60, 60, 112, 118, -14, 1, "wood", 0.8), b_(-58, 58, 4, 114, -14, -12.6, "wood", 0)] + [b_(x - 1.6, x + 1.6, 4, 114, -13, 0, "stave", 0.4) for x in (-58.4, 0, 58.4)] + [b_(-58, 58, y, y + 1.8, -13, -0.6, "wood", 0.3) for y in (30, 57, 84)]
+    rng = random.Random(19)
+    for row, y in enumerate((6, 31.8, 58.8, 85.8)):
+        for x0, x1 in ((-56.6, -1.8), (1.8, 56.6)):
+            x = x0
+            while x < x1 - 3:
+                w, high = rng.choice((2.6, 3.2, 3.8)), rng.uniform(17, 21.5)
+                if x + w > x1:
+                    break
+                if rng.random() < 0.05:
+                    x += rng.uniform(2, 5)  # one's out
+                    continue
+                mat = rng.choice(("leather", "paint_green", "paint_red", "leather", "blazer"))
+                deep = rng.uniform(-2.4, -1.4)
+                parts += [b_(x + 0.05, x + w - 0.05, y, y + high, -11.5, deep, mat, 0.35), b_(x + 0.3, x + w - 0.3, y + high * 0.72, y + high * 0.78, deep - 0.2, deep + 0.15, "brass", 0), b_(x + 0.3, x + w - 0.3, y + high * 0.2, y + high * 0.23, deep - 0.2, deep + 0.15, "brass", 0)]
+                x += w
+    finish(parts, "Bookcase", 1024, 0.4, 6, (0.5, 0.25, 1), [], 0.8)
+
+
 ALL = {
+    "mbed": morrow_bed, "nightstand": nightstand, "nightdrawer": night_drawer, "bookcase": bookcase,
     "guard": lambda: crew("Guard", Shape(legs=1.03, torso=1.02, wide=1.08, lean=9, turn=14, nod=6, tilt=2), 0.4, "blazer", 31.5, compact, ((6.4, 45.6, 9.6), (-0.13, 0.03, 1)), dict(wide=1.12, old=0.5, hair="hair_brown", seed=61), (0.75, 1),
                           hat=peaked("capcloth", "blazer", "brass"), cloth="slacks", neck="shirt", fore=2.4),
     "auditor": lambda: crew("Auditor", Shape(legs=0.98, torso=0.97, wide=0.92, lean=11, turn=16, nod=9, tilt=-6), 0.5, "tweed", 30, snub, ((9.0, 47.0, 14.5), (-0.1, 0.02, 1)), dict(wide=0.9, old=0.85, hair="hair_grey", seed=67), (0.75, 1),

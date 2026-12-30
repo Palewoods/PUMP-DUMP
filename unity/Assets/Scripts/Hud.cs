@@ -122,7 +122,7 @@ namespace PumpDump
             var magazine = weapons.Rules(weapons.current).magazine;
             var loaded = Mathf.Min(weapons.Gun.loaded, magazine);
             Paint.Art("Rail", x, y);
-            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver when Odd.Used(weapons.current) != null => (3, 11, 10), WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun when Odd.Used(weapons.current) != "Harpoon" => (2, 26, 4), WeaponKind.Rifle => (3, 11, 10), _ => (4, 26, 4) };
+            var (cell, step, most) = weapons.current switch { WeaponKind.Revolver when Odd.Used(weapons.current) == "Homobonus" => (3, 8, 13), WeaponKind.Revolver when Odd.Used(weapons.current) != null => (3, 11, 10), WeaponKind.Revolver => (1, 18, 6), WeaponKind.Shotgun when Odd.Used(weapons.current) != "Harpoon" => (2, 26, 4), WeaponKind.Rifle => (3, 11, 10), _ => (4, 26, 4) };
             // The rifle's magazine holds more than the rail: each round on it stands for a share.
             var shown = Mathf.Min(magazine, most);
             var full = Mathf.CeilToInt((float)loaded / magazine * shown);

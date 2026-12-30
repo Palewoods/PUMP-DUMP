@@ -22,6 +22,8 @@ namespace PumpDump
         public Vector3[] stops = { };
         /// Spare hearts, hidden.
         public Vector3[] hearts = { };
+        /// And the odd weapon.
+        public (string odd, Vector3 at)[] secrets = { };
     }
 
     /// One floor of the tower, with you on it.

@@ -170,6 +170,7 @@ REAL = {
     "glass": ("wet", (0.02, 0.026, 0.032)), "paint_red": ("paint", (0.2, 0.022, 0.016)), "hair_brown": ("hair", (0.05, 0.026, 0.012)),
     "moulded": ("moulded", (0.013, 0.013, 0.014)), "blackthorn": ("wood", (0.034, 0.015, 0.01)), "lead": ("hide", (0.12, 0.016, 0.011)), "ink": ("ink", (0.002, 0.002, 0.0025)), "chalk": ("paper", (0.85, 0.85, 0.82)), "buoy": ("paint", (0.42, 0.1, 0.016)), "card": ("paper", (0.24, 0.16, 0.08)),
     "patent": ("wet", (0.006, 0.006, 0.008)),
+    "engraved": ("engraved", (0.4, 0.375, 0.32)), "nickel": ("steel", (0.36, 0.335, 0.285)), "pearl": ("pearl", (0.56, 0.54, 0.475)),
     "plating": ("coated", (0.026, 0.029, 0.035)), "eyeshade": ("wet", (0.012, 0.09, 0.035)), "blazer": ("cloth", (0.013, 0.042, 0.029)), "tweed": ("cloth", (0.1, 0.072, 0.042)),
     "tunic": ("cloth", (0.015, 0.017, 0.026)), "capcloth": ("cloth", (0.014, 0.015, 0.021)), "livery": ("cloth", (0.066, 0.013, 0.016)), "mac": ("cloth", (0.22, 0.165, 0.095)), "headscarf": ("cloth", (0.2, 0.036, 0.03)), "visor": ("wet", (0.03, 0.036, 0.042)), "signwhite": ("paint", (0.4, 0.38, 0.33)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
@@ -179,6 +180,144 @@ REAL = {
 def ridge(p, freq, seed, sharp=9.0):
     """Thin branching lines, 1 on the line: veins, cracks, creases."""
     return np.clip(1 - np.abs(fbm(p, freq, seed, 3) - 0.5) * sharp * 2, 0, 1)
+
+
+FINE = 96  # pixels to a unit of engraving
+_scrolls = None
+
+
+def scrolls():
+    """The engraver's pattern, flat on top with the ground cut away sharply round it, how high it stands from 0 to 1, for a pistol seen from the side: rows up, columns along. A vine
+    that swings from side to side and curls into every bend, with leaves breaking off it both ways."""
+    global _scrolls
+    if _scrolls is not None:
+        return _scrolls
+    rng = np.random.default_rng(1197)
+    wide, tall = 14.0, 9.6
+    out = np.zeros((int(tall * FINE), int(wide * FINE)))
+
+    def dab(x, y, r, clear=False):
+        n = int(np.ceil(r * FINE)) + 1
+        i, j = int(y * FINE), int(x * FINE)
+        i0, i1, j0, j1 = max(0, i - n), min(out.shape[0], i + n + 1), max(0, j - n), min(out.shape[1], j + n + 1)
+        if i0 >= i1 or j0 >= j1:
+            return
+        v, u = np.mgrid[i0:i1, j0:j1]
+        d = np.hypot(u / FINE - x, v / FINE - y) / r
+        part = out[i0:i1, j0:j1]
+        out[i0:i1, j0:j1] = np.where(d < 1, 0, part) if clear else np.maximum(part, np.clip((1 - d) * r * 60, 0, 1))
+
+    def stroke(points, radii, skip=0.0):
+        """Laid over whatever's there, with a cut round it."""
+        for clear in (True, False):
+            for k, ((x, y), r) in enumerate(zip(points, radii)):
+                if not clear or k >= skip * len(points):
+                    dab(x, y, r + (0.013 if clear else 0), clear)
+
+    def leaf(x, y, way, curl, long, fat, skip=0.35):
+        n = 12
+        points = []
+        for k in range(n):
+            points.append((x, y))
+            x, y, way = x + np.cos(way) * long / n, y + np.sin(way) * long / n, way + curl / n
+        t = np.arange(n) / (n - 1)
+        stroke(points, np.maximum(fat * np.sin(np.pi * (0.12 + 0.88 * t) ** 0.75) ** 0.8, 0.008), skip)
+
+    def acanthus(x, y, way, side, long):
+        """Lobes in a fan along one side of a spine that curls over at its tip."""
+        spine, a = [], way
+        for k in range(13):
+            spine.append((x, y, a))
+            x, y, a = x + np.cos(a) * long / 12, y + np.sin(a) * long / 12, a + side * 1.7 / 12
+        for k, share in ((2, 0.62), (5, 0.6), (8, 0.45)):
+            leaf(spine[k][0], spine[k][1], spine[k][2] - side * 0.95, side * 1.1, long * share, long * 0.125, 0.25)
+        stroke([q[:2] for q in spine], [max(0.01, long * 0.13 * (1 - k / 13) ** 0.6) for k in range(13)], 0.1)
+
+    # A vine that swings from side to side, and curls once into every bend. Rows of it, each a bit along from the last.
+    apart, R = 0.86, 0.43
+    for row in range(-1, int(tall / 1.0) + 2):
+        base, flip = row * 1.0 + 0.2, -1 if row % 2 else 1
+        for k in range(-1, int(wide / apart) + 2):
+            side = flip * (1 if k % 2 else -1)
+            r = R * rng.uniform(0.92, 1.06)
+            cx, cy = (k + 0.5 * (row % 2) + rng.uniform(-0.05, 0.05)) * apart, base + side * 0.13
+            start = -side * np.pi / 2 - side * 0.9  # it comes in along the bottom of the bend
+            turn = side * 2 * np.pi * 1.5
+            on = lambda t: (start + turn * t, r * (1 - 0.8 * t ** 0.9))
+            place = lambda t: (lambda a, q: (cx + q * np.cos(a), cy + q * np.sin(a)))(*on(t))
+            stroke([place(t) for t in np.linspace(0, 1, 110)], [r * (0.1 - 0.035 * t) for t in np.linspace(0, 1, 110)], 0.04)
+            for t, out_, long in ((0.06, 1, 0.95), (0.21, 1, 1.0), (0.36, 1, 0.8), (0.14, -1, 0.72), (0.3, -1, 0.66), (0.47, -1, 0.52)):
+                (x, y), a = place(t), on(t)[0]
+                way = a + side * np.pi / 2 - out_ * side * 0.5
+                acanthus(x, y, way, side if out_ < 0 else -side, long * r * rng.uniform(0.9, 1.1))
+            a = on(1)[0]
+            for j in range(6):
+                b = a + 2 * np.pi * j / 6
+                leaf(cx + 0.05 * r * np.cos(b), cy + 0.05 * r * np.sin(b), b, side * 0.7, 0.27 * r, 0.062 * r, 0)
+            stroke([(cx, cy)], [0.085 * r])
+    for size in (0.13, 0.1, 0.075, 0.055, 0.04):  # what's still bare gets a leaf of its own
+        for _ in range(9000):
+            x, y = rng.uniform(0.1, wide - 0.1), rng.uniform(0.1, tall - 0.1)
+            i, j, n = int(y * FINE), int(x * FINE), int(size * FINE * 0.8)
+            if out[max(0, i - n):i + n + 1, max(0, j - n):j + n + 1].max() < 0.05:
+                a = rng.uniform(0, 2 * np.pi)
+                leaf(x - np.cos(a) * size, y - np.sin(a) * size, a - 0.9, 2.0, size * 2.4, size * 0.3, 0)
+    _scrolls = out
+    return out
+
+
+def sample(image, x, y):
+    """`image` (rows, columns[, channels]) between its pixels, wrapping."""
+    h, w = image.shape[:2]
+    i, j = np.floor(y).astype(int), np.floor(x).astype(int)
+    v, u = y - i, x - j
+    if image.ndim == 3:
+        v, u = v[..., None], u[..., None]
+    at = lambda a, b: image[a % h, b % w]
+    return (at(i, j) * (1 - u) + at(i, j + 1) * u) * (1 - v) + (at(i + 1, j) * (1 - u) + at(i + 1, j + 1) * u) * v
+
+
+def engraved(p, nrm):
+    """How high the pattern stands at each place on a pistol: thrown on from each side, and wrapped over the top."""
+    y, z = p[..., 1], p[..., 2]
+    over = np.where(y > 1.1, 1.1 + 0.7 * (np.pi / 2 - np.arctan2(np.abs(p[..., 0]), np.maximum(y - 1.1, 1e-3))), y)
+    ends = np.abs(nrm[..., 2]) > 0.75
+    up = sample(scrolls(), (np.where(ends, p[..., 0] + 2.5, z) + 6.5) * FINE, (np.where(ends, y, over) + 6.6) * FINE)
+    # A plain border with a line cut inside it, along every edge of both sides; and the flat on top's left plain.
+    x, slide = np.abs(p[..., 0]), y > 0.04
+    nose = slide & (z > 4.0)
+    edge = np.minimum.reduce([np.where(slide, np.abs(1.3 - y), 9), np.where(slide & ~nose, y - 0.06, 9), np.where(nose | (z > 4.0), 6.8 - z, 9), np.where(slide, z + 4.2, 9), np.where(slide & ~nose, 4.1 - z, 9), np.where(nose, np.abs(y - 0.51) - 0.18, 9), np.where((z > 4.0) & ~slide, y + 0.42, 9)])
+    outline = [q[:2] for q in PISTOL]
+    for (z0, y0), (z1, y1) in zip(outline, outline[1:] + outline[:1]):
+        t = np.clip(((z - z0) * (z1 - z0) + (y - y0) * (y1 - y0)) / ((z1 - z0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        edge = np.where(slide | (z > 4.0), edge, np.minimum(edge, np.hypot(z - z0 - t * (z1 - z0), y - y0 - t * (y1 - y0))))
+    edge = np.where(np.abs(nrm[..., 0]) > 0.7, edge, np.where(slide & (y > 1.31), np.maximum(x - 0.13, 0), 9))
+    return np.where(edge < 0.075, 1.0, np.where(edge < 0.105, 0.0, up))
+
+
+# The pistol's frame from the side: (z, y, how round the corner is). variants.py cuts it to this.
+PISTOL = [(4.0, 0.1), (4.0, -0.4, 0.05), (1.75, -0.56, 0.2), (-1.0, -0.68, 0.3), (-1.18, -1.4, 0.4), (-1.42, -2.2, 0.4), (-2.3, -5.76, 0.03), (-5.36, -5.76, 0.05), (-5.42, -5.0, 0.4), (-4.62, -3.1, 1.2), (-4.2, -1.5, 0.9), (-4.42, -0.82, 0.4), (-5.16, -0.3, 0.04), (-4.6, 0.02, 0.4), (-4.4, 0.5, 0.05), (-4.15, 0.1)]
+ICON = (-2.75, -3.36, 2.8, 10.5)  # where his middle is on the grip (y, z), how wide the picture is, and how far it leans (degrees)
+_icon = None
+
+
+def icon(p, nrm):
+    """The painting on both grips, the right way round on each: colour (linear) and how much of it there is."""
+    global _icon
+    if _icon is None:
+        img = lib.bpy.data.images.load(lib.os.path.join(lib.os.path.dirname(lib.os.path.abspath(__file__)), "pictures", "homobonus.png"))
+        px = np.empty(img.size[0] * img.size[1] * 4, np.float32)
+        img.pixels.foreach_get(px)
+        _icon = px.reshape(img.size[1], img.size[0], 4).astype(float)
+    h, w = _icon.shape[:2]
+    y0, z0, wide, lean = ICON
+    a = np.radians(lean)
+    dy, dz = p[..., 1] - y0, p[..., 2] - z0
+    up, ahead = dy * np.cos(a) + dz * np.sin(a), dz * np.cos(a) - dy * np.sin(a)
+    u, v = np.where(p[..., 0] > 0, ahead, -ahead) / wide + 0.5, up / (wide * h / w) + 0.5
+    on = (u > 0) & (u < 1) & (v > 0) & (v < 1) & (np.abs(nrm[..., 0]) > 0.3)
+    c = sample(_icon, np.clip(u, 0, 1) * (w - 2), np.clip(v, 0, 1) * (h - 2))
+    return np.clip(c[..., :3], 0, 1) ** 2.2, c[..., 3] * on
 
 
 def spilt(p, seed):
@@ -254,6 +393,28 @@ def real(maps, names, seed=1, spills=()):
             c = mix(c, (0.045, 0.022, 0.012) if kind == "steel" else (0.035, 0.032, 0.018), grime)
             m, g = 0.92 * (1 - 0.8 * grime) * (1 - 0.35 * old), (0.62 - 0.26 * mid - 0.08 * hair + 0.1 * outer - 0.16 * old) * (1 - 0.6 * grime)
             h = -0.004 * step(0.8, 0.9, hair) - 0.01 * spots - 0.008 * scratch
+        elif kind == "engraved":  # cut by hand, plated, and blacked so that it shows; bright again wherever it's been handled
+            q = p - np.array((300.0, 0, 0)) * np.round(p[..., :1] / 300)  # the pieces are set apart to be painted
+            up = engraved(q, maps["nrm"][here])
+            line = np.clip(step(0.12, 0.55, up) + step(0.35, 0.7, outer), 0, 1)
+            c = np.array((0.052, 0.042, 0.028)) * (0.55 + 0.9 * value(p, 17, seed + 9))[..., None]
+            c = mix(c, np.array(base) * (0.72 + 0.35 * mid + 0.2 * up)[..., None], line)
+            c = mix(c, np.array((0.15, 0.1, 0.05)), 0.35 * step(0.5, 0.7, fbm(p, 0.6, seed + 16, 3)) * line * (1 - outer))
+            c = mix(c, (0.03, 0.022, 0.014), 0.8 * deep)
+            m, g, h = 0.35 + 0.6 * line, 0.3 + 0.42 * line - 0.2 * deep, 0.013 * up
+        elif kind == "pearl":
+            q = p - np.array((300.0, 0, 0)) * np.round(p[..., :1] / 300)
+            bend = q + 1.5 * np.stack([fbm(q, 0.45, seed + 60 + k, 3) - 0.5 for k in range(3)], -1)
+            sheen = 0.5 + 0.5 * np.sin(6.5 * bend[..., 1] + 3.5 * bend[..., 2] + 5 * fbm(bend, 0.5, seed + 64, 2))
+            c *= (0.72 + 0.42 * sheen ** 2)[..., None]
+            c = mix(c, (0.5, 0.42, 0.33), 0.45 * step(0.5, 0.75, fbm(bend, 0.7, seed + 66, 3)))
+            c = mix(c, (0.34, 0.37, 0.36), 0.5 * step(0.55, 0.75, fbm(bend, (0.6, 1.3, 0.6), seed + 67, 3)))
+            c = mix(c, (0.1, 0.085, 0.06), 0.8 * deep)
+            who, there = icon(q, maps["nrm"][here])
+            halo = np.exp(-(((q[..., 1] + 2.6) / 1.9) ** 4 + ((q[..., 2] + 3.36 - 0.185 * (q[..., 1] + 2.75)) / 1.35) ** 4))  # the gold behind him, gone into the shell
+            c = mix(c, np.array((0.5, 0.31, 0.09)) * (0.75 + 0.5 * sheen)[..., None], 0.62 * halo)
+            c = mix(c, who * 0.86, there)
+            g, h = 0.82 - 0.14 * there, 0.0
         elif kind == "used":  # forged by hand, sharpened on a stone, never cleaned
             hair = value(p, (26, 26, 0.35), seed + 9)
             cross = value(np.stack([p[..., 0] * 3, p[..., 1] * 22 + p[..., 2] * 15, p[..., 2] * 0.8 - p[..., 1]], -1), 1.0, seed + 10)  # from the stone

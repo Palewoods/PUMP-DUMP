@@ -8,7 +8,7 @@ namespace PumpDump
     public static class Odd
     {
         /// What its models, poses and sounds go by, and what it stands in for. Players' saves go by the order.
-        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Hound", WeaponKind.Knife) };
+        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Hound", WeaponKind.Knife), ("Homobonus", WeaponKind.Revolver) };
 
         /// On its own, so it's only read once somebody asks: the list above is wanted before Unity lets anyone at the saves.
         static class Saved
@@ -150,8 +150,9 @@ namespace PumpDump
         bool Nailing => Odd.Used(current) == "NailGun";
         bool Flaring => Odd.Used(current) == "FlareGun";
         bool Whaling => Odd.Used(current) == "Harpoon";
+        bool Trading => Odd.Used(current) == "Homobonus";
 
-        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Hound" => "THE HOUND", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", _ => kind switch
+        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Hound" => "THE HOUND", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", "Homobonus" => "HOMOBONUS", _ => kind switch
         {
             WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         } };
@@ -182,9 +183,9 @@ namespace PumpDump
         }
 
         /// Leaves the other hand free for your heart.
-        public static bool OneHanded(WeaponKind kind) => kind == WeaponKind.Revolver && Odd.Used(kind) == null;
-        /// Until the other hand has let go of the loader.
-        public bool Loading => Gun.Reloading && Gun.reloading < 0.72f * Rules(current).reload;
+        public static bool OneHanded(WeaponKind kind) => kind == WeaponKind.Revolver && Odd.Used(kind) is null or "Homobonus";
+        /// Until the other hand has let go of the loader, or the slide.
+        public bool Loading => Gun.Reloading && Gun.reloading < (Trading ? 0.92f : 0.72f) * Rules(current).reload;
 
         /// What's being asked for, or what's out already.
         public WeaponKind Wanted()
@@ -242,17 +243,17 @@ namespace PumpDump
                 {
                     var at = blow.at * reload;
                     if (before >= at || Gun.reloading < at) continue;
-                    Sfx.Play((Nailing ? "NailGun" : Whaling ? "Launcher" : current.ToString()) + blow.sound);
+                    Sfx.Play((Whaling ? "Launcher" : Nailing || Trading ? Odd.Used(current) : current.ToString()) + blow.sound);
                     game.Player.Kick(blow.knock);
-                    if (blow.empty && !Nailing && !Whaling && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
+                    if (blow.empty && !Nailing && !Trading && !Whaling && current is (WeaponKind.Revolver or WeaponKind.Shotgun)) Empty(magazine);
                 }
             if (!events.fired) return;
 
             shots++;
             sinceShot = 0;
             var eye = game.Player.Eye;
-            game.Player.Kick(current switch { WeaponKind.Revolver => Nailing ? 0.3f : 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.Rifle => 0.25f, _ => 1.2f });
-            if (!Nailing) Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle ? 1.3f : 2.2f);
+            game.Player.Kick(current switch { WeaponKind.Revolver => Nailing ? 0.3f : Trading ? 0.5f : 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.Rifle => 0.25f, _ => 1.2f });
+            if (!Nailing) Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle || Trading ? 1.3f : 2.2f);
             if (current == WeaponKind.Launcher) Launch(eye);
             else if (Flaring) Light(eye, gun);
             else if (Whaling) Cast(eye, gun);
@@ -354,9 +355,10 @@ namespace PumpDump
         void Shoot(Transform eye, GunTuning gun)
         {
             var game = Game.I;
-            Sfx.Play(current switch { WeaponKind.Revolver => Nailing ? "Nail" : "Revolver", WeaponKind.Rifle => "Automatic", _ => "Shotgun" });
-            if (current == WeaponKind.Rifle) Sfx.Play("Brass", 0.35f, 0.15f, 0.45f);
-            if (current == WeaponKind.Rifle) Fx.I.Casing("Casing", eye.TransformPoint(9 * Out, -7, 20), eye.right * Out * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
+            Sfx.Play(current switch { WeaponKind.Revolver => Nailing ? "Nail" : Trading ? "Homobonus" : "Revolver", WeaponKind.Rifle => "Automatic", _ => "Shotgun" });
+            var brass = current == WeaponKind.Rifle || Trading;
+            if (brass) Sfx.Play("Brass", 0.35f, 0.15f, 0.45f);
+            if (brass) Fx.I.Casing("Casing", eye.TransformPoint(9 * Out, -7, 20), eye.right * Out * Random.Range(120, 200) + Vector3.up * Random.Range(60, 130) + game.Player.State.velocity);
             var damage = gun.damage * game.Boosts.damage;
             var pierce = current == WeaponKind.Rifle && game.Upgrades.Has(current, 2) ? Upgrades.Pierce : 1;
             var ricochet = current == WeaponKind.Revolver && game.Upgrades.Has(current, 2);

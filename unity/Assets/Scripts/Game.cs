@@ -243,6 +243,7 @@ namespace PumpDump
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
             if (Level.exit is { } exit) Exit.Put(exit);
             Found.when = -99;
+            Found.kept = null;
             Taken = saved != null ? new(saved.taken) : new();
             foreach (var (gun, at) in Level.guns) if (!Taken.Contains(at)) Found.Put(gun, at);
             foreach (var (odd, at) in Level.secrets) if (!Taken.Contains(at)) Found.Put(Odd.Of(odd), at, odd);
@@ -628,6 +629,19 @@ namespace PumpDump
         /// The one that stands in for it, if it's one of those.
         string odd;
         Vector3 feet;
+        /// The one in Tom Morrow's drawer: where it lies, and whether it's open. Null if you've had it.
+        public static Found kept;
+        Transform lies;
+        public bool shown;
+
+        /// Put away in something, to be found lying there instead of in its own light.
+        public void Lay(Transform where)
+        {
+            lies = where;
+            transform.localScale = Vector3.one * (1.4f / Size);
+            foreach (var halo in GetComponentsInChildren<Halo>()) Destroy(halo.gameObject);
+            GetComponentInChildren<Light>().enabled = false;
+        }
 
         public static Found Rockets(Vector3 feet) => Put(null, feet, null, true);
 
@@ -649,15 +663,20 @@ namespace PumpDump
             glow.transform.localPosition = Vector3.up * 30;
             (glow.color, glow.range, glow.intensity) = (warm, 260, Fx.Bright(1.2f));
             found.LateUpdate();
+            if (odd == "Homobonus") kept = found;
             return found;
         }
 
-        void LateUpdate() => transform.SetPositionAndRotation(feet + Vector3.up * (Lift + 4 * Mathf.Sin(Time.time * 2.2f)), Quaternion.Euler(0, Time.time * 80, 0));
+        void LateUpdate()
+        {
+            if (lies) transform.SetPositionAndRotation(lies.position, lies.rotation);
+            else transform.SetPositionAndRotation(feet + Vector3.up * (Lift + 4 * Mathf.Sin(Time.time * 2.2f)), Quaternion.Euler(0, Time.time * 80, 0));
+        }
 
         void FixedUpdate()
         {
             var game = Game.I;
-            if (!game.Playing) return;
+            if (!game.Playing || (lies && !shown)) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
             if (rockets)
@@ -682,6 +701,7 @@ namespace PumpDump
         {
             null => "SOMEBODY'S. IT STILL WORKS",
             WeaponKind.Knife => "IT KNOWS WHAT DAY IT IS",
+            WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) == "Homobonus" => "THE PATRON SAINT OF BUSINESSMEN. HE'S HOLDING THE MONEY",
             WeaponKind.Revolver when Odd.Used(WeaponKind.Revolver) != null => "IT ISN'T PLUGGED IN. DON'T MENTION IT",
             WeaponKind.Revolver => "THE LAST OWNER ISN'T USING IT",
             WeaponKind.Shotgun when Odd.Used(WeaponKind.Shotgun) == "Harpoon" => "FOR SAVING LIVES, IT SAYS ON THE SIDE",

@@ -12,7 +12,7 @@ namespace PumpDump
 
         static Level MorrowsTower()
         {
-            var (at, looks, stops, hearts) = (new List<Vector3>(), new List<int>(), new List<Vector3>(), new List<Vector3>());
+            var (at, looks, stops, hearts, secrets) = (new List<Vector3>(), new List<int>(), new List<Vector3>(), new List<Vector3>(), new List<(string, Vector3)>());
             foreach (var floor in Floors)
             {
                 var up = Vector3.forward * floor.along;
@@ -24,12 +24,13 @@ namespace PumpDump
                 if (floor != Floors[0]) stops.Add(V(0, 1, 64) + up);
                 foreach (var stop in floor.stops) stops.Add(stop + up);
                 foreach (var heart in floor.hearts) hearts.Add(heart + up);
+                foreach (var (odd, feet) in floor.secrets) secrets.Add((odd, feet + up));
             }
             return new Level
             {
                 name = "MORROW'S TOWER", air = "Hall", toll = "POSITIONS TERMINATED", blurb = "Seven floors, and Tom Morrow's on the last. Every department has its own way of doing things. The lift works. That's the good news.",
                 spawn = V(0, 1, 60), exit = null, tower = true, done = "END OF DEMO",
-                hunters = at.ToArray(), looks = looks.ToArray(), stops = stops.ToArray(), hearts = hearts.ToArray(), mood = Floors[0].mood, build = BuildTower,
+                hunters = at.ToArray(), looks = looks.ToArray(), stops = stops.ToArray(), hearts = hearts.ToArray(), secrets = secrets.ToArray(), mood = Floors[0].mood, build = BuildTower,
             };
         }
 

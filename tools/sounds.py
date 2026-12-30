@@ -110,6 +110,7 @@ def guns():
     save("Revolver1", shot("Smith & Wesson 642", "V_27P", 0.8, ("1917", "B_16P"), 0.6, (190, 55, 0.28), 1.4, 0.86), 0.92, 3.6, 1.2)
     save("Revolver2", shot("Smith & Wesson 642", "V_27P", 6.2, ("1917", "B_16P"), 5.95, (190, 55, 0.28), 1.4, 0.86), 0.92, 3.6, 1.2)
     save("Revolver3", shot("1911", "A_42P", 0.9, ("1917", "B_16P"), 0.6, (185, 55, 0.28), 1.4, 0.88), 0.92, 3.6, 1.2)
+    pistol()
     # The nail gun: a slap of air, the piston, and a nail into something.
     for i, (bang, knock) in enumerate((("hammer_01", "wood_hit_08"), ("hammer_02", "wood_hit_07"), ("hammer_04", "wood_hit_05"))):
         puff = cut(clip(BANG + "cannon_03.ogg", 0, 0.12, 1.5), "high", 500)
@@ -139,6 +140,20 @@ def harpoon():
     save("Harpoon", mix((0, clip(BANG + "cannon_03.ogg", pitch=0.95), 1), (0, thump(120, 40, 0.25), 0.9), (0.01, clip(METAL + "metal_hit_05.ogg", pitch=1.5), 0.35), (0.06, cut(clip(SWISH.format(3), pitch=0.8), "high", 1200), 0.6)), 0.85, 2.0, 0.9)
 
 
+def pistol():
+    """The nine millimetre: the .45 and the .38 the revolver's cut from, let up to speed again and past it, with less behind them."""
+    for i, (take, pitch) in enumerate(((3, 1.34), (1, 1.4), (2, 1.37))):
+        bang = clip(os.path.join(OUT, f"Revolver{take}.wav"), 0, 0.8, pitch)
+        save(f"Homobonus{i + 1}", mix((0, cut(bang, "high", 140), 1), (0, cut(bang, "high", 2200), 0.5), (0, thump(230, 80, 0.12), 0.45)), 0.8, 2.6, 0.8)
+    click = lambda at, long=0.3, pitch=1.0: clip(CLICKS, at - 0.02, long, pitch)
+    metal = lambda name, pitch=1.0: clip(METAL + name + ".ogg", pitch=pitch)
+    rifle = "sfx/gun-reload-sounds/assaultriflereload1_0.wav"
+    save("HomobonusOpen", mix((0, click(3.332, 0.3, 1.2), 0.8), (0.03, clip(rifle, 0.24, 0.2, 1.3), 0.8)), 0.6, 1.4)
+    save("HomobonusLoad", mix((0, clip(rifle, 1.0, 0.17, 1.15), 1), (0.01, metal("metal_hit_03", 1.0), 0.5), (0, thump(200, 90, 0.07), 0.35)), 0.7, 1.6)
+    save("HomobonusPull", clip(rifle, 1.17, 0.1, 1.2), 0.6, 1.5)
+    save("HomobonusClose", mix((0, clip(rifle, 1.25, 0.3, 1.15), 1), (0, metal("hammer_03", 1.15), 0.4)), 0.75, 1.9)
+
+
 def reloads():
     click = lambda at, long=0.3, pitch=1.0: clip(CLICKS, at - 0.02, long, pitch)
     metal = lambda name, pitch=1.0: clip(METAL + name + ".ogg", pitch=pitch)
@@ -161,6 +176,8 @@ def reloads():
     save("NailGunOpen", mix((0, metal("lock_open_01", 0.9), 0.8), (0.02, metal("tools_08", 0.75), 0.8), (0.07, metal("keys_04", 0.8), 0.5)), 0.65, 1.5)
     save("NailGunLoad", mix((0, metal("metal_slam_01", 1.0), 1), (0.02, metal("keys_03", 0.85), 0.6), (0, thump(160, 70, 0.1), 0.5)), 0.75, 1.7, 0.6)
     save("NailGunClose", mix((0, metal("metal_hit_03", 0.75), 1), (0, click(1.482, 0.3, 0.75), 0.6), (0.03, metal("keys_04", 1.0), 0.35), (0, thump(180, 80, 0.09), 0.5)), 0.75, 1.8, 0.5)
+    # A drawer: wood along wood, and a knock at the end of it.
+    save("Drawer", mix((0, metal("wood_squeak_01", 0.9), 0.7), (0.45, metal("wood_hit_07", 0.8), 0.6)), 0.5, 1.2)
     save("LauncherOpen", mix((0, metal("metal_open_01", 0.7), 1), (0.02, metal("lock_open_01", 0.7), 0.6)), 0.7, 1.4, 0.8)
     save("LauncherLoad", mix((0, metal("metal_slam_01", 0.6), 1), (0, metal("wood_slam_02", 0.7), 0.7), (0.1, metal("misc_09", 0.7), 0.3), (0, thump(130, 55, 0.15), 0.6)), 0.8, 1.7, 0.8)
     save("LauncherClose", mix((0, metal("metal_close_01", 0.7), 1), (0, metal("metal_slam_01", 0.7), 0.7), (0, click(16.253, 0.3, 0.7), 0.5)), 0.8, 1.8, 0.8)

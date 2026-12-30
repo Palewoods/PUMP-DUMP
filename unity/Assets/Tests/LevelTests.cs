@@ -65,7 +65,7 @@ namespace PumpDump
 
         /// The game asks for sounds by name, so a missing one would only be noticed when it's wanted.
         [Test]
-        public void Every_sound_a_reload_asks_for_is_there([Values("Revolver", "Shotgun", "Rifle", "Launcher")] string gun)
+        public void Every_sound_a_reload_asks_for_is_there([Values("Revolver", "Shotgun", "Rifle", "Launcher", "Homobonus")] string gun)
         {
             foreach (var blow in Held.Blows(gun))
                 Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == gun + blow.sound), gun + blow.sound);
@@ -146,6 +146,18 @@ namespace PumpDump
             foreach (var (odd, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {odd},");
             foreach (var at in level.hearts) Walk(level.spawn, at, "you, to the heart,");
             Assert.IsEmpty(lost);
+        }
+
+        /// Behind the bookcase, once it's out of the way.
+        [Test]
+        public void You_can_walk_from_his_office_to_his_bedside_drawer()
+        {
+            Build(6);
+            Routes.Lay(root.transform);
+            var (_, drawer) = System.Array.Find(Levels.All[6].secrets, s => s.odd == "Homobonus");
+            var path = new UnityEngine.AI.NavMeshPath();
+            Assert.IsTrue(Routes.Find(Levels.All[6].stops[^2], drawer, path));
+            Assert.Less(Movement.Flat(path.corners[^1] - drawer).magnitude, 60);
         }
 
         /// Come back at any of them and you've something to stand on and a way on from it.

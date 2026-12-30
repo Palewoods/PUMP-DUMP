@@ -89,7 +89,7 @@ namespace PumpDump
                     case "who": foreach (var t in Target.All) if (t is Hunter h && h.Alive) Debug.Log($"DEV who {h.name}: at {h.Feet} angry {h.Angry} from you {Vector3.Distance(h.Feet, game.Player.State.position):0}"); break;
                     case "say":
                         var s = game.Player.State;
-                        Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} screen {game.Menu.Current} music {game.Music.Now}");
+                        Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} holding {Weapons.Name(game.Weapons.current)} asked {game.Prompt} screen {game.Menu.Current} music {game.Music.Now}");
                         break;
                     case "shot":
                         yield return new WaitForEndOfFrame();

@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from variants import CLUB, DRUM, FLARE_HINGE, IRON, club_face
+from variants import CLIP, CLUB, DRUM, WELL, FLARE_HINGE, IRON, club_face
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -478,6 +478,39 @@ def flare_gun():
            [(OPEN, (0, -50, 20, -420, -40, 160)), (LOAD, (10, -30, 60, -230, 0, 90)), (SHUT, (0, 60, -45, 460, 30, -260))], over, ("Shells", "ShellHand"), kick=(13, 0.9, 4), scale=1.0, flash=14)
 
 
+def homobonus():
+    """All in one hand until it's empty: the magazine drops out by itself, the next is slapped up into the grip, and the same hand
+    comes over the top and rips the slide back."""
+    back = RAISED.transposed()
+    base = held(2.9, -3.3, 13.2, 2, -2)
+    over = place((1.0, 0.4, 17), RAISED)
+
+    def reload_pose(t):
+        if t < 0.33:
+            slid, far = whip(t, 0.07, OPEN, 0), whip(t, OPEN, 0.31, 0)
+            clip = place(WELL * (6.2 * slid + 15 * far), rx(-30 * far) @ rz(-14 * far), CLIP)
+        else:
+            out, far = 1 - whip(t, 0.42, LOAD, 0), 1 - span(t, 0.33, 0.46)
+            bow = math.sin(math.pi * far)
+            clip = place(WELL * 6.2 * out + back @ V(-9 * far - 1.5 * bow, -15 * far - 2 * bow, -3 * far), rx(-20 * far) @ rz(-26 * far), CLIP)
+        reach = span(t, LOAD + 0.02, 0.62)
+        hand = clip @ place(WELL * 2 * min(1, 4 * reach) + back @ V(-9 * reach, -14 * reach, -4 * reach))
+        pull = whip(t, 0.66, PULLED, 0.05)
+        slide = place((0, 0, -1.8 * pull * (1 - whip(t, SHUT - 0.025, SHUT, 0.1))))
+        come, leave = 1 - span(t, 0.5, 0.64), span(t, SHUT, 0.93)
+        lift = max(1 - span(t, 0.61, 0.655), span(t, SHUT - 0.03, SHUT + 0.02))
+        yank = place(V(0, 2.6 * lift + 6 * min(1, 3 * leave) + 9 * min(1, 3 * come), -1.8 * pull - 0.6 * leave) + back @ V(-9 * come - 12 * leave, -13 * come - 13 * leave, -5 * come - 9 * leave))
+        gone = [n for n, seen in (("Magazine", not 0.3 < t < 0.34), ("MagazineHand", 0.34 < t < 0.63), ("SlideHand", 0.52 < t < 0.92)) if not seen]
+        return {"Slide": slide, "Magazine": clip, "MagazineHand": hand, "SlideHand": yank}, gone, {
+            "Magazine": span(far, 0.1, 0.8) if t > 0.33 else 0, "MagazineHand": max(span(far, 0.1, 0.8) if t > 0.33 else 0, span(reach, 0.1, 0.8)), "SlideHand": max(span(come, 0.15, 0.8), span(leave, 0.05, 0.5))}
+    # Flicked over so the empty one flies out, held up in front of your face for the next, then hauled back against your own pull.
+    weapon("Homobonus", base, 1.25, [(0.06, held(3.4, -2.0, 12.0, 16, 4, -16)), (0.15, held(1.6, -3.6, 15, -10, -10, 22)), (0.27, place((0.2, -0.6, 17), turn(4, -8, -8) @ RAISED)), (0.4, place((1.4, 0.2, 17), turn(3, 2, 6) @ RAISED)),
+                                     (0.48, over), (0.56, place((1.2, 1.4, 16.5), turn(7, -4, -6) @ RAISED)), (0.65, place((2.0, -0.6, 17.5), turn(-6, -2, 8) @ RAISED)), (0.75, place((2.6, 0.2, 13.2), turn(9, 6, 4) @ RAISED)),
+                                     (0.82, held(2.0, -2.8, 16, -4, -8, 12))], reload_pose, (0, 0.93, 7.1),
+           [(OPEN, (25, 40, -10, 260, 60, -260)), (LOAD, (-10, 90, 0, 360, 0, -120)), (PULLED, (-10, 20, -90, 300, -90, -170)), (SHUT, (0, -10, 80, -260, 0, 140))], over, ("MagazineHand", "SlideHand"), kick=(11, 0.8, 1.9), scale=0.92, flash=9,
+           knocks=(-0.7, -1.0, 1.0), more=((PULLED, -0.7, "Pull"),))
+
+
 def heart():
     objs = load("Heart")
     base = place((-0.6, -3.6, 14), turn(4, 5, 2))
@@ -491,7 +524,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Hound", "Harpoon", "NailGun", "FlareGun", "Heart")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Hound", "Harpoon", "NailGun", "FlareGun", "Homobonus", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_hound": hound, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_hound": hound, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun, "v_homobonus": homobonus,
 }

@@ -16,7 +16,7 @@ namespace PumpDump
         {
             name = "7  T. MORROW", words = "TOP FLOOR. I SUPPOSE YOU'D BETTER COME UP. WIPE YOUR FEET. WIPE EVERYTHING",
             along = 44000, end = -9000, kind = typeof(TopFloor), build = BuildPenthouse, music = "Rooftops",
-            stops = new[] { V(0, 1, -440), V(0, 1, DenTo - 60) }, hearts = new[] { V(-640, 0, -2375) },
+            stops = new[] { V(0, 1, -440), V(0, 1, DenTo - 60) }, hearts = new[] { V(-640, 0, -2375) }, secrets = new[] { ("Homobonus", Bedroom.Drawer) },
             mood = new Mood
             {
                 fog = new(0.05f, 0.05f, 0.085f), top = new(0.012f, 0.014f, 0.035f), cloud = new(0.08f, 0.07f, 0.1f), sun = new(0.5f, 0.6f, 0.95f), sunPower = 0.7f, sunWay = V(-0.4f, -0.8f, 0.5f), stars = 0.6f,
@@ -42,7 +42,7 @@ namespace PumpDump
             b.Box(V(-Suite - 16, -16, DenFrom + 16), V(Suite + 16, 0, DenTo), Surface.Marble, Surface.Marble, false);
             b.Box(V(-Suite - 16, High, DenFrom + 16), V(Suite + 16, High + 16, DenTo), Surface.Ceiling, Surface.Roof, false);
             b.Wall('n', -Suite - 16, Suite + 16, DenFrom, 0, High, Surface.Veneer, new Way('n', 0, 160, 140));
-            b.Wall('w', DenTo, DenFrom, -Suite, 0, High, Surface.Veneer);
+            b.Wall('w', DenTo, DenFrom, -Suite, 0, High, Surface.Veneer, new Way('w', Bedroom.Door, 120, 118));
             b.Wall('e', DenTo, DenFrom, Suite, 0, High, Surface.Veneer);
             for (var x = -Suite; x <= Suite + 1; x += Suite / 2) b.Box(V(x - 14, 0, DenTo + 14), V(x + 14, High, DenTo - 14), Surface.Slabs, Surface.Slabs);
             b.Box(V(-Suite, High - 46, DenTo + 10), V(Suite, High, DenTo - 10), Surface.Slabs, Surface.Slabs, false);
@@ -60,11 +60,16 @@ namespace PumpDump
             b.Thing("OfficeChair", V(70, 0, -1850), new(20, 24, 20));
             foreach (var s in new[] { -1, 1 })
             {
-                for (var k = 0; k < 2; k++) b.Thing("Shelf", V(s * (Suite - 21), 0, -680 - 250 * k), new(240, 84, 38), -s * 90);
+                b.Thing("Shelf", V(s * (Suite - 21), 0, -930), new(240, 84, 38), -s * 90);
                 b.Thing("Bench", V(s * 520, 0, -1180), new(130, 26, 30), -s * 90);
                 b.Thing("OfficePlant", V(s * 700, 0, -1960), new(24, 50, 24));
                 b.Model("PosterHeart", V(s * (Suite - 1), 130, -1300), -90 * s, 1.3f);
             }
+            // Two bookcases. The other one's a way in.
+            b.Model("Bookcase", V(Suite - 14, 0, Bedroom.Door), -90);
+            b.Solid(V(Suite - 14, 0, Bedroom.Door + 60), V(Suite, 118, Bedroom.Door - 60));
+            b.Words("NOT A DOOR", V(-Suite, 134, Bedroom.Door), Vector3.right, 13, brass);
+            Bedroom.Build(b, brass);
             foreach (var at in Sockets) b.Trim(at + new Vector3(-6, -16, 26), at + new Vector3(6, 16, -26), Surface.Hazard, Surface.Hazard);
             b.Words("TOM MORROW", V(0, 236, DenFrom), Vector3.forward, 40, brass);
 
@@ -143,6 +148,7 @@ namespace PumpDump
         Getaway chopper;
         Thrasher alex;
         Bait bait;
+        Bedroom bedroom;
         Vector3 from;
         bool said;
 
@@ -150,7 +156,7 @@ namespace PumpDump
         class Bait : Target
         {
             public TopFloor floor;
-            public override bool Alive => floor && floor.part == Part.Waiting;
+            public override bool Alive => floor && floor.part == Part.Waiting && !floor.bedroom.Inside;
             public override Vector3 Feet => floor.tom.position;
             public override void Damage(float amount, Vector3 direction, Wound wound) => floor.Shot();
         }
@@ -169,6 +175,7 @@ namespace PumpDump
             (bait.floor, bait.half) = (this, new(20, 37, 20));
             alex = Thrasher.Put(this, At(620, 0, -1700));
             alex.gameObject.SetActive(false);
+            bedroom = Bedroom.Put(transform, At(0, 0, 0));
         }
 
         public override void Enter(Vector3 at)
@@ -196,6 +203,7 @@ namespace PumpDump
             if (part != Part.Dive) t += dt;
             var you = You.State.position;
             var z = you.z - plan.along;
+            bedroom.Tick(dt, part is Part.Coming or Part.Waiting or Part.Chase);
             switch (part)
             {
                 case Part.Coming:
@@ -209,7 +217,7 @@ namespace PumpDump
                         said = true;
                         Hunter.Shout("WELL, GO ON. IT'S WHAT YOU CAME FOR", true);
                     }
-                    if (t > 5) Prompt = "SHOOT TOM MORROW";
+                    if (t > 5 && !bedroom.Inside) Prompt = "SHOOT TOM MORROW";
                     // Or walk up and do it by hand.
                     break;
                 case Part.Fight or Part.Plugged:
@@ -261,6 +269,7 @@ namespace PumpDump
                     Game.I.Clear();
                     break;
             }
+            Prompt = bedroom.Prompt ?? Prompt;
         }
 
         void Chase()

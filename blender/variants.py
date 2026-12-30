@@ -1,10 +1,13 @@
 """The odd weapons hidden in the levels, each a stand-in for one of the usual ones: a club for the knife, a nail
-gun for the revolver, and a harpoon gun and a flare gun for the shotgun."""
+gun and a pistol for the revolver, and a harpoon gun and a flare gun for the shotgun."""
 from weapons import *
+from weather import PISTOL
 
 DRUM = (0, -4.3, 2.4)  # the middle of the nail gun's drum
 FLARE_HINGE = (0, -1.2, 3.55)  # what the flare gun breaks open on
 IRON = (0, 0, 9.5)  # the foot of the harpoon, down the barrel
+CLIP = (0, -5.86, -3.75)  # the foot of the pistol's magazine
+WELL = V(0, -0.983, -0.184)  # which way it comes out
 CLUB = (7.8, -7.4, 15.5), (-0.1, 0.84, 0.54), (-0.55, -0.35, 0.7)  # where the club rests: its place, which way it points, and the back of the hand
 
 
@@ -311,4 +314,119 @@ def flare_gun():
     finish({"Frame": join(parts, "Frame"), "Barrels": join(barrel, "Barrels", FLARE_HINGE), "Shells": join(round_, "Shells", FLARE_HINGE), "ShellHand": join(shell_hand(), "ShellHand", FLARE_HINGE)}, "FlareGun", 2048, at=(5.6, -5.6, 9.5), scale=0.7)
 
 
-ALL = {"hound": hound, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}
+def finer(objs, times):
+    """More of the picture for these."""
+    for o in objs:
+        o.data.attributes.new("detail", "FLOAT", "POINT").data.foreach_set("value", [times] * len(o.data.vertices))
+    return objs
+
+
+def pearl_panel(side):
+    """One grip: a flat slab, a hair fuller in the middle, with one crisp bevel all round."""
+    front = curve([(-0.2, -1.66), (-1.4, -1.74), (-3.0, -2.0), (-5.62, -2.5)], 0.18)  # (y, z), down the front and the back
+    back = curve([(-0.2, -3.5), (-1.0, -3.72), (-2.4, -4.1), (-4.0, -4.86), (-5.0, -5.3), (-5.62, -5.38)], 0.18)
+    front, back = (sorted(e, reverse=True) for e in (front, back))
+    b_at = lambda v: (lambda k: tuple(lerp(p, q, k % 1) for p, q in zip(back[int(k)], back[min(int(k) + 1, len(back) - 1)])))(v * (len(back) - 1))
+    f_at = lambda v: (lambda k: tuple(lerp(p, q, k % 1) for p, q in zip(front[int(k)], front[min(int(k) + 1, len(front) - 1)])))(v * (len(front) - 1))
+    down, over = ([0, 0.022, *(0.022 + 0.956 * k / 24 for k in range(1, 24)), 0.978, 1], [0, 0.045, *(0.045 + 0.91 * k / 10 for k in range(1, 10)), 0.955, 1])
+    verts, faces, m = [], [], len(over) - 1
+    for v in down:
+        (y, z), (by, bz) = f_at(v), b_at(v)
+        for u in over:
+            rim = u in (0, 1) or v in (0, 1)
+            full = 0.76 if rim else 0.86 + 0.05 * (1 - (2 * u - 1) ** 2)
+            verts.append(V(side * full, lerp(y, by, u), lerp(z, bz, u)))
+    for i in range(len(down) - 1):
+        for j in range(m):
+            a = i * (m + 1) + j
+            faces.append((a, a + 1, a + m + 2, a + m + 1))
+    n = len(down) - 1
+    edge = [j for j in range(m + 1)] + [i * (m + 1) + m for i in range(1, n + 1)] + [n * (m + 1) + j for j in range(m - 1, -1, -1)] + [i * (m + 1) for i in range(n - 1, 0, -1)]
+    base = len(verts)
+    verts += [V(side * 0.5, verts[k].y, verts[k].z) for k in edge]
+    faces += [(edge[k], edge[(k + 1) % len(edge)], base + (k + 1) % len(edge), base + k) for k in range(len(edge))] + [tuple(range(base, base + len(edge)))]
+    return panel(edit(make("pearl", verts, faces, "pearl"), lambda bm: bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])), 22)
+
+
+def strap(keys, mat):
+    """Flat bar bent edge on: (y, z, how thick, how wide) down its middle, with its corners just broken."""
+    rows = curve([(k, *key) for k, key in enumerate(keys)], 0.12)
+    rings = []
+    for k, (_, y, z, thick, wide) in enumerate(rows):
+        a, b = rows[max(k - 1, 0)], rows[min(k + 1, len(rows) - 1)]
+        d = V(0, b[1] - a[1], b[2] - a[2]).normalized()
+        n, c = V(0, -d.z, d.y), 0.022
+        rings.append([V(0, y, z) + V(x, 0, 0) + n * h for x, h in ((-wide, -thick + c), (-wide, thick - c), (-wide + c, thick), (wide - c, thick), (wide, thick - c), (wide, -thick + c), (wide - c, -thick), (-wide + c, -thick))])
+    return panel(loft(rings, mat, 0), 30)
+
+
+def pistol():
+    """A High Power, the 1935 nine millimetre that half the world's armies still wore in the seventies: thirteen in the grip and a
+    ring for a hammer. This one was somebody's present to himself: nickelled, scrolled all over by an engraver, and gripped in
+    mother of pearl with the patron saint of businessmen painted on both sides. He's holding the money."""
+    w = 0.72
+    # Flat sides up to a hard shoulder, a tight curve over, and a flat along the top.
+    half = lambda w: [(w, 1.3), (0.9 * w, 1.455), (0.74 * w, 1.57), (0.52 * w, 1.645), (0.3 * w, 1.675), (0.27 * w, 1.7)]
+    top = lambda w, foot: [(w, foot), *half(w), *((-x, y) for x, y in half(w)[::-1]), (-w, foot)]
+    ring = lambda z, w, foot, k=1.0: [(x * k, lerp(0.8, y, k), z) for x, y in top(w, foot)]
+    body = panel(loft([ring(-4.2, w, 0.06, 0.97), ring(-4.17, w, 0.06), ring(4.07, w, 0.06), ring(4.1, w, 0.06, 0.97)], "engraved", 0), 24)
+    # Ahead of the frame it comes down to the frame's own depth, thinner, with one plain hollow run along it.
+    nose_w = 0.655
+    side = [(nose_w - 0.03, -0.42), (nose_w, -0.39), (nose_w, 0.33), (nose_w - 0.085, 0.37), (nose_w - 0.085, 0.65), (nose_w, 0.69), *half(nose_w)]
+    around = side + [(-x, y) for x, y in side[::-1]]
+    nose = panel(loft([[(x * k, lerp(0.6, y, k), z) for x, y in around] for z, k in ((3.98, 1), (6.76, 1), (6.8, 0.965))], "engraved", 0), 24)
+    paint(nose, "nickel", lambda c: (0.33 < c.y < 0.69 and 0.5 < abs(c.x) < nose_w - 0.01) or c.z > 6.77)
+    port = box((0.62, 1.42, 1.02), (1.0, 0.86, 2.05), "nickel", edge=0)
+    cut(body, port)
+    slide = finer([body, nose], 1.5)
+    slide += [turned((0, 0.93, 6.7), (0, 0.93, 6.86), [(0, 0.52), (0.13, 0.52), (0.16, 0.49), (0.16, 0.37), (0.02, 0.36)], "nickel", 28)]
+    for s in (-1, 1):  # cut to be pulled: gilt, leaning a little
+        slide.append(slab([(-0.86, 1.3), (-0.98, 0.42), (-3.36, 0.42), (-3.24, 1.3)], *sorted((s * (w - 0.02), s * (w + 0.012))), "gilt", 0.004))
+        for k in range(15):
+            z = -1.0 - 0.157 * k
+            slide.append(panel(hull([(x, y, z + (0.055 if y > 1 else -0.055) + d) for y in (0.45, 1.27) for x, d in ((s * (w - 0.02), -0.068), (s * (w - 0.02), 0.068), (s * (w + 0.055), -0.02), (s * (w + 0.055), 0.02))], "gilt", 0), 20))
+    slide.append(turned((-w - 0.02, 0.86, -2.1), (-w - 0.062, 0.86, -2.1), [(0, 0.09), (0.04, 0.09)], "black", 10))
+    # Both sights are low and fixed: a blade with a rounded back, and a notch no taller.
+    slide += [slab([(6.48, 1.62), (6.46, 1.8, 0.05), (6.24, 1.96, 0.08), (5.98, 1.96, 0.02), (5.9, 1.62)], -0.085, 0.085, "nickel", 0.01)]
+    slide += [slab([(-3.12, 1.6), (-3.36, 1.94, 0.03), (-3.8, 1.95), (-3.8, 1.6)], *sorted((s * 0.075, s * 0.36)), "nickel", 0.01) for s in (-1, 1)] + [box((0, 1.7, -3.52), (0.2, 0.1, 0.5), "black", edge=0)]
+
+    narrow = lambda z, y: 1 if y > -0.75 else 0.94
+    frame_ = slab(PISTOL, -0.6, 0.6, "engraved", 0.035, narrow)
+    parts = finer([frame_], 1.5) + finer([pearl_panel(s) for s in (-1, 1)], 2.4)
+    parts += [box((s * 0.6, -0.05, 1.6), (0.05, 0.05, 4.6), "nickel", edge=0) for s in (-1, 1)]
+    parts += [strap([(y, z, 0.085, 0.27) for y, z in ((-0.5, 1.66), (-1.15, 1.6), (-1.78, 1.28), (-2.16, 0.64), (-2.27, -0.2), (-2.24, -0.95), (-2.12, -1.6))], "nickel")]
+    parts += [strap([(-0.5, -0.8, 0.2, 0.19), (-0.95, -0.86, 0.15, 0.19), (-1.4, -0.72, 0.1, 0.19), (-1.8, -0.36, 0.075, 0.18), (-2.0, -0.04, 0.05, 0.16)], "gilt")]
+    # The barrel, seen through the port and at the muzzle.
+    parts += [turned((0, 0.93, -0.4), (0, 0.93, 6.92), [(0, 0.5), (0.04, 0.56), (2.6, 0.56), (2.7, 0.35), (7.26, 0.35), (7.32, 0.31), (7.32, 0.2), (6.9, 0.19)], "nickel", 24), cyl((0, 0.93, 6.6), (0, 0.93, 6.62), 0.2, "black", 14)]
+    # The hammer: a ring on a short neck.
+    parts += [panel(lathe((-0.13, 1.16, -5.02), (0.13, 1.16, -5.02), [(0.02, 0.19), (0, 0.21), (0, 0.36), (0.025, 0.385), (0.235, 0.385), (0.26, 0.36), (0.26, 0.21), (0.24, 0.19), (0.02, 0.19)], "nickel", caps=False, exact=32), 25), slab([(-4.0, 0.5), (-4.0, 1.1, 0.05), (-4.72, 1.3), (-4.78, 0.94), (-4.4, 0.4, 0.1)], -0.13, 0.13, "nickel", 0.012)]
+    # On the left: the lever that holds the slide back, with its round pad, the safety behind it and the magazine's button.
+    lever = [slab([(1.75, 0.28, 0.04), (1.75, 0.05, 0.03), (-1.2, 0.02), (-1.2, 0.25)], -0.8, -0.6, "nickel", 0.012), slab([(1.68, 0.04), (1.66, 0.42, 0.14), (1.42, 0.66, 0.12), (1.16, 0.66, 0.12), (0.92, 0.42, 0.14), (0.9, 0.04)], -0.88, -0.62, "nickel", 0.022)]
+    lever += [slab([(-1.08, 0.42), (-1.72, 0.42), (-1.72, -0.1), (-1.08, -0.1)], -0.96, -0.6, "nickel", 0.014)] + [box((-0.99, 0.32 - 0.105 * k, -1.4), (0.05, 0.05, 0.6), "nickel", edge=0) for k in range(4)]
+    safety = [slab([(-3.42, 0.1, 0.05), (-3.5, 0.3, 0.05), (-4.42, 0.24, 0.05), (-4.5, -0.1, 0.05), (-4.0, -0.3, 0.12)], -0.78, -0.56, "nickel", 0.015), slab([(-3.6, 0.26), (-4.36, 0.22), (-4.36, -0.1), (-3.6, -0.06)], -0.92, -0.7, "nickel", 0.014)] + [box((-0.95, 0.18 - 0.085 * k, -3.98), (0.045, 0.04, 0.68), "nickel", edge=0) for k in range(4)]
+    parts += lever + safety + [turned((-0.54, -1.7, -1.52), (-0.72, -1.7, -1.52), [(0, 0.27), (0.16, 0.27), (0.18, 0.25)], "nickel", 24)]
+    parts += [turned((s * 0.56, y, z), (s * 0.63, y, z), [(0, 0.13), (0.055, 0.13), (0.07, 0.115)], "nickel", 16) for s, y, z in ((1, 0.17, 1.3), (1, -0.36, -0.3), (-1, -0.36, -0.3), (1, -1.7, -1.52))]
+    # The magazine: thirteen, the top one showing.
+    foot = V(*CLIP)
+    at = lambda up: foot - WELL * up
+    clip = [panel(loft([[at(up) + V(x, 0, z) for x, z in ((0.36, 0.76), (-0.36, 0.76), (-0.44, 0.6), (-0.44, -0.72), (-0.36, -0.8), (0.36, -0.8), (0.44, -0.72), (0.44, 0.6))] for up in (0.05, 5.7)], "gunmetal", 0), 30)]
+    clip += [slab([(-2.36, -5.78), (-5.18, -5.78), (-5.18, -5.98), (-2.36, -5.98)], -0.62, 0.62, "nickel", 0.015)]
+    clip += [turned(at(5.78) + V(0, 0, -0.72), at(5.86) + V(0, 0, 0.74), [(0, 0.24), (0.06, 0.28), (0.12, 0.23), (0.95, 0.28), (1.0, 0.25), (1.2, 0.22), (1.46, 0.06)], "gilt", 12)]
+    return parts, slide, clip
+
+
+def homobonus():
+    parts, slide, clip = pistol()
+    foot = V(*CLIP)
+    parts += pistol_hand((0, -2.62, -3.2), "pistol hand", (1.0, -3.2, -7.4), (4.5, -10.6, -18.6), [(1.02, -1.35, -2.7), (1.12, -1.28, -1.6), (0.88, -1.22, -0.75), (0.3, -1.3, -0.42)], axis=(0, -0.97, -0.24), size=(1.5, 0.98))
+
+    held = RAISED.transposed() @ V(-8, -13, -6)
+    palm = foot + V(0, -0.42, 0)
+    wrist = palm + V(-1.5, -1.5, -0.8) + held.normalized() * 1.4
+    push = Hand(palm, (0, -0.05, 1), (-0.45, -1, 0), (1, 0, 0), (0.42, 0.8), wrist, wrist + held, sweep=(118, 124, 124, 116), start=36, thumb=(-52, -104), thumb_rise=0.9).build("magazine hand", **TORN)
+    wrist = V(-2.9, 2.3, -2.9)
+    haul = Hand((0, 0.95, -2.1), (0, 0, 1), (-0.45, 1, 0), (1, 0.1, 0), (0.92, 0.8), wrist, wrist + held, sweep=(140, 148, 146, 138), start=28, thumb=(-50, -112), thumb_rise=1.3).build("slide hand", **TORN)
+    finish({"Frame": join(parts, "Frame"), "Slide": join(slide, "Slide"), "Magazine": join(clip, "Magazine", CLIP), "MagazineHand": join(push, "MagazineHand", CLIP), "SlideHand": join(haul, "SlideHand")}, "Homobonus", 2048, (("eye", (5.5, -5.4, 13), 0.92), (-1, 0.12, 0.05, 0.42), (1, 0.25, -0.35, 0.5), (-0.7, 0.9, -0.5, 0.45)), scale=0.92)
+
+
+ALL = {"homobonus": homobonus, "hound": hound, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}

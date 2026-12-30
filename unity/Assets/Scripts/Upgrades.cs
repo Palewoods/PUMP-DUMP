@@ -73,7 +73,7 @@ namespace PumpDump
         /// A bullet gun's numbers with this run's upgrades. Null for the knife and the launcher.
         public GunTuning Gun(WeaponsTuning t, WeaponKind kind)
         {
-            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) != null ? t.nailGun : t.revolver, WeaponKind.Shotgun => Odd.Used(kind) switch { "FlareGun" => t.flareGun, "Harpoon" => t.harpoon, _ => t.shotgun }, WeaponKind.Rifle => t.rifle, _ => null };
+            var gun = kind switch { WeaponKind.Revolver => Odd.Used(kind) switch { "NailGun" => t.nailGun, "Homobonus" => t.homobonus, _ => t.revolver }, WeaponKind.Shotgun => Odd.Used(kind) switch { "FlareGun" => t.flareGun, "Harpoon" => t.harpoon, _ => t.shotgun }, WeaponKind.Rifle => t.rifle, _ => null };
             if (gun == null || Level(kind) == 0) return gun;
             gun = gun.Copy();
             if (kind == WeaponKind.Revolver)
@@ -97,8 +97,9 @@ namespace PumpDump
         public static (string name, string what) Describe(WeaponKind kind, int level) => (kind, level) switch
         {
             (WeaponKind.Knife, 1) when Odd.Used(kind) != null => ("OFF THE LEAD", "Hits much harder and reaches further, in a wider arc."),
-            (WeaponKind.Revolver, 1) when Odd.Used(kind) != null => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
-            (WeaponKind.Revolver, _) when Odd.Used(kind) != null => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
+            (WeaponKind.Revolver, 1) when Odd.Used(kind) == "NailGun" => ("HIGH PRESSURE", "Drives its nails nearly twice as fast."),
+            (WeaponKind.Revolver, _) when Odd.Used(kind) == "NailGun" => ("RICOCHET", "A nail that hits someone bounces on to the next one nearby."),
+            (WeaponKind.Revolver, 1) when Odd.Used(kind) == "Homobonus" => ("TIME IS MONEY", "Hold the trigger to empty it, nearly twice as fast."),
             (WeaponKind.Shotgun, 1) when Odd.Used(kind) == "Harpoon" => ("WHALING IRON", "A heavier head: it hits half as hard again."),
             (WeaponKind.Shotgun, 1) when Odd.Used(kind) == "FlareGun" => ("MAGNESIUM", "They burn for longer, and it catches: whoever's standing near them goes up too."),
             (WeaponKind.Knife, 1) => ("THE GOOD KNIFE", "For board meetings. Hits much harder and reaches further, in a wider arc."),

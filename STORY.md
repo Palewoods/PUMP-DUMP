@@ -72,6 +72,7 @@ you like. Once found it's yours in every run after.
 | Harpoon gun | Shotgun | The Ship, right up in the bow, behind where you come aboard | One shot on a line. Whoever lives through it is hauled over to you. It doesn't pull you anywhere |
 | Flare gun | Shotgun | The City, in lost property | One burning shot that sets people alight |
 | The Hound | Ritual knife | The City, on the pavement where the white house was | A blackthorn stick with a dog's lead wound round the grip and a studded collar, and above that a drawn black head: ears, fur, long teeth and two white ring eyes. It moves, looks about, and bites. Slow and heavy; hits everybody in front of you and knocks them back |
+| Homobonus | Revolver | Morrow's Tower, in the drawer by Tom Morrow's bed. His bedroom's behind the bookcase in his office marked NOT A DOOR, and it only opens while nobody's fighting | Thirteen weaker rounds, fired quicker. It leaves your other hand free for your heart, as the revolver does |
 
 ### What they're copied from
 
@@ -87,6 +88,7 @@ somebody's own.
 | Rifle | Galil | Two magazines taped together, as its upgrade |
 | Rocket launcher | RPG-7, then M202 | A clip that loads all four at once |
 | Nail gun | N80 coil nailer | Somebody's pencil taped to it |
+| Homobonus | High Power, a 9 mm of 1935 that armies carried right through to the eighties | Engraved all over, with the patron saint of businessmen on its pearl grips. He's holding the money |
 | Harpoon gun | The 45/70 line-throwing gun every ship had on the bridge | A whaling iron in it, and a score of five kept on the drum of line |
 | The Hound | A blackthorn fighting stick, up to the collar. The rest came out of a drawing | It is the one thing |
 | Neighbours | 870 pump guns, and another 311 | Parcel tape; a cuff of shells |
