@@ -40,6 +40,10 @@ namespace PumpDump
         public (string odd, Vector3 at)[] secrets = { };
         /// Spare hearts, hidden too: each makes you a little harder to kill, until you start again.
         public Vector3[] hearts = { };
+        /// Crates of rockets.
+        public Vector3[] rockets = { };
+        /// Where you come back to, in the order you get to them. You've got to one once you're as far along as it is.
+        public Vector3[] stops = { };
         /// The white house has something in it too.
         public int Hidden => secrets.Length + hearts.Length + (city ? 1 : 0);
         public Mood mood;
@@ -82,6 +86,7 @@ namespace PumpDump
             },
             new()
             {
+                stops = System.Array.ConvertAll(new[] { -700, -1500, -2450, -3150, -4150, -5450, -6380, -8450, -9150, -10950, -11700, -12450 }, z => V(Trail(z), 1, z)),
                 name = "THE FOREST", air = "Night", toll = "STAFF LET GO", blurb = "You died an hour ago. It didn't take. Everybody from head office is about to regret the catering.",
                 spawn = V(0, 1, 78), exit = V(0, 0, -13300), leave = "NOBODY LEFT WHO'LL TRY IT. GET OUT",
                 hunters = new[]
@@ -106,6 +111,7 @@ namespace PumpDump
             },
             new()
             {
+                stops = new[] { V(165, 1, -1150), V(143, 1, -2550), V(56, 1, -3950), V(20, 1, -5350), V(-16, 1, -6750), V(-54, 1, -8150), V(-109, 1, -9550), V(-180, 1, -10950), V(-300, 1, -12350) },
                 name = "THE SUBURBS", air = "Night", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
                 spawn = V(0, 1, 950), exit = V(0, 0, -13450), flee = true, toll = "RESIDENTS KILLED",
                 hunters = new[]
@@ -130,6 +136,7 @@ namespace PumpDump
             },
             new()
             {
+                stops = new[] { V(-120, 1, -1100), V(-200, 1, -2250), V(-89, 1, -2700), V(42, 1, -3700), V(70, 1, -5300), V(29, 1, -6700), V(-18, 1, -8100), V(-81, 1, -9500), V(-137, 1, -10300), V(-161, 65, -11300), V(-78, 1, -12000) },
                 name = "THE YARD", toll = "HANDLERS KILLED", blurb = "Where the company sends its parcels from. The parcels are breathing. Tom Morrow is leaving by sea.",
                 spawn = V(0, 1, 1000), exit = V(0, 0, -12600), leave = "SHE'S CASTING OFF. GET ABOARD", done = "YOU MADE THE BOAT",
                 hunters = new[]
@@ -156,6 +163,7 @@ namespace PumpDump
             },
             new()
             {
+                stops = new[] { V(8, 1, -100), V(165, 1, -1090), V(237, 1, -1790), V(660, 1, -2490), V(425, 1, -3890), V(53, 1, -5290), V(0, 1, -6100), V(-282, -419, -7390), V(-90, -419, -8250), V(-112, 1, -9300), V(-67, 1, -10190), V(0, 1, -10700) },
                 name = "THE SHIP", air = "Storm", toll = "CREW KILLED", blurb = "The Good Morrow, bound for wherever Tom Morrow is going. You're not on the manifest. Fight your way to the wheel.",
                 spawn = V(0, 1, 1010), exit = V(Helm.x, Helm.y, Helm.z - Aft), way = "Helm", leave = "NOBODY'S STEERING. TAKE THE WHEEL", done = "THE SHIP IS YOURS", storm = true,
                 hunters = new[]

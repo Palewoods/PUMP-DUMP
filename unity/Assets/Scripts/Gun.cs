@@ -13,6 +13,9 @@ namespace PumpDump
 
         /// Trimmed to the magazine on the first tick.
         public int loaded = int.MaxValue;
+        /// What there is to reload it with. Only rockets run out.
+        public int spare = Endless;
+        public const int Endless = int.MaxValue;
         /// Seconds into a reload, or negative.
         public float reloading = -1;
         float cooldown;
@@ -32,7 +35,9 @@ namespace PumpDump
                 if (reloading >= reloadTime)
                 {
                     reloading = -1;
-                    loaded = magazine;
+                    var more = Mathf.Min(magazine - loaded, spare);
+                    loaded += more;
+                    if (spare != Endless) spare -= more;
                 }
                 return events;
             }
@@ -43,7 +48,7 @@ namespace PumpDump
                 cooldown += interval;
                 events.fired = true;
             }
-            else if (loaded < magazine && (reload || loaded == 0))
+            else if (loaded < magazine && spare > 0 && (reload || loaded == 0))
             {
                 reloading = 0;
             }

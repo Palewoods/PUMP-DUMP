@@ -37,6 +37,19 @@ namespace PumpDump
                 guns = new[] { (WeaponKind.Launcher, V(-160, 0, -8370)) },
                 secrets = new[] { ("FlareGun", V(280, Hall, -9650)) },
                 hearts = new[] { V(1010, 0, -1800), V(860, 580, -4640), V(-1700, 240, -6480) },
+                rockets = new[]
+                {
+                    V(760, 0, -8700), V(-980, Hall, -10120), V(-720, Metro, -12600), Aboard(1, 80, 0, 110), Aboard(4, 60, 0, 200),
+                    V(620, OfficeFloor, -17860), V(-1150, 0, -19200), V(1150, 0, -19900),
+                },
+                stops = new[]
+                {
+                    V(166, 1, -560), V(166, 1, -1200), V(304, 1, -1900), V(0, 1, -2780), V(-92, 1, -3650), V(-213, 1, -4400), V(-1200, 1, -4880), // by the stage door, once the street's done
+                    V(-1004, 1, -5400), V(-1150, 3, -6700), V(-1150, 3, -7150), V(-700, 3, -8000), V(-60, 3, -8280), V(Gate, Hall + 1, -9480), V(-560, Hall + 1, -10150),
+                    V(Gate, Metro + 1, -11300),
+                    Aboard(0, 0, 1, -300), Aboard(1, 0, 1, -300), Aboard(2, 0, 1, -20), Aboard(3, 0, 166, -200), Aboard(4, 0, 166, -330), Aboard(4, 0, 1, -130),
+                    V(30, OfficeFloor + 1, Buffers - 210), V(120, OfficeFloor + 1, -18150), V(80, 1, -18850), V(40, 1, -19650), V(0, 1, -20300),
+                },
                 calls = new[]
                 {
                     (-600f, "ATTENTION ALL STAFF. THE GOOD MORROW HAS ARRIVED EARLY, AND INDOORS"),

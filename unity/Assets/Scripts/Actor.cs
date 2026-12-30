@@ -31,13 +31,18 @@ namespace PumpDump
         readonly Vector4[] turns = new Vector4[(int)J.Count], shown = new Vector4[(int)J.Count];
         Vector3 hips, shift, shownShift;
         float phase, coat;
-        SkinnedMeshRenderer skin, glimpse;
+        SkinnedMeshRenderer skin, glimpse, shield;
+        readonly System.Collections.Generic.List<Transform> holes = new();
         Material[] looks;
 
         void Awake()
         {
-            skin = GetComponentInChildren<SkinnedMeshRenderer>();
-            skin.updateWhenOffscreen = true; // the pose moves well outside the resting bounds
+            foreach (var piece in GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                if (piece.name == "Shield") shield = piece;
+                else skin = piece;
+                piece.updateWhenOffscreen = true; // the pose moves well outside the resting bounds
+            }
             looks = skin.materials; // this body's own copies
             var root = Quaternion.Inverse(transform.rotation);
             foreach (var t in GetComponentsInChildren<Transform>())
@@ -74,6 +79,61 @@ namespace PumpDump
                 }
                 glimpse.enabled = value;
             }
+        }
+
+        /// The shield as it's held this moment, in the world.
+        Mesh Plate()
+        {
+            var plate = new Mesh();
+            shield.BakeMesh(plate, true);
+            var all = plate.vertices;
+            var facing = plate.normals;
+            for (var i = 0; i < all.Length; i++) (all[i], facing[i]) = (shield.transform.TransformPoint(all[i]), shield.transform.TransformDirection(facing[i]).normalized);
+            (plate.vertices, plate.normals) = (all, facing);
+            plate.RecalculateBounds();
+            return plate;
+        }
+
+        /// So many more holes in the front of the shield.
+        public void Hole(int many)
+        {
+            if (!shield || !shield.enabled) return;
+            var plate = Plate();
+            var all = plate.vertices;
+            var facing = plate.normals;
+            Destroy(plate);
+            for (int tries = 0; many > 0 && tries < 200; tries++)
+            {
+                var i = Random.Range(0, all.Length);
+                if (Vector3.Dot(facing[i], transform.forward) < 0.7f) continue;
+                var hole = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                DestroyImmediate(hole.GetComponent<Collider>());
+                hole.GetComponent<Renderer>().sharedMaterial = Kit.I.black;
+                hole.transform.SetPositionAndRotation(all[i], Quaternion.LookRotation(facing[i]));
+                hole.transform.localScale = new Vector3(Random.Range(1.1f, 1.9f), Random.Range(1.1f, 1.9f), 0.3f);
+                hole.transform.SetParent(bones[(int)J.Chest].transform, true);
+                holes.Add(hole.transform);
+                many--;
+            }
+        }
+
+        /// Out of its hand, holes and all.
+        public void Disarm(Vector3 push)
+        {
+            if (!shield || !shield.enabled) return;
+            var plate = Plate();
+            var middle = plate.bounds.center;
+            plate.vertices = System.Array.ConvertAll(plate.vertices, v => v - middle);
+            plate.RecalculateBounds();
+            var piece = new GameObject("Shield");
+            piece.transform.position = middle;
+            piece.AddComponent<MeshFilter>().sharedMesh = plate;
+            piece.AddComponent<MeshRenderer>().sharedMaterials = shield.sharedMaterials;
+            foreach (var hole in holes) hole.SetParent(piece.transform, true);
+            holes.Clear();
+            shield.enabled = false;
+            Fx.I.Throw(piece.transform, middle, push, 14);
+            Destroy(piece);
         }
 
         void Set(J j, float pitch, float yaw = 0, float roll = 0, float spin = 0) => turns[(int)j] = new Vector4(pitch, yaw, roll, spin);

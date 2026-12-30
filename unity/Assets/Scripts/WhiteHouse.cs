@@ -396,7 +396,8 @@ namespace PumpDump
             // Never quite as they were.
             var jump = new System.Random((int)(since / Jump));
             for (var i = 0; i < 2; i++) eyes[i].mainTexture = scraps[i * Drawings + jump.Next(Drawings)];
-            var close = eye.position + Movement.Flat(eye.forward).normalized * Close + Vector3.down * Level + Random.insideUnitSphere * 0.5f;
+            // Straight at you, and there he stays: it's you who turns to face him.
+            var close = eye.position + Movement.Flat(from - eye.position).normalized * Close + Vector3.down * Level;
             room.position = Vector3.Lerp(from, close, Mathf.Clamp01(since / Lunge));
             var look = Movement.Flat(eye.position - room.position);
             if (look.magnitude > 1) room.rotation = Quaternion.LookRotation(look.normalized);

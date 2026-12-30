@@ -150,6 +150,30 @@ def torso_weights(p):
     return {"Hips": 1 - a, "Spine": a * (1 - b), "Chest": b}
 
 
+def apart(body, group):
+    """Whatever of a body is in a vertex group, as a piece of its own on the same bones; nothing if there's no such group."""
+    if group not in body.vertex_groups:
+        return []
+    k = body.vertex_groups[group].index
+    activate(body)
+    bpy.context.tool_settings.mesh_select_mode = (True, False, False)
+    for all_ in (body.data.polygons, body.data.edges):
+        all_.foreach_set("select", [False] * len(all_))
+    for v in body.data.vertices:
+        v.select = any(g.group == k for g in v.groups)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.separate(type="SELECTED")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    piece = next(o for o in bpy.context.selected_objects if o != body)
+    piece.name = piece.data.name = group
+    for o in (body, piece):
+        o.vertex_groups.remove(o.vertex_groups[group])
+        activate(o)
+        bpy.ops.object.material_slot_remove_unused()
+    print("APART", piece.name, len(piece.data.polygons), "of", len(body.data.polygons))
+    return [piece]
+
+
 def assemble(name, parts, shape, decals=(), stand=(1.0, 0.0), real=False):
     """Bend the bound parts to `shape`, join, bake, attach to a skeleton and export."""
     for o in parts:
@@ -164,7 +188,7 @@ def assemble(name, parts, shape, decals=(), stand=(1.0, 0.0), real=False):
     preview(name, [body], ((-0.5, 0.15, 1), (1, 0.2, 0.25), (0.4, 0.2, -1)), 640, pad=0.86)
     portrait(name, [body], shape.head((0, 63.5, 2)) + V(0, -2.6, 1))
     pose(rig, {})
-    export([body], name, rig)
+    export([body, *apart(body, "Shield")], name, rig)
     save_blend(name)
 
 

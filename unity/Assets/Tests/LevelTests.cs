@@ -115,6 +115,83 @@ namespace PumpDump
             Assert.IsEmpty(lost);
         }
 
+        /// Come back at any of them and you've something to stand on and a way on from it.
+        [Test]
+        public void Every_checkpoint_is_somewhere_you_can_carry_on_from([Values(1, 2, 3, 4, 5)] int index)
+        {
+            Build(index);
+            Routes.Lay(root.transform);
+            var level = Levels.All[index];
+            var path = new UnityEngine.AI.NavMeshPath();
+            var tuning = ScriptableObject.CreateInstance<MovementTuning>();
+            var wrong = "";
+            var before = level.spawn.z;
+            Assert.GreaterOrEqual(level.stops.Length, 9);
+            void Check(Vector3 at, string what)
+            {
+                var state = MovementState.At(at);
+                for (var i = 0; i < 60; i++) state = Movement.Step(state, default, tuning, 1f / 60);
+                if (!state.onGround || Vector3.Distance(state.position, at) > 5 || !Fits(at)) wrong += $"{what} at {at} leaves you at {state.position}\n";
+                // On to the way out, or in the city to the end of whichever part of it you're in.
+                var goal = !level.city ? level.exit.Value : City.Where(at) switch
+                {
+                    City.Place.Town or City.Place.Platform => LevelBuilder.V(-500, Levels.Metro, -11300), City.Place.Office => level.exit.Value, _ => at,
+                };
+                var end = at;
+                for (var i = 0; i < 9 && Routes.Find(end, goal, path); i++)
+                {
+                    var gone = Vector3.Distance(end, path.corners[^1]);
+                    end = path.corners[^1];
+                    if (gone < 100) break;
+                }
+                if (Movement.Flat(end - goal).magnitude > 70 || Mathf.Abs(end.y - goal.y) > 70) wrong += $"{what} at {at} only gets you to {end}\n";
+            }
+            for (var i = 0; i < level.stops.Length; i++)
+            {
+                var at = level.stops[i];
+                Check(at, $"checkpoint {i}");
+                if (at.z <= before) wrong += $"checkpoint {i} at {at} is no further than the one before\n";
+                before = at.z;
+            }
+            foreach (var at in level.rockets) Check(at, "a crate of rockets");
+            Assert.IsEmpty(wrong);
+        }
+
+        [Test]
+        public void Rockets_run_out_and_nothing_else_does()
+        {
+            int Shots(Gun gun)
+            {
+                var shots = 0;
+                for (var i = 0; i < 400; i++) if (gun.Tick(true, false, 1, 0.1f, 0.2f, 0.05f).fired) shots++;
+                return shots;
+            }
+            var tube = new Gun { loaded = 1, spare = 3 };
+            Assert.AreEqual(4, Shots(tube));
+            Assert.AreEqual(0, tube.loaded + tube.spare);
+            Assert.IsFalse(tube.Reloading, "reloading with nothing");
+            tube.spare = 2;
+            Assert.AreEqual(2, Shots(tube), "after finding a crate");
+            Assert.Greater(Shots(new Gun()), 40);
+
+            var city = System.Array.FindIndex(Levels.All, l => l.city);
+            Assert.AreEqual(0, new Weapons(city).Rockets, "you haven't got the launcher yet");
+            Assert.AreEqual(Gun.Endless, new Weapons(Levels.Training).Rockets);
+            var mine = new Weapons(city);
+            Assert.IsTrue(mine.Restock(100));
+            Assert.AreEqual(Weapons.MostRockets, mine.Rockets);
+            Assert.IsFalse(mine.Restock(1), "carrying more than you can");
+            Assert.AreEqual(Weapons.MostRockets, new Weapons(mine).Rockets, "lost at a checkpoint");
+        }
+
+        [Test]
+        public void A_shield_can_be_shot_out_of_their_hand()
+        {
+            var piece = Kit.I.hunters[14].transform.Find("Shield");
+            Assert.IsTrue(piece && piece.GetComponent<SkinnedMeshRenderer>(), "it's part of them");
+            Assert.Less(Hunter.ShieldHealth / Kit.I.weapons.revolver.damage, 6, "one cylinder should do it");
+        }
+
         [Test]
         public void Every_setting_is_kept_under_a_name_of_its_own_and_can_be_changed()
         {

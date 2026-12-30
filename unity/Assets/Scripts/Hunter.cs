@@ -50,6 +50,8 @@ namespace PumpDump
         const float BurstGap = 0.09f, BurstDamage = 6, PistolDamage = 9;
         /// The shield: it stops anything but a blast from as far round as this (the cosine), and turns this slowly (degrees a
         /// second). Run one down and it's no use to them for a while. They come this close, and stand there.
+        /// What it takes before it breaks.
+        public const float ShieldHealth = 200;
         const float ShieldWidth = 0.35f, ShieldTurn = 95, Bowled = 2.6f, BowlReach = 74, ShieldStop = 420;
         /// A dart does little harm by itself: see Operate.
         const float DartDamage = 8;
@@ -98,7 +100,9 @@ namespace PumpDump
         float criedAt = -9, walked;
         /// What's left of a burst and how long until the next of it; and how long they'll be without their shield.
         int burst;
-        float burstIn, bowled;
+        float burstIn, bowled, shield;
+        /// Still has something to hide behind.
+        bool Covered => shield > 0;
         /// After you.
         public bool Angry => alerted && Alive;
 
@@ -158,6 +162,7 @@ namespace PumpDump
             replan = 0;
             yaw = startYaw;
             health = Neighbour || Harmless ? Soft : Full;
+            shield = look == Riot ? ShieldHealth : 0;
             noticed = -1;
             deadFor = windup = -1;
             alerted = Operated = false;
@@ -191,9 +196,13 @@ namespace PumpDump
                 body.flinch = Mathf.Min(body.flinch + 0.15f, 1);
                 Fx.I.Dust(Middle - Movement.Flat(direction).normalized * 24 + Random.insideUnitSphere * 9, -direction, true);
                 Sfx.At("Clank", Middle, 0.6f);
+                body.Hole(Mathf.Clamp(Mathf.RoundToInt(amount / 14), 1, 8));
+                shield -= amount;
+                if (!Covered) Uncover(direction);
                 return;
             }
             health -= amount;
+            if (Covered && wound == Wound.Blast) Uncover(direction);
             flash = 1;
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
@@ -226,9 +235,22 @@ namespace PumpDump
             Game.I.HunterDied();
         }
 
+        /// That was the shield.
+        void Uncover(Vector3 direction)
+        {
+            shield = 0;
+            var way = Movement.Flat(direction).normalized;
+            body.Disarm(way * 160 + Vector3.up * 330 + Random.insideUnitSphere * 90);
+            Stagger(way * 220);
+            for (var i = 0; i < 4; i++) Fx.I.Dust(Middle - way * 22 + Random.insideUnitSphere * 12, -way, true);
+            Sfx.At("Clobber", Middle);
+            Sfx.At("Clank", Middle);
+            if (health > 0) Shout("THAT'S COMING OUT OF MY WAGES");
+        }
+
         /// Whether the shield's between them and it. Nothing on legs stops a blast, or a fire.
         bool Shielded(Vector3 direction, Wound wound) =>
-            look == Riot && wound is not (Wound.Blast or Wound.Burn) && bowled <= 0 && Blocks(Movement.Facing(yaw), direction);
+            Covered && wound is not (Wound.Blast or Wound.Burn) && bowled <= 0 && Blocks(Movement.Facing(yaw), direction);
 
         public static bool Blocks(Vector3 facing, Vector3 direction) => Vector3.Dot(facing, Movement.Flat(direction).normalized) < -ShieldWidth;
 
@@ -247,6 +269,13 @@ namespace PumpDump
             gameObject.SetActive(true);
             alerted |= angry;
             noticed = angry ? 0 : noticed;
+        }
+
+        /// Dead since before you woke up here.
+        public void Bury()
+        {
+            deadFor = 99;
+            Leave();
         }
 
         public void Leave()
@@ -271,7 +300,7 @@ namespace PumpDump
             }
 
             bowled -= dt;
-            if (look == Riot && bowled <= 0 && player.State.dash != null && Vector3.Distance(player.State.position, state.position) < BowlReach)
+            if (Covered && bowled <= 0 && player.State.dash != null && Vector3.Distance(player.State.position, state.position) < BowlReach)
             {
                 bowled = Bowled;
                 Stagger(Movement.Flat(player.State.velocity).normalized * 420 + Vector3.up * 160);
@@ -326,8 +355,8 @@ namespace PumpDump
                         else if (retreat = to.magnitude < 1300) way = Away(to);
                     }
                 }
-                else if (look == Riot && sees && distance < ShieldStop) { }
-                else if (!sees || distance > (look == Riot ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
+                else if (Covered && sees && distance < ShieldStop) { }
+                else if (!sees || distance > (Covered ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
                 else
                 {
                     strafeTimer -= dt;
@@ -350,7 +379,7 @@ namespace PumpDump
                 if (face.magnitude > 0.1f)
                 {
                     var turn = Mathf.Atan2(face.x, face.z);
-                    yaw = look == Riot && sees ? bowled > 0 ? yaw : Mathf.MoveTowardsAngle(yaw * Mathf.Rad2Deg, turn * Mathf.Rad2Deg, ShieldTurn * dt) * Mathf.Deg2Rad : turn;
+                    yaw = Covered && sees ? bowled > 0 ? yaw : Mathf.MoveTowardsAngle(yaw * Mathf.Rad2Deg, turn * Mathf.Rad2Deg, ShieldTurn * dt) * Mathf.Deg2Rad : turn;
                 }
                 var ahead = Movement.Facing(yaw);
                 wish = new Vector2(Vector3.Dot(way, Vector3.Cross(Vector3.up, ahead)), Vector3.Dot(way, ahead));

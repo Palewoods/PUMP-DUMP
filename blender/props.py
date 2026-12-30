@@ -230,4 +230,46 @@ def dumpster():
     finish(dumpster_parts(), "Dumpster", 1024, 0.9, 10, decals=[drip((51.5, 45, 32), 22, 1.2), drip((51.5, 45, -40), 15, 1.0), drip((-46, 66, -30), 24, 1.2)])
 
 
-ALL = {"crate": crate, "barrel": barrel, "dumpster": dumpster}
+def rockets_parts():
+    """Two rockets in the box they were posted in, one knocked over against the other. The lid's been levered off and left
+    against the back, with its nails still in it. About its middle: it's for finding, so it turns."""
+    from remains import blob
+    from weapons import rocket_parts
+    rng = random.Random(11)
+    wide, deep, low = 8.6, 5.2, -9
+    parts = [box((0, low + 0.5, 0), (2 * wide - 1, 0.9, 2 * deep - 1), "crate", edge=0.12)]
+    for s in (-1, 1):
+        for y, h in ((low + 2.5, 4.4), (low + 7.3, 4.5)):
+            parts.append(box((0, y, s * deep), (2 * wide + 0.7, h, 0.75), "crate", rot=rz(rng.uniform(-0.9, 0.9)), edge=0.12))
+            parts.append(box((s * wide, y + 0.1, 0), (0.75, h, 2 * deep - 0.6), "crate", rot=rx(rng.uniform(-0.9, 0.9)), edge=0.12))
+        for t in (-1, 1):  # posts inside the corners, and a strap round each
+            parts.append(box((s * (wide - 0.9), low + 4.9, t * (deep - 0.9)), (1.1, 9.8, 1.1), "wood", edge=0.12))
+            parts.append(box((s * (wide - 1.6), low + 5, t * (deep + 0.45)), (1.3, 9.2, 0.18), "darksteel", edge=0.05))
+            parts += [blob((s * (wide - 1.6), low + y, t * (deep + 0.55)), 0.3, "steel", 8) for y in (1.6, 8.4)]
+        # A rope to lift it by, knotted inside.
+        hang = [(s * (wide + 0.2 + 1.5 * math.sin(a)), low + 7.6 - 2.5 * math.sin(a), -2.4 * math.cos(a)) for a in (math.pi * k / 16 for k in range(17))]
+        parts.append(panel(tube(hang, [0.36 + 0.05 * (k % 2) for k in range(17)], "canvas", exact=10), 60))
+    # Shredded paper: somebody's records.
+    for k in range(46):
+        x, z, a = rng.uniform(-wide + 1.4, wide - 1.4), rng.uniform(-deep + 1.2, deep - 1.2), rng.uniform(0, math.tau)
+        y = low + 7.4 + rng.uniform(-0.8, 0.9)
+        dx, dz = math.cos(a) * 1.7, math.sin(a) * 1.7
+        parts.append(tube([(x - dx, y - 0.5, z - dz), (x - dx * 0.3, y + 0.8, z + dz * 0.2), (x + dx * 0.4, y + 0.3, z - dz * 0.2), (x + dx, y - 0.6, z + dz)], [(0.42, 0.05)] * 4, "shirt", exact=4))
+    parts.append(box((0, low + 6.2, 0), (2 * wide - 2, 1.2, 2 * deep - 2), "shirt", edge=0.3))
+    for x, lean, out, turn_ in ((-3.6, 7, -4, 20), (2.6, 24, 6, 70)):
+        for o in rocket_parts((0, 0, 0), 1.05):
+            parts.append(moved(moved(moved(o, rot=rx(-90)), rot=ry(turn_)), (x, low + 8.6, 0.4), rx(out) @ rz(lean)))
+    # The lid: three boards on two battens.
+    lid = [box((0, 0, z), (2 * wide + 0.7, 0.7, 3.3), "crate", rot=ry(t), edge=0.12) for z, t in ((-3.5, 0.6), (0, -0.4), (3.5, 0.3))]
+    lid += [box((s * 5.6, -0.7, 0), (1.5, 0.7, 10), "wood", edge=0.12) for s in (-1, 1)]
+    lid += [turned((s * 5.6 + t, -1, z), (s * 5.6 + t * 1.7, -2.7, z + t), [(0, 0.13), (1.4, 0.12), (1.8, 0.03)], "steel", 8) for s in (-1, 1) for z, t in ((-3.6, 0.2), (3.6, -0.25))]
+    return parts + [moved(o, (0.8, low + 6.6, -deep - 2.9), rx(-68) @ ry(4)) for o in lid]
+
+
+def rockets():
+    # This way up, it says.
+    arrow = lines(text("THIS WAY UP", 26, 0.42, stencil=True), text("FRAGILE", 40, 0.42, stencil=True))
+    finish(rockets_parts(), "RocketCrate", 512, 0.6, 5, decals=[front(arrow[::-1, ::-1], (0, -4.2, 5.6), 11.5, (0.45, 0.06, 0.05), depth=1.2)])
+
+
+ALL = {"crate": crate, "barrel": barrel, "dumpster": dumpster, "rockets": rockets}

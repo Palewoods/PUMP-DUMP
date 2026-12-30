@@ -57,6 +57,12 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Galil | The Ship, in an open container near the bow |
 | Rocket launcher | The City, in the police van on the square |
 
+The launcher is the only one that runs out. It comes with four rockets, a crate holds two more, and eight is as many as you can
+carry. The crates are lying about from the square to the tower.
+
+**Checkpoints:** every level has nine or more. Die, and you come back at the last one with whatever you had when you got there,
+and whoever was dead by then stays dead.
+
 Some levels also hide an odd one, which stands in for a gun you know. It's a choice, not an upgrade: swap back whenever
 you like. Once found it's yours in every run after.
 
@@ -184,7 +190,7 @@ drawn and recorded by us: none of its pictures or sound.
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 
 **New people:** the company police, one kind with a gun and one behind a riot shield, who has to be got round, knocked over or blown
-up; and ticket inspectors on the train. **Secret odd one:** a flare gun in lost property, standing in for the shotgun: one
+up, or shot at until the shield breaks and flies out of their hand; and ticket inspectors on the train. **Secret odd one:** a flare gun in lost property, standing in for the shotgun: one
 burning shot that sets people alight.
 
 ## Level 6: Morrow's Tower (to be planned)

@@ -55,6 +55,7 @@ namespace PumpDump
             {
                 Screen.Title => new() { "PLAY", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
                 Screen.Paused => new() { "RESUME", "RESTART LEVEL", "CONTROLS", "SETTINGS", "MAIN MENU" },
+                Screen.Died when Game.I.Saved => new() { "RETRY", "RESTART LEVEL", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Died => new() { "RETRY", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
@@ -213,6 +214,7 @@ namespace PumpDump
         {
             Game.I.Upgrades = new Upgrades();
             Game.I.Secrets.Clear();
+            Game.I.Forget();
             Game.I.Woken = Game.I.Hyped = false;
             Game.I.LevelIndex = level;
             Show(Screen.HeartRate);
@@ -236,11 +238,11 @@ namespace PumpDump
                     game.Perk = Perk.None;
                     // The fastest also gets a perk.
                     if (i == Kit.I.heart.tiers.Length - 1) Show(Screen.Perk);
-                    else game.Play();
+                    else game.Retry();
                     break;
                 case Screen.Perk:
                     game.Perk = (Perk)(i + 1);
-                    game.Play();
+                    game.Retry();
                     break;
                 case Screen.Controls: Back(); break;
                 case Screen.Settings when i == 0: Leaf((Page + 1) % 4); break;
@@ -253,8 +255,9 @@ namespace PumpDump
                 case Screen.Paused when i == 1: game.Play(); break;
                 case Screen.Paused when i == 2: Open(Screen.Controls); break;
                 case Screen.Paused when i == 3: Open(Screen.Settings); break;
-                case Screen.Died when i == 0: game.Play(); break;
-                case Screen.Died when i == 1: Show(Screen.HeartRate); break;
+                case Screen.Died when i == 0: game.Retry(); break;
+                case Screen.Died when i == 1 && game.Saved: game.Play(); break;
+                case Screen.Died when i == Count - 2: Show(Screen.HeartRate); break;
                 case Screen.Upgrade:
                     var offer = game.Offers[i];
                     game.Upgrades.Take(offer);

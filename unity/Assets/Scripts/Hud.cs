@@ -127,7 +127,9 @@ namespace PumpDump
             var shown = Mathf.Min(magazine, most);
             var full = Mathf.CeilToInt((float)loaded / magazine * shown);
             for (var i = 0; i < shown; i++) Paint.Cut("Rounds", x + 8 + i * step, y - 3, new RectInt(i < full ? cell * 16 : 0, 0, 16, 44));
-            Paint.Drums(loaded, 3, x + 124, y + 15, loaded == 0);
+            // Rockets are counted, all of them.
+            var count = weapons.current == WeaponKind.Launcher && weapons.Rockets != Gun.Endless ? weapons.Rockets : loaded;
+            Paint.Drums(count, 3, x + 124, y + 15, count == 0);
             Paint.Art("Plate", x + 50, y - 17);
             Paint.Text(Weapons.Name(weapons.current, game.Upgrades), x + 108, y - 12, "Body", new Color32(24, 10, 6, 255), 0.5f, new Color32(236, 170, 80, 255));
         }
@@ -155,9 +157,9 @@ namespace PumpDump
             if (game.Clock - Found.when < FoundTime && game.Clock >= Found.when)
             {
                 var gun = Found.latest;
-                Say(gun is { } kind ? $"{Weapons.Name(kind)}  [{(int)kind + 1}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                Say(Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{(int)kind + 1}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 if (Found.secret) Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", Mathf.Round(Paint.Height / 2) + 30, new Color(0.95f, 0.2f, 0.16f));
-                Say(Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
+                Say(Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
                 if (gun is { } odd && Odd.Used(odd) != null) Say("[X] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
@@ -177,6 +179,8 @@ namespace PumpDump
             }
             if (game.Heart.sinceHyper < FoundTime) Say(game.Heart.hyper ? $"{game.Heart.bpm} BPM. KEEP IT PUMPED OR IT'S OVER" : "THAT'S ALL IT HAD IN IT", Mathf.Round(Paint.Height / 2) + 58, new Color(1, 0.72f, 0.3f));
             else if (game.Heart.held && !game.Hyped && !game.Heart.hyper) Say("[H] HYPER. IT'LL ONLY TAKE IT ONCE", Mathf.Round(Paint.Height / 2) + 58, Bone);
+            if (game.Clock - game.Stopped is >= 0 and < IntroTime) Say("CHECKPOINT. DIE HERE AS OFTEN AS YOU LIKE", 104, Bone);
+            if (game.Weapons.current == WeaponKind.Launcher && !game.Heart.held && game.Weapons.Rockets == 0) Say("OUT OF ROCKETS. LOOK FOR A CRATE", Mathf.Round(Paint.Height / 2) + 40, new Color(1, 0.72f, 0.3f));
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
             if (low && blink) Say(game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }

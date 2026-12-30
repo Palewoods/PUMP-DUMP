@@ -188,6 +188,9 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
     for o in (*hands, *(q for q in carried if len(q.data.polygons) > 3600)):
         thin(o, 3600)
     held = bind(fixed([place_(o) for o in (*parts, *hands)] + carried), "Chest")
+    for o in carried:
+        if o.get("shield"):  # so it can be shot out of their hand
+            o.vertex_groups.new(name="Shield").add(range(len(o.data.vertices)), 1, "REPLACE")
 
     # What it all hangs on, then the jacket: closed up the front.
     vest, doctor = coat == "oilskin", coat == "whitecoat"

@@ -86,6 +86,13 @@ namespace PumpDump
         /// A kill gives a dash back.
         public void Refill() => state.stamina = Mathf.Min(Stamina + 1, Kit.I.movement.dashCharges);
 
+        /// Held where you are: nothing of the last step left over for your eyes to slide along.
+        public void Still()
+        {
+            previous = state.position;
+            state.velocity = Vector3.zero;
+        }
+
         public void Tick(float dt)
         {
             Quicken(Game.I.Boosts.speed);

@@ -59,6 +59,9 @@ namespace PumpDump
     /// Held shows them.
     public class Weapons
     {
+        /// Rockets: what comes with the launcher, what's in a crate of them, and as many as you can carry. All in all,
+        /// with whichever's in it.
+        public const int FirstRockets = 4, CrateOfRockets = 2, MostRockets = 8;
         /// Seconds to bring a weapon up.
         public const float SwitchTime = 0.25f;
         /// How far a bent bullet turns onto its target, and a pellet: the spread tightens, it doesn't vanish.
@@ -87,6 +90,28 @@ namespace PumpDump
             for (var kind = WeaponKind.Knife; kind <= WeaponKind.Launcher; kind++)
                 if (owned[(int)kind] = Levels.Carried(kind, level)) current = kind;
             if (Has(WeaponKind.Shotgun)) current = WeaponKind.Shotgun;
+            if (level != Levels.Training) (Tube.loaded, Tube.spare) = Has(WeaponKind.Launcher) ? (1, FirstRockets - 1) : (0, 0);
+        }
+
+        /// What somebody had, to have it again.
+        public Weapons(Weapons other)
+        {
+            current = other.current;
+            other.owned.CopyTo(owned, 0);
+            for (var i = 0; i < guns.Length; i++) (guns[i].loaded, guns[i].spare) = (other.guns[i].loaded, other.guns[i].spare);
+        }
+
+        Gun Tube => guns[(int)WeaponKind.Launcher];
+        /// How many rockets you've got, counting the one that's in it.
+        public int Rockets => Tube.spare == Gun.Endless ? Gun.Endless : Tube.spare + Tube.loaded;
+
+        /// More of them, as far as you can carry. Returns whether there was room.
+        public bool Restock(int rockets)
+        {
+            var more = Mathf.Min(rockets, MostRockets - Rockets);
+            if (more <= 0) return false;
+            Tube.spare += more;
+            return true;
         }
 
         public bool Has(WeaponKind kind) => owned[(int)kind];
@@ -97,6 +122,7 @@ namespace PumpDump
             if (odd != null) Odd.Find(odd);
             else Odd.Use(kind, null);
             owned[(int)kind] = true;
+            if (kind == WeaponKind.Launcher) Restock(FirstRockets);
             Sfx.Play("Take");
             if (!Game.I.Heart.held) Draw(kind);
         }
@@ -195,6 +221,7 @@ namespace PumpDump
             var (magazine, interval, reload) = Rules(current);
             var gun = game.Upgrades.Gun(Kit.I.weapons, current);
             var trigger = ready && !Swinging && (gun is { automatic: true } ? GameInput.Held(Act.Fire) || pressed : pressed);
+            if (trigger && current == WeaponKind.Launcher && Rockets == 0) Sfx.Play("Click");
             var before = Gun.reloading;
             var events = Gun.Tick(trigger, GameInput.Pressed(Act.Reload), magazine, interval, reload, dt);
             // What the hands are doing is heard, and felt in the view, as it lands.

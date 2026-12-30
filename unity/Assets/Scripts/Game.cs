@@ -70,6 +70,24 @@ namespace PumpDump
         public bool Hyped { get; set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
 
+        /// How things stood when you got to a checkpoint: where it is, who was dead, and what you'd got.
+        class Stop
+        {
+            public Vector3 at;
+            public int next, kills, heard;
+            public float clock;
+            public bool blocked;
+            public List<int> dead;
+            public HashSet<Vector3> taken;
+            public Weapons weapons;
+        }
+        Stop saved;
+        /// Whether there's one to go back to, and when you got to the last.
+        public bool Saved => saved != null;
+        public float Stopped { get; private set; }
+        /// What's been picked up in this level, by place.
+        public HashSet<Vector3> Taken { get; private set; } = new();
+
         /// The run's choices, kept for retries and the next level.
         public int LevelIndex { get; set; } = Levels.Forest;
         public int TierIndex { get; set; }
@@ -95,7 +113,7 @@ namespace PumpDump
 
         readonly List<Hunter> hunters = new();
         Scene scene;
-        int revives, levels, heard;
+        int revives, levels, heard, stop;
         float untilBeat, hearing;
         AudioSource air;
         ColorAdjustments brightness;
@@ -141,7 +159,14 @@ namespace PumpDump
         /// Start (or start again) with the level, heart rate and perk picked.
         public void Play()
         {
-            Weapons = new Weapons(LevelIndex);
+            saved = null;
+            Retry();
+        }
+
+        /// From the last checkpoint, if you've got to one.
+        public void Retry()
+        {
+            Weapons = saved != null ? new Weapons(saved.weapons) : new Weapons(LevelIndex);
             Heart = new HeartRules { bpm = Tier.bpm };
             Boosts = Boosts.Of(Tier, 1);
             var most = Tier.health + Found.Spare * Hearts;
@@ -214,20 +239,43 @@ namespace PumpDump
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
             if (Level.exit is { } exit) Exit.Put(exit);
             Found.when = -99;
-            foreach (var (gun, at) in Level.guns) Found.Put(gun, at);
-            foreach (var (odd, at) in Level.secrets) Found.Put(Odd.Of(odd), at, odd);
+            Taken = saved != null ? new(saved.taken) : new();
+            foreach (var (gun, at) in Level.guns) if (!Taken.Contains(at)) Found.Put(gun, at);
+            foreach (var (odd, at) in Level.secrets) if (!Taken.Contains(at)) Found.Put(Odd.Of(odd), at, odd);
             foreach (var at in Level.hearts) if (!Secrets.Contains((LevelIndex, at))) Found.Put(null, at);
+            foreach (var at in Level.rockets) if (!Taken.Contains(at)) Found.Rockets(at);
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
-            Kills = 0;
-            Clock = 0;
-            heard = 0;
+            (Kills, Clock, heard, stop, Stopped) = saved != null ? (saved.kills, saved.clock, saved.heard, saved.next, -99) : (0, 0, 0, 0, -99);
             hearing = 0;
             HeardAt = -9;
             if (Level.storm) Storm.Begin(Level.mood);
-            Player.Place(Level.spawn);
-            if (!Level.city) return;
-            City = City.Begin(built.root);
-            House = WhiteHouse.Begin(built.root);
+            Player.Place(saved?.at ?? Level.spawn);
+            if (Level.city)
+            {
+                City = City.Begin(built.root);
+                House = WhiteHouse.Begin(built.root);
+            }
+            if (saved == null) return;
+            foreach (var i in saved.dead) hunters[i].Bury();
+            if (City) City.Resume(saved.at, saved.blocked);
+        }
+
+        public void Forget() => saved = null;
+
+        /// The furthest checkpoint you've got to, if it's a new one.
+        void Mark()
+        {
+            for (var i = Level.stops.Length - 1; i >= stop; i--)
+            {
+                var at = Level.stops[i];
+                if (Player.State.position.z < at.z || (City && City.Here != City.Where(at))) continue;
+                stop = i + 1;
+                Stopped = Clock;
+                saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = new Weapons(Weapons) };
+                for (var k = 0; k < hunters.Count; k++) if (!hunters[k].Alive) saved.dead.Add(k);
+                Sfx.Play("Heartbeat", 1.4f);
+                return;
+            }
         }
 
         /// A lamp, and the glow round it. It goes with `parent`, if that goes anywhere.
@@ -348,7 +396,8 @@ namespace PumpDump
                 return;
             }
             if (House) House.Tick(dt);
-            if (!House || !House.Held) Player.Tick(dt);
+            if (House && House.Held) Player.Still();
+            else Player.Tick(dt);
             if (City) City.Tick(dt);
             if (Unarmed) Heart.held = false;
             else
@@ -373,6 +422,7 @@ namespace PumpDump
                 Sfx.Play("Tannoy");
                 Hunter.Shout(Level.calls[heard++].words, true);
             }
+            if (Health.current > 0 && !Unarmed) Mark();
             if (Health.current <= 0) Die();
             else if (ExitOpen && Level.exit is { } exit)
             {
@@ -529,36 +579,40 @@ namespace PumpDump
         const float Reach = 75, Above = 100, Below = -60, Size = 1.4f, Lift = 42;
 
         /// The last one picked up, and when, for the HUD.
-        /// Nothing if it was a heart.
+        /// Nothing if it was a heart, or a crate of rockets.
         public static WeaponKind? latest;
         public static float when;
         /// Whether it was hidden.
-        public static bool secret;
+        public static bool secret, crate;
         /// What a spare heart adds to your health.
         public const float Spare = 10;
         WeaponKind? gun;
+        bool rockets;
         /// The one that stands in for it, if it's one of those.
         string odd;
         Vector3 feet;
 
-        public static void Put(WeaponKind? gun, Vector3 feet, string odd = null)
+        public static Found Rockets(Vector3 feet) => Put(null, feet, null, true);
+
+        public static Found Put(WeaponKind? gun, Vector3 feet, string odd = null, bool rockets = false)
         {
             var found = new GameObject("Found").AddComponent<Found>();
-            (found.gun, found.feet, found.odd) = (gun, feet, odd);
-            var model = Instantiate(Kit.I.Prop("Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
-            model.transform.localScale *= gun == null ? 3 : Size;
+            (found.gun, found.feet, found.odd, found.rockets) = (gun, feet, odd, rockets);
+            var model = Instantiate(Kit.I.Prop(rockets ? "RocketCrate" : "Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
+            model.transform.localScale *= gun == null && !rockets ? 3 : Size;
             if (odd == "Hound")
             {
                 foreach (var look in model.GetComponentsInChildren<Renderer>()) if (!look.name.StartsWith("Frame")) Held.Boil(look);
                 model.transform.localRotation = Quaternion.Euler(-80, 0, 0) * model.transform.localRotation; // on its end, so you see its face
             }
-            var warm = gun == null ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
+            var warm = gun == null && !rockets ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(found.transform, false);
             glow.transform.localPosition = Vector3.up * 30;
             (glow.color, glow.range, glow.intensity) = (warm, 260, Fx.Bright(1.2f));
             found.LateUpdate();
+            return found;
         }
 
         void LateUpdate() => transform.SetPositionAndRotation(feet + Vector3.up * (Lift + 4 * Mathf.Sin(Time.time * 2.2f)), Quaternion.Euler(0, Time.time * 80, 0));
@@ -569,14 +623,20 @@ namespace PumpDump
             if (!game.Playing) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
-            if (gun is { } kind) game.Weapons.Take(kind, odd);
+            if (rockets)
+            {
+                if (!game.Weapons.Restock(Weapons.CrateOfRockets)) return; // full up: it'll keep
+                Sfx.Play("Take");
+            }
+            else if (gun is { } kind) game.Weapons.Take(kind, odd);
             else
             {
                 game.Health.max += Spare;
                 game.Health.Heal(game.Health.max);
                 Sfx.Play("Squelch");
             }
-            (latest, when, secret) = (gun, game.Clock, odd != null || gun == null);
+            (latest, when, secret, crate) = (gun, game.Clock, odd != null || (gun == null && !rockets), rockets);
+            game.Taken.Add(feet);
             if (secret) game.Secrets.Add((game.LevelIndex, feet));
             Destroy(gameObject);
         }

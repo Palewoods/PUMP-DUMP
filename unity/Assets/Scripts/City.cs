@@ -44,6 +44,7 @@ namespace PumpDump
         float since, speed, gone, untilSignal = 1.5f, rivalFor = -1, leaving = -1;
         int woken, passed;
         bool arrived;
+        Found more;
         Vector3 safe;
 
         public static City Begin(Transform root)
@@ -129,6 +130,21 @@ namespace PumpDump
             }
         }
 
+        /// Where things have got to.
+        public Place Here => Now switch { Stage.Town => Place.Town, Stage.Waiting => Place.Platform, Stage.Office => Place.Office, _ => Place.Train };
+        public bool Blocked => armoured && armoured.Alive;
+
+        /// Back to somewhere you'd got to, with everything that had happened by then.
+        public void Resume(Vector3 at, bool blocked)
+        {
+            if (!blocked && armoured) armoured.Wreck(true);
+            var place = Where(at);
+            if (place >= Place.Train) Skip(place == Place.Office ? Stage.Office : Stage.Riding);
+            if (place == Place.Office) Crash(Game.I.Player);
+            Game.I.Player.Place(at);
+            safe = at;
+        }
+
         List<Hunter> Of(Place place) => crowd[(int)place];
 
         void Go(Stage stage)
@@ -149,7 +165,9 @@ namespace PumpDump
             {
                 case Stage.Town:
                     if (armoured && armoured.Alive && Vector3.Distance(at, armoured.Feet) < 1300)
-                        Prompt = Game.I.Weapons.Has(WeaponKind.Launcher) ? "IT'S ARMOURED. YOU AREN'T, BUT YOU'VE GOT A ROCKET" : "IT'S ARMOURED. THE POLICE VAN NEXT TO IT ISN'T LOCKED";
+                        Prompt = !Game.I.Weapons.Has(WeaponKind.Launcher) ? "IT'S ARMOURED. THE POLICE VAN NEXT TO IT ISN'T LOCKED" : Game.I.Weapons.Rockets > 0 ? "IT'S ARMOURED. YOU AREN'T, BUT YOU'VE GOT A ROCKET" : "THERE ARE MORE ROCKETS IN THE POLICE VAN";
+                    // There's no other way past it, so the van never runs out.
+                    if (Blocked && !more && Game.I.Weapons.Has(WeaponKind.Launcher) && Game.I.Weapons.Rockets == 0) more = Found.Rockets(V(-160, 0, -8370));
                     if (at.y < Levels.Metro + 60) Go(Stage.Waiting);
                     break;
                 case Stage.Waiting:
@@ -316,6 +334,7 @@ namespace PumpDump
             Physics.SyncTransforms();
             foreach (var hunter in Of(Place.Office)) hunter.Rouse(false);
             player.Sway = 0;
+            noise.Stop();
             player.Place(V(30, Levels.OfficeFloor + 1, Levels.Buffers - 210));
             player.Shake(0.8f);
             Go(Stage.Office);
@@ -473,20 +492,28 @@ namespace PumpDump
                 Fx.I.Dust(Middle - direction * 60 + Random.insideUnitSphere * 25, -direction, true);
                 Sfx.At("Clank", Middle, 0.5f);
             }
-            if (Alive) return;
-            // Up it goes, over to one side, and the way's clear.
+            if (!Alive) Wreck();
+        }
+
+        /// Up it goes, over to one side, and the way's clear. `before`: it already had.
+        public void Wreck(bool before = false)
+        {
+            health = 0;
             warning.intensity = 0;
             foreach (var bit in GetComponentsInChildren<Collider>()) Destroy(bit.gameObject);
             Destroy(look.gameObject);
             look = Instantiate(Kit.I.Prop("ArmouredDead"), transform).transform;
             transform.SetPositionAndRotation(transform.position + new Vector3(-190, 0, -70), Quaternion.Euler(0, 236, 0));
             Block(transform, new(0, 33, 0), new(100, 66, 206));
-            Fx.I.Explosion(Middle, 420);
-            Fx.I.Explosion(Middle + Vector3.up * 60, 260);
-            Sfx.At("Boom", Middle, 1);
-            Sfx.Play("Thud");
-            Game.I.Player.Shake(1.3f);
-            Game.I.Player.Refill();
+            if (!before)
+            {
+                Fx.I.Explosion(Middle, 420);
+                Fx.I.Explosion(Middle + Vector3.up * 60, 260);
+                Sfx.At("Boom", Middle, 1);
+                Sfx.Play("Thud");
+                Game.I.Player.Shake(1.3f);
+                Game.I.Player.Refill();
+            }
             foreach (var barrier in barriers) barrier.SetPositionAndRotation(barrier.position + new Vector3(barrier.position.x > transform.position.x + 200 ? 90 : -40, 4, -150), Quaternion.Euler(84, 40, 0) * barrier.rotation);
             Physics.SyncTransforms();
         }
