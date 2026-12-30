@@ -422,10 +422,14 @@ namespace PumpDump
         }
 
         /// Follows a bullet through up to `pierce` targets, nearest first, until a wall stops it.
-        static List<Target> Trace(Vector3 origin, Vector3 way, float range, int pierce, out Vector3 end, out Hit? wall)
+        static List<Target> Trace(Vector3 origin, Vector3 way, float range, int pierce, out Vector3 end, out Hit? wall, int doors = 0)
         {
             wall = World.CastRay(origin, way * range, out var hit) ? hit : null;
             var stop = wall != null ? hit.fraction * range : range;
+            // On through a doorway, if that comes first.
+            var share = 1f;
+            var door = doors < 6 ? Portal.On(origin, way * stop, out share) : null;
+            if (door) (stop, wall) = (stop * share, null);
             var along = new List<(float at, Target target)>();
             foreach (var target in Target.All)
             {
@@ -441,7 +445,12 @@ namespace PumpDump
                 wall = null;
             }
             end = origin + way * stop;
-            return along.ConvertAll(a => a.target);
+            var all = along.ConvertAll(a => a.target);
+            if (!door || all.Count >= pierce) return all;
+            Vector3 from = door.Beyond(end) + door.to.transform.forward, on = door.Turn * way;
+            all.AddRange(Trace(from, on, range - stop, pierce - all.Count, out var last, out wall, doors + 1));
+            Fx.I.Tracer(from, on, last);
+            return all;
         }
 
         /// Models are mostly sheet metal; the plain boxes mostly aren't.

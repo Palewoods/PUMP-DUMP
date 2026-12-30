@@ -6,6 +6,7 @@
 import os
 import sys
 import time
+import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import importlib
@@ -13,7 +14,7 @@ import importlib
 import lib
 
 models = {}
-for module in ("weapons", "variants", "heart", "characters", "zombie", "ritual", "effigy", "crew", "company", "city", "metro", "props", "scenery", "suburb", "yard", "ship", "places", "car", "hands", "firstperson", "interface", "figure"):
+for module in ("weapons", "variants", "heart", "characters", "zombie", "ritual", "effigy", "crew", "company", "city", "metro", "tower", "upstairs", "thrasher", "props", "scenery", "suburb", "yard", "ship", "places", "car", "hands", "firstperson", "interface", "figure"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), module + ".py")):
         models.update(importlib.import_module(module).ALL)
 wanted = sys.argv[sys.argv.index("--") + 1:]
@@ -23,5 +24,8 @@ for name in wanted:
     start = time.time()
     if name[:2] not in ("s_", "v_"):
         lib.reset()
-    models[name]()
-    print(f"BUILT {name} in {time.time() - start:.1f}s")
+    try:
+        models[name]()
+        print(f"BUILT {name} in {time.time() - start:.1f}s")
+    except Exception:  # and on with the rest
+        traceback.print_exc()

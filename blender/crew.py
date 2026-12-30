@@ -147,11 +147,11 @@ def two_hands(name, arms, back, beyond, fore, hold, living):
     return hands + Hand((0, -1.0 if hold else -0.8, fore), (0, 0, -1), (-0.55, -0.85, 0), (0.85, -0.55, 0), (1.05, 1.05), back(arms[-1][2]), beyond(-1), sweep=(155, 160, 160, 155), start=42, thumb=(-60, -128), thumb_rise=0.4, scale=0.94).build(name + " left", **living)
 
 
-def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=None, cloth=None, neck=None, shield=None, belt=()):
+def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=None, cloth=None, neck=None, shield=None, belt=(), fore=None):
     """`coat`: what the jacket is made of. `hem`: how low it comes. `hold`: (where the grip is, which way it points), or None
     to have it at the shoulder with an eye behind it. `shield`: (what makes it, where its handle is): then the gun's a pistol,
     in one hand. `hat`, `cloth`, `neck`: what goes on the head, the legs and round the neck, if it's not what the crew wear.
-    `belt`: what hangs on one."""
+    `belt`: what hangs on one. `fore`: how far along the gun the left hand is."""
     body.use(shape)
     put, arms = shape.torso, {}
     parts, end = gun()
@@ -167,7 +167,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
         eye = turn_ @ V(-0.1, 1.55, -8.4) - shape.face @ V(1.28, 4.5, 2.7)
         origin = low.lerp(shape.neck - eye, 0.62)
         shape.neck = origin + eye
-    fore = 8.4 if hold else 3.6
+    fore = fore or (8.4 if hold else 3.6)
     place_, back = in_gun(origin, along), lambda p: turn_.transposed() @ (V(*p) - origin)
     for s, wrist, pole in ((1, V(2.2, -2.6, -12.2) if shield else V(2.5, -2.7, -11.4), (1.3, -0.8, -0.6)), (-1, V(-3.7, -3.4, fore - 4.4), (-1, -1.4, 0.1))):
         shoulder, wrist = put((s * 7.3, 55.7, -0.6)), origin + turn_ @ wrist

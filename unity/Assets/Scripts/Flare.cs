@@ -46,6 +46,11 @@ namespace PumpDump
                 return;
             }
             velocity += Vector3.down * (Fall * dt);
+            if (Portal.Carry(ref from, ref velocity, dt))
+            {
+                transform.position = from;
+                return;
+            }
             var travel = velocity * dt;
             var stop = Target.Meet(from, travel, out var struck);
             Fx.I.Smoke(from, 9);

@@ -39,7 +39,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 5)] int index)
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 6)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
@@ -49,7 +49,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 5)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 6)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -117,7 +117,7 @@ namespace PumpDump
 
         /// Come back at any of them and you've something to stand on and a way on from it.
         [Test]
-        public void Every_checkpoint_is_somewhere_you_can_carry_on_from([Values(1, 2, 3, 4, 5)] int index)
+        public void Every_checkpoint_is_somewhere_you_can_carry_on_from([Values(1, 2, 3, 4, 5, 6)] int index)
         {
             Build(index);
             Routes.Lay(root.transform);
@@ -133,7 +133,7 @@ namespace PumpDump
                 for (var i = 0; i < 60; i++) state = Movement.Step(state, default, tuning, 1f / 60);
                 if (!state.onGround || Vector3.Distance(state.position, at) > 5 || !Fits(at)) wrong += $"{what} at {at} leaves you at {state.position}\n";
                 // On to the way out, or in the city to the end of whichever part of it you're in.
-                var goal = !level.city ? level.exit.Value : City.Where(at) switch
+                var goal = level.tower ? LiftFrom(at) : !level.city ? level.exit.Value : City.Where(at) switch
                 {
                     City.Place.Town or City.Place.Platform => LevelBuilder.V(-500, Levels.Metro, -11300), City.Place.Office => level.exit.Value, _ => at,
                 };
@@ -311,13 +311,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 19)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 22)] int who)
         {
-            root = Object.Instantiate(who < 18 ? Kit.I.hunters[who] : who == 18 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < 21 ? Kit.I.hunters[who] : who == 21 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who >= 15 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who is >= 15 and < 18 or > 20 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -364,7 +364,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 5)] int index)
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 6)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -462,6 +462,48 @@ namespace PumpDump
         {
             foreach (var words in new[] { WhiteHouse.Hallway, WhiteHouse.Resolve, WhiteHouse.Morning, WhiteHouse.Exercise, WhiteHouse.Noises, WhiteHouse.Busy, WhiteHouse.Again }) Assert.IsTrue(Sketch.Knows(words), words);
             Assert.AreEqual(4, WhiteHouse.Questions.Length);
+        }
+
+        /// Where whoever's at a place in the tower is trying to get to. The folding floor's in pieces that only join up as you walk
+        /// it, and there's nowhere to walk to off the roof.
+        static Vector3 LiftFrom(Vector3 at)
+        {
+            var floor = System.Array.FindLast(Levels.Floors, f => at.z > f.along - 200);
+            return floor.kind == typeof(Folding) || floor.kind == typeof(Office) || floor.kind == typeof(TopFloor) ? at : LevelBuilder.V(0, 1, floor.end + 60) + Vector3.forward * floor.along;
+        }
+
+        [Test]
+        public void The_tower_has_everything_it_needs()
+        {
+            foreach (var prop in new[] { "LiftLeaf", "LiftFrame", "LiftCab", "GiantBody", "GiantHead", "GiantUpper", "GiantFore", "GiantHand", "Walrus", "Pelican", "Ox", "Chopper", "Rotor", "GripHand", "Kick" }) Assert.IsNotNull(Kit.I.Prop(prop));
+            foreach (var sound in new[] { "Muzak", "Blades" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name == sound), sound);
+            Assert.IsTrue(Kit.I.thrasher && Kit.I.portal);
+            var before = float.NegativeInfinity;
+            foreach (var floor in Levels.Floors)
+            {
+                Assert.Greater(floor.along, before, floor.name);
+                Assert.IsTrue(floor.music == "" || System.Array.Exists(Kit.I.music, m => m.name == floor.music + "Calm"), floor.name);
+                before = floor.along - floor.end;
+            }
+        }
+
+        /// Going through one doorway and straight back leaves you where you were, whichever way they face and whatever size they are.
+        [Test]
+        public void A_doorway_leads_out_of_the_front_of_the_other_one()
+        {
+            root = new GameObject("Doorways");
+            var a = Portal.Put(root.transform, new(0, 57, 0), Quaternion.identity, new(96, 114));
+            var b = Portal.Put(root.transform, new(900, 114, 300), Quaternion.Euler(0, 90, 0), new(192, 228));
+            (a.to, b.to) = (b, a);
+            Assert.IsTrue(a.Crossed(new(10, 50, 4), new(0, 0, -8), out var at));
+            Assert.AreEqual(0.5f, at, 1e-4f);
+            Assert.IsFalse(a.Crossed(new(10, 50, -4), new(0, 0, 8), out _), "from behind");
+            Assert.IsFalse(a.Crossed(new(60, 50, 4), new(0, 0, -8), out _), "past the edge");
+            Assert.AreEqual(2, a.Growth, 1e-4f);
+            var place = new Vector3(20, 30, -10);
+            var there = a.Beyond(place);
+            Assert.Greater(there.x, 900, "out of the back");
+            Assert.Less(Vector3.Distance(place, b.Beyond(there)), 0.01f);
         }
 
         [Test]
@@ -572,7 +614,8 @@ namespace PumpDump
             Assert.AreEqual(3, Levels.Next(2));
             Assert.AreEqual(4, Levels.Next(3));
             Assert.AreEqual(5, Levels.Next(4));
-            Assert.AreEqual(0, Levels.Next(5));
+            Assert.AreEqual(6, Levels.Next(5));
+            Assert.AreEqual(0, Levels.Next(6));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
     }

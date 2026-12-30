@@ -35,12 +35,14 @@ namespace PumpDump
             (new(1.2f, 48, 40.8f), 0.75f, 2),
             // The company's police: one with a gun, one behind a shield. A ticket inspector, with an axe; and two people going home.
             (new(3.5f, 47.9f, 26.9f), 0.9f, 1), (new(8.8f, 49, 21.4f), 0.9f, 2), (new(-2.8f, 54.7f, 22.5f), 0.8f, 2), (new(0, 48, 16), 0.2f, 2), (new(0, 48, 16), 0.25f, 1),
+            // Upstairs: the tower's own guard, an auditor, and middle management.
+            (new(4.5f, 47.4f, 24), 0.9f, 2), (new(8.5f, 48.5f, 19.7f), 0.7f, 1), (new(1.9f, 60.3f, 40.4f), 0.6f, 1),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
@@ -71,6 +73,10 @@ namespace PumpDump
         static readonly string[] Fares = { "TICKETS, PLEASE", "THAT'S A PENALTY FARE", "THIS IS A FIRST CLASS CARRIAGE", "YOUR TICKET EXPIRED WHEN YOU DID", "FEET OFF THE SEATS" };
         static readonly string[] Passing = { "NOT AGAIN", "I'VE GOT A TRAIN", "DON'T LOOK AT HIM", "TAXI!", "IS HE SELLING SOMETHING?", "HE SMELLS LIKE THE OFFICE", "I DIDN'T SEE ANYTHING, SIR" };
         static readonly string[] Sorry = { "I'M ONLY IN ACCOUNTS", "I CAME FOR THE COFFEE", "THIS ISN'T IN THE HANDBOOK", "I HAVE HOLIDAY BOOKED", "I VOTED FOR THE BOWLING" };
+
+        static readonly string[] Secure = { "SIR, YOU NEED A LANYARD", "NO HEARTS PAST THIS POINT", "HE HASN'T SIGNED IN", "I HAVE HIM ON CAMERA ONE. AND TWO. AND THERE HE IS", "THIS IS A SMOKE-FREE BUILDING", "VISITORS USE THE OTHER DOOR" };
+        static readonly string[] Audited = { "YOU DON'T RECONCILE", "THAT'S GOING IN MY REPORT", "DO YOU HAVE A RECEIPT FOR THAT HEART?", "I'M WRITING YOU OFF", "ROUND HIM DOWN", "THIS IS NOT DEDUCTIBLE" };
+        static readonly string[] Managed = { "LET'S TAKE THIS OFFLINE", "MY DOOR IS ALWAYS SHUT", "WHO APPROVED THIS?", "YOU'RE NOT A TEAM PLAYER", "I DON'T HAVE THE BANDWIDTH TO DIE", "LET'S CIRCLE BACK. YOU GO THAT WAY" };
 
         /// The last thing anybody shouted, and when, for the HUD.
         public static string said;
@@ -107,18 +113,22 @@ namespace PumpDump
         public bool Angry => alerted && Alive;
 
         /// Runs away, and needn't be dealt with.
-        public bool Harmless => look is Clerk or >= FirstCommuter;
+        public bool Harmless => look is Clerk or (>= FirstCommuter and < Guard);
         /// Not here yet: neither seen nor shot at until they're woken.
         public bool Dormant { get; private set; }
         /// Left behind, for good. You needn't go back for them.
         public bool Gone { get; private set; }
         /// Nobody with a gun: they either come at you with something sharp or run.
-        bool Staff => look is Knifer or Clerk or >= Inspector;
+        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard);
         /// Bird shot, from close up.
         bool Pelting => Neighbour || look == Deckhand;
         /// Has had a needle in you, and your heart won't be right until they're dead.
         public bool Operated { get; private set; }
         bool Neighbour => look is >= FirstNeighbour and < Association;
+        /// For somebody in a room that's the same room as another, turned: where a place in yours is in theirs, and back again.
+        public System.Func<Vector3, Vector3> here, there;
+        Vector3 Here(Vector3 at) => here == null ? at : here(at);
+        public Actor Body => body;
 
         public override bool Alive => deadFor < 0;
         public override Vector3 Feet => state.position;
@@ -149,7 +159,7 @@ namespace PumpDump
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
-            hunter.shout = look switch { Association => Official, Docker or Fisherman => Shift, Sailor or Deckhand => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
+            hunter.shout = look switch { Association => Official, Docker or Fisherman => Shift, Sailor or Deckhand => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
             hunter.Stand();
             return hunter;
         }
@@ -315,10 +325,11 @@ namespace PumpDump
             }
 
             var eye = state.position + Eye;
-            var toPlayer = player.EyePosition - eye;
+            Vector3 eyes = Here(player.EyePosition), feet = Here(player.State.position);
+            var toPlayer = eyes - eye;
             var distance = toPlayer.magnitude;
             // The suburbs mind their own business until you're outside their house, or at their checkpoint.
-            var sees = distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, player.EyePosition);
+            var sees = distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, eyes);
             if (Neighbour && noticed < Stare)
             {
                 sees = false;
@@ -343,7 +354,7 @@ namespace PumpDump
             }
             if (alerted)
             {
-                var to = Movement.Flat(player.State.position - state.position);
+                var to = Movement.Flat(feet - state.position);
                 var way = Vector3.zero;
                 var retreat = false;
                 if (Staff)
@@ -351,12 +362,12 @@ namespace PumpDump
                     noticed = Mathf.Max(noticed, 0) + dt;
                     if (noticed > Gape * (0.4f + quirk) && windup < 0)
                     {
-                        if (!Harmless) way = to.magnitude > 58 ? Towards(player.State.position, dt) : way;
+                        if (!Harmless) way = to.magnitude > 58 ? Towards(feet, dt) : way;
                         else if (retreat = to.magnitude < 1300) way = Away(to);
                     }
                 }
                 else if (Covered && sees && distance < ShieldStop) { }
-                else if (!sees || distance > (Covered ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(player.State.position, dt) : way;
+                else if (!sees || distance > (Covered ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(feet, dt) : way;
                 else
                 {
                     strafeTimer -= dt;
@@ -518,7 +529,7 @@ namespace PumpDump
 
         void Fire(Player player)
         {
-            if (look == Constable)
+            if (look is Constable or Guard or Auditor)
             {
                 (burst, burstIn) = (Burst, 0);
                 return;
@@ -530,8 +541,10 @@ namespace PumpDump
         {
             var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
             var chest = player.State.position + Vector3.up * 36;
-            var aim = chest + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
+            chest = Here(chest);
+            var aim = Here(player.State.position + Vector3.up * 36 + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead));
             var way = ((aim - muzzle).normalized + Random.insideUnitSphere * wild).normalized;
+            if (there != null) (way, muzzle) = (there(muzzle + way) - there(muzzle), there(muzzle));
             if (look == Medic)
             {
                 Slug.Fire(muzzle, way, DartDamage, 4, this);
@@ -560,7 +573,7 @@ namespace PumpDump
             else if (Staff) body.aim = Mathf.Lerp(body.aim, windup >= 0 ? 34 : Harmless || !alerted ? -6 : 4, 1 - Mathf.Exp(-16 * dt));
             else if (alerted && Alive)
             {
-                var to = player.EyePosition - Vector3.up * 14 - (state.position + Eye);
+                var to = Here(player.EyePosition) - Vector3.up * 14 - (state.position + Eye);
                 body.aim = Mathf.Lerp(body.aim, Mathf.Clamp(Mathf.Atan2(to.y, Movement.Flat(to).magnitude) * Mathf.Rad2Deg, -45, 50), 1 - Mathf.Exp(-10 * dt));
             }
             flash = Mathf.MoveTowards(flash, 0, dt * 12);
@@ -616,6 +629,11 @@ namespace PumpDump
             var player = Game.I.Player;
             var travel = velocity * dt;
             var from = transform.position;
+            if (Portal.Carry(ref from, ref velocity, dt))
+            {
+                transform.position = from;
+                return;
+            }
             // The player's body as a line from just above the feet to just below the crown.
             var low = player.State.position + Vector3.up * 16;
             var high = low + Vector3.up * 40;

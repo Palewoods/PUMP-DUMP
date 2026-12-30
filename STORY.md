@@ -94,6 +94,10 @@ somebody's own.
 | Loss Prevention | 700 with a scope, M79, 336 lever gun, light harpoon gun | Sacking; a stock sewn up in hide; a stock bound with rope; its own line |
 | The crew | SKS, and a 37 riot gun | A butt dipped in the ship's red paint |
 | The ship's doctor | The gas gun zoos shoot darts from | Three spare darts clipped to the side |
+| The tower's guards | Model 12 submachine gun | A visitor's pass, expired, clipped round the barrel |
+| The auditors | Model 36 snub, five shots | Half a red pencil where a grip panel was |
+| Middle management | 700 again, off the office wall | A plate for ten years' service |
+| Alex Thrasher | M134, all six barrels | It's his arm |
 
 ## Opening: The Ritual
 
@@ -193,9 +197,29 @@ drawn and recorded by us: none of its pictures or sound.
 up, or shot at until the shield breaks and flies out of their hand; and ticket inspectors on the train. **Secret odd one:** a flare gun in lost property, standing in for the shotgun: one
 burning shot that sets people alight.
 
-## Level 6: Morrow's Tower (to be planned)
+## Level 6: Morrow's Tower
 
-The last level for now. In at the front doors, and up, floor by floor: post room, accounts, human resources, the board. This is where the demo ends; there's a lot more to come after it.
+Head office. Seven floors, and a lift from each to the next, with the company jingle on an organ and Tom Morrow on the speaker.
+Every department has its own way of doing things. This is where the demo ends.
+
+1. **Reception.** The metal detector finds your heart. Everybody shoots, and the marble comes off the pillars.
+2. **The office.** White corridors that aren't where you left them. Every door leads somewhere, only one leads on, and the
+   signs tell you which if you read them properly. Wrong doors have people behind them.
+3. **Human Resources.** The firm never lets anybody go: it sews them together and keeps them in a hole. You're on the floor round
+   it. It puts its hands down on you, sweeps them over the floor, and brings up what it's been told in confidence.
+4. **The canteen.** Shut for the night, with you in it. A band of three, a walrus, a pelican and an ox, comes for you in the dark
+   until six in the morning. There are two doors, a button for each, and so much electricity.
+5. **Meetings.** Time stands still in them. It goes on when you do.
+6. **Creative accounting.** Corridors that wring round, a room that goes on into itself, stairs that change their mind about
+   down, an office small enough to kick and then the same one the size of a church. If you can see yourself, you're going nowhere.
+7. **T. Morrow.** You get your shot at Tom Morrow. Alex Thrasher, head of security, takes it for him.
+
+**Alex Thrasher** thinks he's the most dangerous machine alive, and he's nearly right: a combat body the firm bought him, on
+finance, with a six-barrelled gun for one arm. On top of it is the same moustached bloke from the front desk, with his pass still
+round his neck. He quotes the brochure, runs in eco mode, and when he gets low he has to find a socket. Shoot the plug.
+
+**The end of the demo.** Tom Morrow leaves by helicopter. You jump, and catch a skid. He stamps on your fingers. "I'll see you
+tomorrow." You go through the roof next door, and it goes dark.
 
 ## After that (ideas, pick any)
 

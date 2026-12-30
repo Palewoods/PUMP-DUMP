@@ -169,7 +169,14 @@ namespace PumpDump
                 Say(game.Left > 0 ? "GET OUT ALIVE" : game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
-            if (game.City && game.City.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
+            if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
+            if (game.Tower && game.Tower.Now.Bar is { } bar)
+            {
+                Say(bar.name, 40, Bone);
+                Paint.Fill(middle - 131, 54, 262, 7, Dark);
+                Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 5, Blood);
+                Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 1, new Color(0.8f, 0.2f, 0.16f));
+            }
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {

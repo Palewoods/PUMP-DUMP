@@ -10,7 +10,7 @@ namespace PumpDump
         /// Any faster than this and the guitars get filthy.
         const int Racing = 100;
         /// By level. Training has the first one to itself.
-        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops" };
+        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops", "Foundry" };
 
         AudioSource calm, fight;
         AudioLowPassFilter calmWall, fightWall;
@@ -50,7 +50,7 @@ namespace PumpDump
             {
                 Menu.Screen.Title or Menu.Screen.Levels or Menu.Screen.HeartRate => "Title",
                 Menu.Screen.Settings or Menu.Screen.Controls when set != "" => set,
-                _ => game.City && game.City.Below ? Sets[0] : Sets[game.LevelIndex],
+                _ => game.City && game.City.Below ? Sets[0] : game.Tower ? game.Tower.Now.plan.music : Sets[game.LevelIndex],
             };
             // The title tune is there both ways at once, and follows whichever heart rate you're looking at.
             var tiers = Kit.I.heart.tiers;

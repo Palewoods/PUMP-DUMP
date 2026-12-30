@@ -200,14 +200,15 @@ namespace PumpDump
             portrait.enabled = game.Menu.Current == Menu.Screen.Title;
             if (portrait.enabled) Exhibit();
             if (!shown) return;
-            lamp.color = game.Level.mood.hands;
+            var mood = game.Tower ? game.Tower.Now.plan.mood : game.Level.mood;
+            lamp.color = mood.hands;
             var weapon = Get(name);
             weapon.root.gameObject.SetActive(true);
             var poses = weapon.poses;
             // Steel only mirrors, so under an orange sky it would turn to rust: take some of the sun's colour back out.
-            var sun = game.Level.mood.sun;
+            var sun = mood.sun;
             var grey = (sun.r + sun.g + sun.b) / 3;
-            var tint = Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.2f);
+            var tint = grey == 0 ? Color.white : Color.LerpUnclamped(Color.white, new Color(grey / sun.r, grey / sun.g, grey / sun.b), 0.2f);
             void Dress(Weapon what)
             {
                 foreach (var paint in what.paint) paint.SetColor("_BaseColor", tint);

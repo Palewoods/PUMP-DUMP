@@ -112,9 +112,13 @@ namespace PumpDump
         /// Fire and smoke are lit from the upper left, so they only lean a little.
         static float Lean => Random.Range(-25f, 25f);
 
+        /// Told of every bullet that hits the level, and where.
+        public System.Action<Vector3> struck;
+
         /// A bullet hitting the level.
         public void Dust(Vector3 at, Vector3 normal, bool metal = false)
         {
+            struck?.Invoke(at);
             Mark(holes, MaxHoles, holeLooks[Random.Range(0, 2) + (metal ? 2 : 0)], at, normal, Random.Range(6, 9), Random.value * 360);
             Emit(sprays, at + normal * 2, Vector3.zero, metal ? 34 : 20, 0.16f, Color.white, Random.value * 360);
             if (!metal) Emit(puffs, at + normal * 3, normal * 30, Random.Range(18, 28), 0.5f, new Color(0.8f, 0.72f, 0.62f), Lean);

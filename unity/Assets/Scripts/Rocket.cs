@@ -35,6 +35,11 @@ namespace PumpDump
         {
             var dt = Time.fixedDeltaTime;
             var from = transform.position;
+            if (Portal.Carry(ref from, ref velocity, dt))
+            {
+                transform.SetPositionAndRotation(from, Quaternion.LookRotation(velocity));
+                return;
+            }
             if (cone > 0) Seek(from, dt);
             var travel = velocity * dt;
             var length = travel.magnitude;

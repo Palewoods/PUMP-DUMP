@@ -37,6 +37,11 @@ namespace PumpDump
             origin = Vector2.zero;
             GUI.matrix = Matrix4x4.Scale(new Vector3(Scale, Scale, 1));
             GUI.color = Color.white;
+            Ready();
+        }
+
+        static void Ready()
+        {
             if (art != null) return;
             art = new();
             foreach (var picture in Kit.I.art) art[picture.name] = picture;
@@ -116,6 +121,47 @@ namespace PumpDump
                 if (letter != null) Cut("Font" + font, x, y, new RectInt(letter.x, 0, letter.w, f.picture.height), ink);
                 x += (letter?.w ?? f.face.space) + f.face.gap;
             }
+        }
+
+        static readonly Dictionary<(string, Color), Material> inks = new();
+
+        /// Lettering to hang in the world, one unit high to a letter, facing back the way it was put.
+        public static GameObject Sign(string text, string font, Color ink)
+        {
+            Ready();
+            var f = fonts[font];
+            float tall = f.picture.height, wide = f.picture.width;
+            var (at, uv, corners) = (new List<Vector3>(), new List<Vector2>(), new List<int>());
+            var rows = text.ToUpperInvariant().Split('\n');
+            for (var i = 0; i < rows.Length; i++)
+            {
+                float x = -Measure(rows[i], font) / 2f, y = ((rows.Length - 1) / 2f - i) * tall * 1.35f - tall / 2;
+                foreach (var c in rows[i])
+                {
+                    if (f.at[c & 127] is { } letter)
+                    {
+                        var k = at.Count;
+                        at.AddRange(new Vector3[] { new(x, y), new(x, y + tall), new(x + letter.w, y + tall), new(x + letter.w, y) });
+                        uv.AddRange(new Vector2[] { new(letter.x / wide, 0), new(letter.x / wide, 1), new((letter.x + letter.w) / wide, 1), new((letter.x + letter.w) / wide, 0) });
+                        corners.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 });
+                    }
+                    x += (f.at[c & 127]?.w ?? f.face.space) + f.face.gap;
+                }
+            }
+            var mesh = new Mesh { vertices = at.ConvertAll(p => p / tall).ToArray(), uv = uv.ToArray(), triangles = corners.ToArray(), colors = at.ConvertAll(_ => Color.white).ToArray() };
+            mesh.RecalculateBounds();
+            if (!inks.TryGetValue((font, ink), out var look) || !look)
+            {
+                look = inks[(font, ink)] = new Material(Kit.I.shade);
+                look.SetTexture("_BaseMap", f.picture);
+                look.SetColor("_BaseColor", ink);
+            }
+            var go = new GameObject("Sign");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = look;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return go;
         }
 
         public static List<string> Wrap(string text, string font, int width)

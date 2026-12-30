@@ -42,6 +42,7 @@ namespace PumpDump
                     case "at": game.Player.Place(new Vector3(N(1), N(2), N(3)), N(4) * Mathf.Deg2Rad, N(5) * Mathf.Deg2Rad); break;
                     case "retry": game.Retry(); break;
                     case "city": game.City.Skip((City.Stage)(int)N(1)); break;
+                    case "floor": game.Tower.Skip((int)N(1)); break;
                     case "house": game.House.Enter(N(1), N(2)); break; // how far in, and how far across
                     case "press": GameInput.Press(Which()); break;
                     case "hold":

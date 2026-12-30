@@ -35,6 +35,7 @@ Shader "PumpDump/World"
             #pragma multi_compile _ _LIGHT_LAYERS
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Twist.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -67,9 +68,10 @@ Shader "PumpDump/World"
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                o.positionWS = TransformObjectToWorld(v.positionOS.xyz);
+                float3 normal = TransformObjectToWorldNormal(v.normalOS);
+                o.positionWS = Twist(TransformObjectToWorld(v.positionOS.xyz), normal);
                 o.positionCS = TransformWorldToHClip(o.positionWS);
-                o.normalWS = TransformObjectToWorldNormal(v.normalOS);
+                o.normalWS = normal;
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.colour = v.colour;
                 o.fog = ComputeFogFactor(o.positionCS.z);

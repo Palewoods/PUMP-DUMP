@@ -1,9 +1,10 @@
-"""Draws the world's textures into unity/Assets/Textures: python tools/textures.py
+"""Draws the world's textures into unity/Assets/Textures: python tools/textures.py [world office cut_outs fittings]
 
 Surfaces are made believable at a size nobody will ever see them at, with bumps beside them (_n): the game's own big
 pixels do the simplifying. They tile."""
 import math
 import os
+import sys
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -322,6 +323,55 @@ def world():
     believable("Ballast", rgb, 6 * rim * (0.6 + 0.6 * kind) + 5 * slope * rim)
 
 
+def office():
+    """What a head office was done up in, in 1971, and hasn't been since."""
+    y, x = np.mgrid[0:BIG, 0:BIG]
+    u, v = x * 256 / BIG, y * 256 / BIG
+    grit = field(256, 256, 1, 2)
+    big, mid = field(3, 3, 2, 5), field(14, 14, 3, 4)
+    runs = field(2, 40, 4, 4)
+    flat = lambda colour, light: np.asarray(colour) * light[..., None]
+
+    # Woodchip under twelve coats of cream, and fifty years of everybody's cigarettes.
+    chips = step(0.6, 0.72, field(110, 110, 101, 2))
+    rgb = flat((0.63, 0.57, 0.43), 0.84 + 0.1 * chips + 0.12 * (mid - 0.5) + 0.22 * (big - 0.5))
+    rgb = lay(rgb, (0.42, 0.32, 0.18), 0.4 * step(0.55, 0.8, runs) * step(0.4, 0.7, big))
+    believable("Wall", rgb, 2.6 * chips + 0.5 * grit)
+
+    # A hung ceiling: tiles in a metal grid, full of holes, and stained where something's leaking upstairs.
+    edge, one, two = cells(u, v, 64, 64, 0, 102)
+    bar = 1 - step(1.3, 1.8, edge)
+    hole = step(0.74, 0.8, field(150, 150, 103, 1)) * (1 - bar)
+    rgb = flat((0.66, 0.64, 0.57), 0.86 + 0.12 * one + 0.08 * (mid - 0.5))
+    rgb = lay(rgb, (0.2, 0.18, 0.15), 0.75 * hole)
+    ring = np.exp(-((field(4, 4, 104, 3) - 0.6) / 0.02) ** 2) + 0.35 * step(0.6, 0.66, field(4, 4, 104, 3))
+    rgb = lay(rgb, (0.4, 0.27, 0.12), 0.6 * ring * (two > 0.45) * (1 - bar))
+    rgb = lay(rgb, (0.5, 0.49, 0.45), bar)
+    believable("Ceiling", rgb, 3 * bar - 2.5 * hole)
+
+    # Veneer: walnut in upright panels, a dark groove between each.
+    edge, one, two = cells(u, v, 32, 256, 0, 105)
+    grain = 0.6 * field(3, 90, 106, 4) + 0.4 * field(6, 30, 107, 3)
+    groove = 1 - step(0.4, 1.1, np.minimum(u % 32, 32 - u % 32))
+    rgb = flat((0.34, 0.19, 0.095), 0.62 + 0.34 * one + 0.75 * (grain - 0.4))
+    rgb = lay(rgb, (0.05, 0.03, 0.02), 0.9 * groove)
+    believable("Veneer", rgb, 1.2 * grain - 3 * groove)
+
+    # Office carpet: tiles laid every other one sideways, mustard and brown, flattened down the middle.
+    edge, one, two = cells(u, v, 64, 64, 0, 108)
+    turn = (np.floor(u / 64) + np.floor(v / 64)) % 2 > 0
+    rib = 0.5 + 0.5 * np.sin(np.where(turn, u, v) * math.tau / 2)
+    rgb = np.where(turn[..., None], np.array((0.36, 0.27, 0.11)), np.array((0.29, 0.2, 0.1))) * (0.62 + 0.34 * rib + 0.16 * one + 0.4 * (mid - 0.5))[..., None]
+    rgb = lay(rgb, (0.1, 0.075, 0.05), 0.55 * step(0.6, 0.74, big) + 0.5 * (1 - step(0.2, 0.6, edge)))
+    believable("Weave", rgb, 1.6 * rib + 1.2 * grit)
+
+    # White, and nothing else: for a corridor nobody's meant to be able to tell from the next one.
+    edge, one, _ = cells(u, v, 128, 256, 0, 109)
+    rgb = flat((0.8, 0.8, 0.77), 0.95 + 0.05 * (big - 0.5) + 0.03 * (grit - 0.5))
+    rgb = lay(rgb, (0.55, 0.55, 0.52), 0.6 * (1 - step(0.15, 0.5, edge)))
+    believable("White", rgb, 0.6 * step(0.15, 0.5, edge))
+
+
 def cut_outs():
     """Pictures with holes in, for things made of leaves. Roots at the bottom."""
     big = 4  # drawn this many times over, then shrunk
@@ -434,7 +484,7 @@ def fittings():
     save(np.where(((x + y) % 32 < 16)[..., None], (0.78, 0.55, 0.12), (0.09, 0.08, 0.08)), "Hazard")
 
 
-world()
-cut_outs()
-fittings()
+for part in (world, office, cut_outs, fittings):
+    if len(sys.argv) < 2 or part.__name__ in sys.argv[1:]:
+        part()
 print(len(os.listdir(OUT)), "files in", OUT)

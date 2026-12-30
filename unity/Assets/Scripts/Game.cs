@@ -12,7 +12,6 @@ namespace PumpDump
     {
         /// How close to the exit's middle counts, and between which heights.
         const float ExitRadius = 110, ExitBelow = -20, ExitAbove = 250;
-        const float LampRange = 1400;
         /// Go this long without hitting anybody and you hear every heart left, through the walls; sooner once there are only
         /// a few. It lasts this long after you've hit one.
         const float Lull = 15, ShortLull = 5, Hears = 12;
@@ -57,8 +56,12 @@ namespace PumpDump
         /// What only the City has: its train and its armoured car, and a house that isn't on any map.
         public City City { get; private set; }
         public WhiteHouse House { get; private set; }
+        /// And what only the Tower has: floors.
+        public Tower Tower { get; private set; }
+        /// What you need telling right now, if anything.
+        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : null;
         /// Nothing in your hands and nothing to fight, for as long as you're in there.
-        public bool Unarmed => House && House.Inside;
+        public bool Unarmed => (House && House.Inside) || (Tower && Tower.Now.Eyes != null);
         /// How dark it's gone, and how far the music and the street have faded: 0..1.
         public float Dark { get; set; }
         public float Hush => House ? House.Hush : 0;
@@ -224,6 +227,7 @@ namespace PumpDump
             Ritual = null;
             City = null;
             House = null;
+            Tower = null;
             Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
@@ -233,7 +237,7 @@ namespace PumpDump
             Fx.Create();
             Light(Level.mood, built.lamps);
             foreach (var part in built.parts)
-                foreach (var at in part.lamps) Lamp(at, Level.mood, part.root);
+                foreach (var at in part.lamps) Lamp(at, part.mood ?? Level.mood, part.root);
             for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
             Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
@@ -255,8 +259,10 @@ namespace PumpDump
                 City = City.Begin(built.root);
                 House = WhiteHouse.Begin(built.root);
             }
+            if (Level.tower) Tower = Tower.Begin(built);
+            foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
+            if (Tower) Tower.Resume(Player.State.position);
             if (saved == null) return;
-            foreach (var i in saved.dead) hunters[i].Bury();
             if (City) City.Resume(saved.at, saved.blocked);
         }
 
@@ -286,18 +292,27 @@ namespace PumpDump
             lamp.transform.position = at;
             lamp.transform.SetParent(parent, true);
             lamp.color = mood.lamp;
-            lamp.range = LampRange;
+            lamp.range = mood.lampRange;
             lamp.intensity = Fx.Bright(mood.lampPower);
             Halo.Put(at, mood.lamp, 130).transform.SetParent(lamp.transform, true);
         }
 
         static void Light(Mood mood, List<Vector3> lamps)
         {
+            Dress(mood);
+            foreach (var at in lamps) Lamp(at, mood);
+        }
+
+        static Light sun;
+
+        /// The sky, the fog and the sun of a mood, in place of whatever was there.
+        public static void Dress(Mood mood)
+        {
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = mood.fog;
-            RenderSettings.fogStartDistance = 500;
-            RenderSettings.fogEndDistance = 4800;
+            RenderSettings.fogStartDistance = mood.near;
+            RenderSettings.fogEndDistance = mood.far;
             RenderSettings.ambientMode = AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = mood.sky;
             RenderSettings.ambientEquatorColor = Color.Lerp(mood.sky, mood.ground, 0.5f) * 0.95f;
@@ -312,15 +327,15 @@ namespace PumpDump
             RenderSettings.customReflectionTexture = Reflection(mood);
             foreach (var name in new[] { "Asphalt", "Deck", "Marble", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
 
-            var sun = new GameObject("Sun").AddComponent<Light>();
+            if (!sun) sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = mood.sun;
             sun.intensity = mood.sunPower;
+            sun.enabled = mood.sunPower > 0;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
             sun.transform.rotation = Quaternion.LookRotation(mood.sunWay);
             RenderSettings.sun = sun;
-            foreach (var at in lamps) Lamp(at, mood);
         }
 
         /// What metal and puddles mirror: the sky, a bright band at the horizon, and the dark ground.
@@ -396,9 +411,10 @@ namespace PumpDump
                 return;
             }
             if (House) House.Tick(dt);
-            if (House && House.Held) Player.Still();
+            if ((House && House.Held) || (Tower && Tower.Now.Eyes != null)) Player.Still();
             else Player.Tick(dt);
             if (City) City.Tick(dt);
+            if (Tower) Tower.Tick(dt);
             if (Unarmed) Heart.held = false;
             else
             {
@@ -553,7 +569,8 @@ namespace PumpDump
             Menu.Show(Menu.Screen.Died);
         }
 
-        void Clear()
+        /// The level is done.
+        public void Clear()
         {
             Heart.held = false;
             Hold();
@@ -578,6 +595,15 @@ namespace PumpDump
             r.material = Kit.I.glow;
             r.material.SetColor("_BaseColor", colour * 1.3f);
             return go.AddComponent<Halo>();
+        }
+
+        static readonly List<Halo> all = new();
+        void OnEnable() => all.Add(this);
+        void OnDisable() => all.Remove(this);
+        /// Towards somebody looking this way.
+        public static void Face(Quaternion turn)
+        {
+            foreach (var halo in all) halo.transform.rotation = turn;
         }
 
         void LateUpdate() => transform.rotation = Game.I.Player.Eye.rotation;

@@ -170,6 +170,7 @@ REAL = {
     "glass": ("wet", (0.02, 0.026, 0.032)), "paint_red": ("paint", (0.2, 0.022, 0.016)), "hair_brown": ("hair", (0.05, 0.026, 0.012)),
     "moulded": ("moulded", (0.013, 0.013, 0.014)), "blackthorn": ("wood", (0.034, 0.015, 0.01)), "lead": ("hide", (0.12, 0.016, 0.011)), "ink": ("ink", (0.002, 0.002, 0.0025)), "chalk": ("paper", (0.85, 0.85, 0.82)), "buoy": ("paint", (0.42, 0.1, 0.016)), "card": ("paper", (0.24, 0.16, 0.08)),
     "patent": ("wet", (0.006, 0.006, 0.008)),
+    "plating": ("coated", (0.026, 0.029, 0.035)), "eyeshade": ("wet", (0.012, 0.09, 0.035)), "blazer": ("cloth", (0.013, 0.042, 0.029)), "tweed": ("cloth", (0.1, 0.072, 0.042)),
     "tunic": ("cloth", (0.015, 0.017, 0.026)), "capcloth": ("cloth", (0.014, 0.015, 0.021)), "livery": ("cloth", (0.066, 0.013, 0.016)), "mac": ("cloth", (0.22, 0.165, 0.095)), "headscarf": ("cloth", (0.2, 0.036, 0.03)), "visor": ("wet", (0.03, 0.036, 0.042)), "signwhite": ("paint", (0.4, 0.38, 0.33)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
 }
@@ -302,6 +303,11 @@ def real(maps, names, seed=1, spills=()):
             pores = fbm(p, 14, seed + 36, 2)
             c *= (0.84 + 0.18 * fine + 0.14 * pores)[..., None]
             g, h = 0.2 + 0.12 * step(0.5, 0.7, big) - 0.08 * pores, 0.007 * pores + 0.004 * fine
+        elif kind == "coated":  # baked on at the factory, and only through to the metal on the corners he knocks
+            bare = np.clip(outer * step(0.4, 0.62, mid), 0, 1)
+            c *= (0.85 + 0.3 * big)[..., None]
+            c = mix(mix(c, np.array(base) * 0.35, 0.7 * deep), (0.3, 0.29, 0.28), 0.8 * bare)
+            m, g, h = 0.35 + 0.55 * bare, 0.56 - 0.12 * mid - 0.2 * deep, -0.008 * bare
         elif kind == "moulded":  # black plastic, gone grey where it's been carried
             c *= (0.85 + 0.3 * mid)[..., None]
             c = mix(c, (0.05, 0.05, 0.052), 0.6 * outer)

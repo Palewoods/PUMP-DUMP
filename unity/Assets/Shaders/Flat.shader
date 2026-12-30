@@ -28,6 +28,7 @@ Shader "PumpDump/Flat"
             #pragma fragment Frag
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Twist.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
@@ -43,7 +44,8 @@ Shader "PumpDump/Flat"
             Varyings Vert(Attributes v)
             {
                 Varyings o;
-                o.positionCS = TransformObjectToHClip(v.positionOS.xyz);
+                float3 none = 0;
+                o.positionCS = TransformWorldToHClip(Twist(TransformObjectToWorld(v.positionOS.xyz), none));
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.colour = v.colour;
                 o.fog = ComputeFogFactor(o.positionCS.z);

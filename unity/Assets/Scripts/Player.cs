@@ -19,6 +19,8 @@ namespace PumpDump
         public bool SeesSelf => thirdPerson;
         /// Camera easing: hidden steps, lean, widening, slide, dash; and how hard it's shaken and kicked.
         float step, roll, wide, drop, dash, shake, kick;
+        /// How far over you still are from coming through a doorway that was, in degrees.
+        float tilt;
         /// How fast you were going up last tick.
         float falling;
         /// Steps taken: a foot comes down at each whole one. What you hold dips with them, see Held.
@@ -62,7 +64,7 @@ namespace PumpDump
             previous = at;
             yaw = turn;
             pitch = tilt;
-            step = roll = wide = drop = dash = shake = kick = Rush = 0;
+            step = roll = wide = drop = dash = shake = kick = Rush = this.tilt = 0;
         }
 
         /// Where falling out of the world, or asking to, puts you.
@@ -105,6 +107,7 @@ namespace PumpDump
             var grounded = state.onGround;
             previous = state.position;
             state = Movement.Step(state, input, tuning, dt);
+            if (Portal.All.Count > 0) Pass();
             // A step moves the feet all at once: move the camera's start too, and ease the rest out.
             if (grounded && state.onGround)
             {
@@ -131,6 +134,54 @@ namespace PumpDump
             (wasDashing, wasSlamming) = (dashing, slamming);
         }
 
+        /// Through a doorway, if your eyes went through one: out of the other, looking the same way as far as that can tell. The
+        /// floor may well be somewhere else. You come down on it.
+        void Pass()
+        {
+            var up = Vector3.up * (tuning.eyeHeight + step - drop);
+            var eye = previous + up;
+            if (Portal.On(eye, state.position - previous, out _) is not { } portal) return;
+            Through(portal.Turn, portal.Beyond, portal.Growth);
+            portal.used?.Invoke();
+        }
+
+        /// All at once somewhere else, and turned by so much. You go on the way you were going.
+        public void Through(Quaternion turn, System.Func<Vector3, Vector3> beyond, float growth = 1)
+        {
+            var up = Vector3.up * (tuning.eyeHeight + step - drop);
+            var eye = previous + up;
+            var facing = turn * Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, tilt);
+            var ahead = facing * Vector3.forward;
+            var flat = Movement.Flat(ahead);
+            if (flat.magnitude > 0.02f) yaw = Mathf.Repeat(Mathf.Atan2(flat.x, flat.z), 2 * Mathf.PI);
+            pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(ahead.y, -1, 1)), -Mathf.PI / 2 + 0.01f, Mathf.PI / 2 - 0.01f);
+            tilt = Vector3.SignedAngle(Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, 0) * Vector3.up, facing * Vector3.up, ahead);
+
+            Vector3 was = beyond(eye), now = beyond(state.position + up);
+            var feet = now - up;
+            // Your feet go where there's a floor for them, and your eyes catch up.
+            var reach = tuning.eyeHeight * Mathf.Max(growth, 1) + 8;
+            if (World.CastRay(now, Vector3.down * reach, out var floor))
+            {
+                var on = now.y - floor.fraction * reach + 0.2f;
+                if (on > feet.y || growth > 1.01f)
+                {
+                    step += feet.y - on;
+                    feet.y = on;
+                }
+            }
+            previous = feet - (now - was);
+            state.velocity = turn * state.velocity;
+            if (state.slam != null) state.slam = state.slam + feet.y - state.position.y;
+            if (state.dash is { } dashed)
+            {
+                dashed.dir = Movement.Flat(turn * dashed.dir).normalized;
+                state.dash = dashed.dir == Vector3.zero ? null : dashed;
+            }
+            (state.wall, state.lastWall) = (null, null);
+            state.position = feet;
+        }
+
         /// The heart rate makes every way of moving faster.
         void Quicken(float by)
         {
@@ -147,7 +198,7 @@ namespace PumpDump
         void Update()
         {
             if (!Game.I.Playing) return;
-            var turn = GameInput.Look(Time.deltaTime);
+            var turn = GameInput.Look(Time.unscaledDeltaTime);
             yaw = Mathf.Repeat(yaw + turn.x, 2 * Mathf.PI);
             pitch = Mathf.Clamp(pitch + turn.y, -Mathf.PI / 2 + 0.01f, Mathf.PI / 2 - 0.01f);
         }
@@ -160,6 +211,7 @@ namespace PumpDump
             var right = new Vector3(Mathf.Cos(yaw), 0, -Mathf.Sin(yaw));
             var lean = state.wall is { kind: WallKind.Run } wall ? -Vector3.Dot(wall.plane.normal, right) * WallLean * Mathf.Clamp01(3 * (1 - wall.time / tuning.wallRunMaxTime)) : 0; // upright again as you slip
             roll += (lean - roll) * ease;
+            tilt *= Mathf.Exp(-4.5f * dt);
             var speed = Movement.Flat(state.velocity).magnitude;
             // Feet: on the floor or along a wall, but not while sliding.
             if (Game.I.Playing && (state.wall != null || (state.onGround && !state.sliding)))
@@ -177,10 +229,11 @@ namespace PumpDump
             kick *= Mathf.Exp(-11 * dt);
 
             var feet = Vector3.Lerp(previous, state.position, Game.Blend);
-            Eye.SetPositionAndRotation(feet + Vector3.up * (tuning.eyeHeight + step - drop), Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, roll + Sway));
+            Eye.SetPositionAndRotation(feet + Vector3.up * (tuning.eyeHeight + step - drop), Quaternion.Euler(-pitch * Mathf.Rad2Deg, yaw * Mathf.Rad2Deg, roll + Sway + tilt));
             var ritual = Game.I.Ritual;
             skin.enabled = !ritual;
             if (ritual) Eye.SetPositionAndRotation(ritual.At, ritual.Turn);
+            else if (Game.I.Tower && Game.I.Tower.Now.Eyes is { } eyes) Eye.SetPositionAndRotation(eyes.at, eyes.turn);
             else if (thirdPerson)
             {
                 // Pulled back behind the head, stopping short of walls.
@@ -199,6 +252,7 @@ namespace PumpDump
             body.kick = Mathf.Clamp01(kick);
             // Looking out of its eyes, all you see of it is its shadow.
             skin.shadowCastingMode = thirdPerson ? ShadowCastingMode.On : ShadowCastingMode.ShadowsOnly;
+            Portal.Draw(view, skin);
         }
     }
 }

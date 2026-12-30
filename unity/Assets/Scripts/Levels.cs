@@ -10,6 +10,8 @@ namespace PumpDump
         public float sunPower, stars, wet;
         /// How bright each lamp is.
         public float lampPower = 9;
+        /// And how far it reaches; and where the fog starts and has covered everything.
+        public float lampRange = 1400, near = 500, far = 4800;
         /// Which way the sunlight travels.
         public Vector3 sunWay;
         /// The light on what you're holding.
@@ -54,6 +56,8 @@ namespace PumpDump
         public (float z, string words)[] calls = { };
         /// There's a train to catch, and somewhere to stay away from: see City and WhiteHouse.
         public bool city;
+        /// It goes up: see Tower.
+        public bool tower;
         /// Rain, lightning, and a floor that jumps with the thunder.
         public bool storm;
     }
@@ -199,6 +203,7 @@ namespace PumpDump
                 build = BuildShip,
             },
             City(),
+            MorrowsTower(),
         };
 
         /// The level after this one, or 0.

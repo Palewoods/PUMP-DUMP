@@ -365,10 +365,80 @@ def city():
         save(f"Scratch{i + 1}", x * np.interp(t, (0, 0.03, seconds - 0.1, seconds), (0, 1, 1, 0)), 0.55, 1.6, seconds + 0.2)
 
 
+def lift():
+    """What plays in the lifts: the company jingle, on an electric organ, by somebody who's paid by the hour. And the
+    helicopter it was saving up for."""
+    beat, bars = 60 / 112, 8
+    n = round(bars * 4 * beat * RATE)
+    left, right = np.zeros(n), np.zeros(n)
+    rng = np.random.default_rng(61)
+
+    def lay(at, x, v, side=0.0):
+        """Round the end and back to the start, so there's no gap."""
+        k = (round(at * beat * RATE) + np.arange(len(x))) % n
+        np.add.at(left, k, x * v * (1 - side))
+        np.add.at(right, k, x * v * (1 + side))
+
+    def organ(midi, beats):
+        t = time(beats * beat)
+        f = 440 * 2 ** ((midi - 69) / 12) * (1 + 0.006 * np.sin(TAU * 6.1 * t))
+        turn = np.cumsum(f) / RATE
+        tone = sum(a * np.sin(TAU * k * turn) for k, a in ((0.5, 0.5), (1, 1), (2, 0.55), (3, 0.3), (4, 0.22), (6, 0.1)))
+        return tone * np.minimum(1, np.minimum(t * 160, (t[-1] - t) * 40))
+
+    def bell(midi, seconds=1.1):
+        t, f = time(seconds), 440 * 2 ** ((midi - 69) / 12)
+        return (np.sin(TAU * f * t) + 0.3 * np.sin(TAU * f * 3.93 * t) * np.exp(-9 * t)) * np.exp(-3.4 * t) * (1 + 0.3 * np.sin(TAU * 5.2 * t))
+
+    # To-mor-row, with the sort of chords that never quite land.
+    tune = ((0, 64, 1), (1, 67, 1), (2, 72, 2.5), (5, 71, 0.75), (6, 69, 0.75), (7, 67, 1), (8, 64, 1), (9, 67, 1), (10, 74, 2.5), (13, 72, 2.5),
+            (16, 69, 1), (17, 72, 1), (18, 76, 2.5), (21, 74, 0.75), (22, 72, 0.75), (23, 69, 1), (24, 67, 1), (25, 71, 1), (26, 74, 2), (28, 72, 3.6))
+    for at, midi, beats in tune:
+        lay(at + 0.03, organ(midi, beats * 0.92), 0.2, -0.15)
+        if beats > 2:
+            lay(at + 0.5, bell(midi + 12), 0.16, 0.5)
+            lay(at + 1.5, bell(midi + 7), 0.12, 0.6)
+    chords = ((48, 52, 55, 59, 62), (45, 52, 55, 60, 62), (50, 53, 57, 60, 64), (43, 53, 59, 62, 64), (53, 57, 60, 64, 67), (46, 53, 56, 62, 67), (43, 53, 57, 60, 64), (48, 55, 59, 62, 64))
+    for bar, (root, *rest) in enumerate(chords):
+        for at in (0, 1.5, 2.5, 3.5):
+            for m in rest:
+                lay(bar * 4 + at, organ(m, 0.42), 0.05, 0.25)
+        for at, m in ((0, root), (1.5, root + 7), (2, root + 7), (3.5, root)):
+            t = time(0.42)
+            lay(bar * 4 + at, np.sin(TAU * 440 * 2 ** ((m - 12 - 69) / 12) * t) * np.exp(-3 * t) * np.minimum(1, t * 300), 0.42)
+        for k in range(8):
+            t = time(0.09)
+            lay(bar * 4 + k / 2, cut(rng.normal(size=len(t)), "high", 6500) * np.exp(-t * (60 if k % 2 else 38)), 0.045, 0.3)
+        for at in (0, 1.5, 3) if bar % 2 == 0 else (1, 2.5):
+            t = time(0.05)
+            lay(bar * 4 + at, np.sin(TAU * 1750 * t) * np.exp(-t * 110), 0.2, -0.4)
+    # Out of a speaker the size of a saucer.
+    out = []
+    for x in (left, right):
+        y = np.tile(x, 3)
+        y = np.tanh(cut(cut(y, "high", 260), "low", 3900) * 1.6)
+        out.append(y[n:2 * n])
+    x = np.stack(out, 1)
+    write("Muzak", x / np.abs(x).max() * 0.62)
+
+    # Two blades, eleven times a second, chopping up a gale; a turbine behind.
+    long, every = 4, 11
+    even = lambda q: q / q.std()
+    gale = even(loop(np.tile(recording("sfx/wind1/wind1.wav"), 2), long))
+    t = time(long)
+    phase = t * every % 1
+    slap = np.exp(-phase * 7) * np.minimum(1, phase * 40)
+    low = sum(np.sin(TAU * every * k * t + k) * a for k, a in ((1, 1), (2, 0.8), (3, 0.5), (5, 0.25)))
+    noise = even(loop(cut(rng.normal(size=(long + 4) * RATE), "band", (110, 1300)), long))
+    whine = sum(np.sin(TAU * f * t) * a for f, a in ((812, 1), (1624, 0.4), (2391, 0.3))) * (1 + 0.1 * np.sin(TAU * 0.5 * t))
+    x = np.tanh((noise * slap * 1.5 + gale * (0.35 + 0.8 * slap) + low * 0.5 + whine * 0.09) * 0.55)
+    write("Blades", x / np.abs(x).max() * 0.7)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), flare()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), flare(), lift()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

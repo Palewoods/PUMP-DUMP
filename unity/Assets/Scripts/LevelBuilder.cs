@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Ballast, Brick, Cabin, Carpet, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Marble, Paving, Planks, Plates, Roof, Slabs, Tiles, Count }
+    public enum Surface { Asphalt, Ballast, Brick, Cabin, Carpet, Ceiling, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Marble, Paving, Planks, Plates, Roof, Slabs, Tiles, Veneer, Wall, Weave, White, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.
@@ -27,6 +27,8 @@ namespace PumpDump
 
         public readonly Transform root;
         public readonly List<Vector3> lamps = new();
+        /// The light here, if it isn't the level's.
+        public Mood mood;
         readonly Patch[] patches = new Patch[(int)Surface.Count];
         readonly Patch shade = new(), tufts = new();
         readonly Transform solid;
@@ -47,7 +49,7 @@ namespace PumpDump
         {
             var go = new GameObject(name).transform;
             go.SetParent(root, false);
-            var part = new LevelBuilder(go) { along = along };
+            var part = new LevelBuilder(go) { along = along, turned = turned, about = about, times = times, shift = shift };
             parts.Add(part);
             return part;
         }
@@ -56,7 +58,15 @@ namespace PumpDump
 
         /// How much further ahead everything is put than it says: a stretch of a level drawn in one place can stand in another.
         public float along;
-        Vector3 Moved(Vector3 at) => at + Vector3.forward * along;
+        /// And what of it is turned, about where, and made so many times bigger: for rooms that aren't the right way up.
+        public Quaternion turned = Quaternion.identity;
+        public Vector3 about;
+        public float times = 1;
+        /// And moved over, last of all.
+        public Vector3 shift;
+        public Vector3 Moved(Vector3 at) => about + turned * ((at - about) * times) + Vector3.forward * along + shift;
+        public Portal Doorway(Vector3 middle, Vector3 out_, float wide, float high) =>
+            PumpDump.Portal.Put(root, Moved(middle), turned * Quaternion.LookRotation(out_, Mathf.Abs(out_.y) > 0.5f ? Vector3.forward : Vector3.up), new Vector2(wide, high) * times);
 
         public void Light(Vector3 at) => lamps.Add(Moved(at));
 
@@ -70,8 +80,8 @@ namespace PumpDump
         {
             var go = new GameObject(metal ? "Metal" : "Box") { layer = World.Layer };
             go.transform.SetParent(solid, false);
-            go.transform.SetPositionAndRotation(Moved(middle), turn);
-            go.AddComponent<BoxCollider>().size = size;
+            go.transform.SetPositionAndRotation(Moved(middle), turned * turn);
+            go.AddComponent<BoxCollider>().size = size * times;
         }
 
         static Vector3 Abs(Vector3 v) => new(Mathf.Abs(v.x), Mathf.Abs(v.y), Mathf.Abs(v.z));
@@ -139,13 +149,12 @@ namespace PumpDump
         /// Shade on the ground round something: a strip along each side and a corner between.
         void Under(Vector3 middle, Vector3 half)
         {
-            middle = Moved(middle);
             var y = middle.y - half.y + 0.6f;
             float x0 = middle.x - half.x, x1 = middle.x + half.x, z0 = middle.z - half.z, z1 = middle.z + half.z;
             var reach = Mathf.Min(Shade, half.y * 2);
             var dark = new Color(0, 0, 0, 0.55f);
             var clear = new Color(0, 0, 0, 0);
-            void Strip(Vector2 p, Vector2 q, Vector2 outP, Vector2 outQ) => Quad(shade, new(p.x, y, p.y), new(outP.x, y, outP.y), new(outQ.x, y, outQ.y), new(q.x, y, q.y), Vector3.up, Vector2.zero, Vector2.zero, dark, clear);
+            void Strip(Vector2 p, Vector2 q, Vector2 outP, Vector2 outQ) => Quad(shade, Moved(new(p.x, y, p.y)), Moved(new(outP.x, y, outP.y)), Moved(new(outQ.x, y, outQ.y)), Moved(new(q.x, y, q.y)), turned * Vector3.up, Vector2.zero, Vector2.zero, dark, clear);
             Strip(new(x0, z1), new(x1, z1), new(x0, z1 + reach), new(x1, z1 + reach));
             Strip(new(x1, z0), new(x0, z0), new(x1, z0 - reach), new(x0, z0 - reach));
             Strip(new(x1, z1), new(x1, z0), new(x1 + reach, z1), new(x1 + reach, z0));
@@ -153,10 +162,10 @@ namespace PumpDump
             foreach (var (x, z, sx, sz) in new[] { (x1, z1, 1, 1), (x1, z0, 1, -1), (x0, z0, -1, -1), (x0, z1, -1, 1) })
             {
                 var i = shade.at.Count;
-                shade.at.AddRange(new Vector3[] { new(x, y, z), new(x + sx * reach, y, z), new(x + sx * reach * 0.7f, y, z + sz * reach * 0.7f), new(x, y, z + sz * reach) });
+                shade.at.AddRange(new[] { Moved(new(x, y, z)), Moved(new(x + sx * reach, y, z)), Moved(new(x + sx * reach * 0.7f, y, z + sz * reach * 0.7f)), Moved(new(x, y, z + sz * reach)) });
                 for (var k = 0; k < 4; k++)
                 {
-                    shade.normals.Add(Vector3.up);
+                    shade.normals.Add(turned * Vector3.up);
                     shade.uvs.Add(Vector2.zero);
                     shade.colours.Add(k == 0 ? dark : clear);
                 }
@@ -167,6 +176,9 @@ namespace PumpDump
         void Faces(Vector3 middle, Vector3 half, Quaternion turn, Surface side, Surface top, bool grounded)
         {
             middle = Moved(middle);
+            half *= times;
+            turn = turned * turn;
+            float tile = Tile * times, grime = Grime * times;
             foreach (var n in new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back })
             {
                 var flat = n.y != 0;
@@ -176,14 +188,14 @@ namespace PumpDump
                 float w = Mathf.Abs(Vector3.Dot(right, half)), h = Mathf.Abs(Vector3.Dot(up, half)), d = Mathf.Abs(Vector3.Dot(n, half));
                 var face = middle + turn * (n * d);
                 Vector3 r = turn * right, u = turn * up;
-                Vector2 At(float x, float y) => new((Vector3.Dot(middle, r) + x) / Tile, (Vector3.Dot(middle, u) + y) / Tile);
+                Vector2 At(float x, float y) => new((Vector3.Dot(middle, r) + x) / tile, (Vector3.Dot(middle, u) + y) / tile);
                 void Part(float low, float high, Color foot, Color head) =>
                     Quad(patch, face - r * w + u * low, face - r * w + u * high, face + r * w + u * high, face + r * w + u * low, turn * n, At(-w, low), At(w, high), foot, head);
                 var under = n.y < 0 ? Color.white * 0.55f : Color.white;
                 if (flat || !grounded) Part(-h, h, under, under);
                 else
                 {
-                    var split = Mathf.Min(-h + Grime, h);
+                    var split = Mathf.Min(-h + grime, h);
                     Part(-h, split, new Color(0.36f, 0.34f, 0.36f), Color.white);
                     if (split < h) Part(split, h, Color.white, Color.white);
                 }
@@ -322,6 +334,65 @@ namespace PumpDump
             }
         }
 
+        // ---- indoors ----
+
+        /// How thick a room's walls are.
+        public const float Thick = 16;
+
+        /// A way through a wall: on the 'n'ear side, the 'f'ar one, or the one at the low or high x ('w' and 'e'); how far along
+        /// it (x, or z as drawn), and how big.
+        public struct Way
+        {
+            public char side;
+            public float at, wide, high;
+            public Way(char side, float at, float wide = 96, float high = 114) => (this.side, this.at, this.wide, this.high) = (side, at, wide, high);
+        }
+
+        /// Four walls, a floor at `y` and a ceiling `high` over it, all as measured inside. `ceiling` null leaves it open.
+        public void Room(float x0, float x1, float y, float high, float z0, float z1, Surface floor, Surface wall, Surface? ceiling, params Way[] ways)
+        {
+            const float T = Thick;
+            Box(V(x0 - T, y - T, z0 + T), V(x1 + T, y, z1 - T), floor, floor, false);
+            if (ceiling is { } over) Box(V(x0 - T, y + high, z0 + T), V(x1 + T, y + high + T, z1 - T), over, over, false);
+            Wall('n', x0 - T, x1 + T, z0, y, high, wall, ways);
+            Wall('f', x0 - T, x1 + T, z1, y, high, wall, ways);
+            Wall('w', z1, z0, x0, y, high, wall, ways);
+            Wall('e', z1, z0, x1, y, high, wall, ways);
+        }
+
+        /// One wall of a room, its face at `face`, with the ways through it left out.
+        public void Wall(char side, float from, float to, float face, float y, float high, Surface surface, params Way[] ways)
+        {
+            const float T = Thick;
+            void Piece(float a, float b, float low, float top)
+            {
+                if (b - a < 0.1f || top - low < 0.1f) return;
+                var out_ = side is 'n' or 'e' ? face + T : face - T;
+                if (side is 'n' or 'f') Box(V(a, low, face), V(b, top, out_), surface, surface, low <= y + 0.1f);
+                else Box(V(face, low, a), V(out_, top, b), surface, surface, low <= y + 0.1f);
+            }
+            var at = from;
+            var mine = System.Array.FindAll(ways, w => w.side == side);
+            System.Array.Sort(mine, (a, b) => a.at.CompareTo(b.at));
+            foreach (var way in mine)
+            {
+                Piece(at, way.at - way.wide / 2, y, y + high);
+                Piece(way.at - way.wide / 2, way.at + way.wide / 2, y + way.high, y + high);
+                at = way.at + way.wide / 2;
+            }
+            Piece(at, to, y, y + high);
+        }
+
+        /// A painted slab turned any way at all, with nothing to bump into.
+        public void Slab(Vector3 middle, Vector3 size, Quaternion turn, Surface side, Surface top) => Faces(middle, size / 2, turn, side, top, false);
+
+        /// A lamp in the ceiling at `at`: a tray of light, and what it throws.
+        public void Strip(Vector3 at, float yaw = 0)
+        {
+            Model("CeilingLamp", at, yaw);
+            Light(at - Vector3.up * 14);
+        }
+
         // ---- models ----
 
         public GameObject Model(string name, Vector3 at, float yaw = 0, float scale = 1) => Model(name, at, yaw, Vector3.one * scale);
@@ -330,8 +401,8 @@ namespace PumpDump
         {
             var go = Object.Instantiate(Kit.I.Prop(name), root);
             go.name = name;
-            go.transform.SetPositionAndRotation(Moved(at), Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
-            go.transform.localScale = Vector3.Scale(go.transform.localScale, scale);
+            go.transform.SetPositionAndRotation(Moved(at), turned * Quaternion.Euler(0, yaw, 0) * go.transform.rotation);
+            go.transform.localScale = Vector3.Scale(go.transform.localScale, scale) * times;
             return go;
         }
 
@@ -519,12 +590,22 @@ namespace PumpDump
             var look = Kit.I.Picture(name);
             var go = new GameObject(name);
             go.transform.SetParent(root, false);
-            go.transform.SetPositionAndRotation(Moved(at) + normal * 1.2f, Quaternion.LookRotation(-normal));
-            go.transform.localScale = new Vector3(width, width * look.mainTexture.height / look.mainTexture.width, 1);
+            go.transform.SetPositionAndRotation(Moved(at) + turned * normal * 1.2f, turned * Quaternion.LookRotation(-normal));
+            go.transform.localScale = new Vector3(width, width * look.mainTexture.height / look.mainTexture.width, 1) * times;
             go.AddComponent<MeshFilter>().sharedMesh = Resources.GetBuiltinResource<Mesh>("Quad.fbx");
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = look;
             r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        /// Words on a wall facing `normal`, their middle at `at` and each letter `high`. Several lines are centred on one another.
+        public GameObject Words(string words, Vector3 at, Vector3 normal, float high, Color colour, string font = "Head")
+        {
+            var go = Paint.Sign(words, font, colour);
+            go.transform.SetParent(root, false);
+            go.transform.SetPositionAndRotation(Moved(at) + turned * normal * 1.4f, turned * Quaternion.LookRotation(-normal, Mathf.Abs(normal.y) > 0.5f ? Vector3.forward : Vector3.up));
+            go.transform.localScale = Vector3.one * (high * times);
+            return go;
         }
 
         /// Rows of windows on a wall from `a` to `b` (flat), between two heights. A few are lit.
