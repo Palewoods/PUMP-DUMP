@@ -8,7 +8,7 @@ namespace PumpDump
     /// clipboard when you stop, die or get out. Mouse, keys or gamepad.
     public class Menu
     {
-        public enum Screen { None, Title, Levels, HeartRate, Perk, Controls, Settings, Paused, Died, Upgrade, Cleared }
+        public enum Screen { None, Title, Levels, HeartRate, Perk, Controls, Settings, Paused, Died, Upgrade, Cleared, Cheats }
 
         static readonly Color Ink = new Color32(30, 22, 20, 255), Faded = new Color32(84, 66, 56, 255), Red = new Color32(120, 14, 14, 255);
         static readonly Color Plain = new Color32(44, 30, 24, 255), Bone = new Color32(214, 200, 178, 255), Dark = new Color32(20, 14, 14, 255);
@@ -60,6 +60,7 @@ namespace PumpDump
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
                 Screen.Controls => new() { "BACK" },
+                Screen.Cheats => new() { "GOD MODE: " + (Cheats.God ? "ON" : "OFF"), "OPEN EXITS: " + (Cheats.Free ? "ON" : "OFF"), "KILL EVERYONE", "BACK TO IT" },
                 _ => new(),
             };
         }
@@ -85,7 +86,7 @@ namespace PumpDump
                 Screen.Settings when Row(i) != null => new Rect(120, 74 + (i - 1) * 30, 400, 30),
                 Screen.Settings => new Rect(i == Count - 1 ? 326 : 130, 298, 184, 33),
                 Screen.Controls => new Rect(228, 316, 184, 33),
-                Screen.Paused => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
+                Screen.Paused or Screen.Cheats => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
                 _ => new Rect(228 + (i == Selected ? 8 : 0), 204 + i * 28, 184, 33),
             };
         }
@@ -103,6 +104,16 @@ namespace PumpDump
             var g = Gamepad.current;
             bool On(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
             var back = On(k?.escapeKey) || On(g?.startButton) || (Current != Screen.None && On(g?.buttonEast));
+            if (On(k?.backquoteKey) && Current is Screen.None or Screen.Paused or Screen.Cheats)
+            {
+                if (Current == Screen.Cheats) Resume();
+                else
+                {
+                    Game.I.Hold();
+                    Show(Screen.Cheats);
+                }
+                return;
+            }
             if (Current == Screen.None)
             {
                 if (back) Pause();
@@ -193,7 +204,7 @@ namespace PumpDump
                 case Screen.Levels or Screen.HeartRate: Show(Screen.Title); break;
                 case Screen.Perk: Show(Screen.HeartRate); break;
                 case Screen.Controls or Screen.Settings: Show(from); break;
-                case Screen.Paused: Resume(); break;
+                case Screen.Paused or Screen.Cheats: Resume(); break;
             }
         }
 
@@ -251,6 +262,12 @@ namespace PumpDump
                     break;
                 case Screen.Settings when i == Count - 2: foreach (var one in On(Page)) one.Reset(); break;
                 case Screen.Settings: Back(); break;
+                case Screen.Cheats when i == 0: Cheats.God = !Cheats.God; break;
+                case Screen.Cheats when i == 1: Cheats.Free = !Cheats.Free; break;
+                case Screen.Cheats:
+                    Resume();
+                    if (i == 2) Cheats.Kill();
+                    break;
                 case Screen.Paused when i == 0: Resume(); break;
                 case Screen.Paused when i == 1: game.Play(); break;
                 case Screen.Paused when i == 2: Open(Screen.Controls); break;
@@ -350,6 +367,12 @@ namespace PumpDump
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));
                     Paint.Art("Clipboard", 148, 62);
                     Paint.Text("PAUSED", 320, 98, "Ink", Red, 0.5f);
+                    Labels();
+                    break;
+                case Screen.Cheats:
+                    Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));
+                    Paint.Art("Clipboard", 148, 62);
+                    Paint.Text("CHEATS", 320, 98, "Ink", Red, 0.5f);
                     Labels();
                     break;
                 case Screen.Died:

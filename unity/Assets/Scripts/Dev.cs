@@ -4,6 +4,21 @@ using UnityEngine;
 
 namespace PumpDump
 {
+    /// What the console (the key under Escape) turns on, until you quit.
+    public static class Cheats
+    {
+        /// Nothing hurts you, not even your own heart stopping.
+        public static bool God;
+        /// Every way out's open, whoever's still alive.
+        public static bool Free;
+
+        /// Everybody there is, or only the staff.
+        public static void Kill(bool bosses = true, Wound wound = Wound.Blast)
+        {
+            for (var i = Target.All.Count - 1; i >= 0; i--) if (bosses || Target.All[i] is Hunter) Target.All[i].Damage(9999, Vector3.forward, wound);
+        }
+    }
+
     /// Plays the game by script, for testing: set PUMPDUMP_SCRIPT to commands separated by semicolons,
     /// such as "start 1 3; wait 1; hold Fire 0.5; shot C:/shots/yard.png; quit".
     public static class Dev
@@ -69,7 +84,7 @@ namespace PumpDump
                     case "arm": for (var i = 0; i < 5; i++) game.Weapons.Take((WeaponKind)i); break;
                     case "odd": game.Weapons.Take(Odd.Of(words[1]), words[1]); break;
                     case "boom": Fx.I.Explosion(new Vector3(N(1), N(2), N(3)), 260); break;
-                    case "kill": for (var i = Target.All.Count - 1; i >= 0; i--) if (N(1) > 1 || Target.All[i] is Hunter) Target.All[i].Damage(9999, Vector3.forward, N(1) > 0 ? Wound.Blast : Wound.Blade); break;
+                    case "kill": Cheats.Kill(N(1) > 1, N(1) > 0 ? Wound.Blast : Wound.Blade); break;
                     case "rouse": foreach (var t in Target.All) if (t is Hunter) t.Damage(1, Vector3.forward, Wound.Blade); break;
                     case "who": foreach (var t in Target.All) if (t is Hunter h && h.Alive) Debug.Log($"DEV who {h.name}: at {h.Feet} angry {h.Angry} from you {Vector3.Distance(h.Feet, game.Player.State.position):0}"); break;
                     case "say":

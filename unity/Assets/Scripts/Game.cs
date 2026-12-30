@@ -104,7 +104,7 @@ namespace PumpDump
         public int Left { get; private set; }
         public int Kills { get; private set; }
         public float Clock { get; private set; }
-        public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0);
+        public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0 || Cheats.Free);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
         /// Hearing their hearts: everyone left shows through walls.
         public bool Hearing => hearing > 0;
@@ -489,7 +489,7 @@ namespace PumpDump
             }
             // A heart running low saps your boosts.
             Boosts = Boosts.Of(Rate, Power);
-            if (Heart.Flatlined && !Ritual)
+            if (Heart.Flatlined && !Ritual && !Cheats.God)
             {
                 Health.Bleed(tuning.flatlineDamage * dt);
                 Cause = "HEART STOPPED";
@@ -547,7 +547,7 @@ namespace PumpDump
 
         public void HurtPlayer(float damage, string cause = "GUNSHOT")
         {
-            if (!Playing || Dev.Safe || Unarmed) return;
+            if (!Playing || Dev.Safe || Cheats.God || Unarmed) return;
             Health.Hit(damage * (Heart.hyper ? Kit.I.heart.hyperHurt : 1));
             Cause = cause;
             Player.Shake(0.45f);

@@ -159,6 +159,7 @@ namespace PumpDump
         {
             since += dt;
             Prompt = null;
+            if (Cheats.Free && Blocked) armoured.Wreck();
             var player = Game.I.Player;
             var at = player.State.position;
             switch (Now)

@@ -114,7 +114,8 @@ namespace PumpDump
         public Storey Now => storeys[here];
         public int Here => here;
         public bool Riding => riding >= 0;
-        public string Prompt => Riding ? Now.plan.name : Now.Done && here < storeys.Count - 1 && Now.Prompt == null ? "THE LIFT'S HERE" : Now.Prompt;
+        bool Open => Now.Done || Cheats.Free;
+        public string Prompt => Riding ? Now.plan.name : Open && here < storeys.Count - 1 && Now.Prompt == null ? "THE LIFT'S HERE" : Now.Prompt;
 
         public static Tower Begin(LevelBuilder built)
         {
@@ -197,13 +198,13 @@ namespace PumpDump
             {
                 Now.Tick(dt);
                 if (doors[here].out_ is not { } way) return;
-                if (Now.Done && !way.open)
+                if (Open && !way.open)
                 {
                     way.open = true;
                     Sfx.At("Chime", way.transform.position);
                 }
                 var off = player.State.position - Now.At(0, 0, Now.plan.end);
-                if (!Now.Done || Mathf.Abs(off.x) > Wide || Mathf.Abs(off.z) > Deep - 20 || Mathf.Abs(off.y) > 100) return;
+                if (!Open || Mathf.Abs(off.x) > Wide || Mathf.Abs(off.z) > Deep - 20 || Mathf.Abs(off.y) > 100) return;
                 (riding, spoke) = (0, false);
                 way.open = false;
                 return;
