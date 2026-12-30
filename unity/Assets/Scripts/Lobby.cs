@@ -27,7 +27,7 @@ namespace PumpDump
                 (18, V(-300, 0, -2790)), (20, V(-250, 0, -2790)), (18, V(300, 0, -2790)), (20, V(250, 0, -2790)), (18, V(-300, 0, -2740)), (18, V(300, 0, -2740)),
                 (18, V(-610, Gallery, -900)), (18, V(610, Gallery, -900)), (20, V(-610, Gallery, -1500)), (20, V(610, Gallery, -1500)), (18, V(-610, Gallery, -2000)), (18, V(610, Gallery, -2000)),
             },
-            stops = new[] { V(0, 1, HallFrom - 40) },
+            stops = new[] { V(0, 1, HallFrom - 40) }, hearts = new[] { V(-930, 0, -2100) },
             mood = Dim(new(0.1f, 0.09f, 0.08f), new(0.36f, 0.35f, 0.37f), new(1, 0.82f, 0.55f), 7, 1300),
         };
 
@@ -56,7 +56,12 @@ namespace PumpDump
             b.Strip(V(0, 260, -240));
 
             // The hall.
-            b.Room(-HallWide, HallWide, 0, HallHigh, HallFrom, HallTo, Surface.Marble, Surface.Slabs, Surface.Ceiling, new Way('n', 0, 340, 200), new Way('f', 0), new Way('f', -275), new Way('f', 275));
+            b.Room(-HallWide, HallWide, 0, HallHigh, HallFrom, HallTo, Surface.Marble, Surface.Slabs, Surface.Ceiling, new Way('n', 0, 340, 200), new Way('f', 0), new Way('f', -275), new Way('f', 275), new Way('w', -2100, 70, 100));
+            // Under the gallery, past the last pier: things handed in at the desk.
+            b.Room(-980, -HallWide - Thick * 2, 0, 120, -2010, -2190, Surface.Planks, Surface.Veneer, Surface.Ceiling, new Way('e', -2100, 70, 100));
+            b.Words("LOST PROPERTY.\nNOBODY COMES BACK FOR IT", V(-HallWide, 118, -2100), Vector3.right, 9, ink);
+            b.Thing("Shelf", V(-848, 0, -2031), new(240, 84, 38), 180);
+            b.Thing("Parcel", V(-950, 0, -2150), new(24, 18, 18), 20);
             foreach (var (x, z) in Piers)
             {
                 b.Box(V(x - 32, 0, z + 32), V(x + 32, HallHigh, z - 32), Surface.Concrete, Surface.Concrete);

@@ -177,7 +177,7 @@ namespace PumpDump
                 Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 5, Blood);
                 Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(bar.share)), 1, new Color(0.8f, 0.2f, 0.16f));
             }
-            if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", 52, new Color(0.95f, 0.2f, 0.16f));
+            if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {
                 var well = game.Heart.room >= 1;

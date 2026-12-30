@@ -47,7 +47,7 @@ namespace PumpDump
             {
                 b.Room(s < 0 ? -340 : 186, s < 0 ? -186 : 340, 0, 140, HatchFrom - 40, HatchTo, Surface.Tiles, Surface.Tiles, Surface.Ceiling, new Way(s < 0 ? 'e' : 'w', -670), new Way('f', s * 263, 110, 120));
                 b.Light(V(s * 263, 120, -670));
-                b.Thing("Shelf", V(s * 320, 0, -600), new(30, 80, 60), -s * 90);
+                b.Thing("Cabinet", V(s * 322, 0, -600), new(20, 54, 28), -s * 90);
             }
 
             // Where people used to eat.

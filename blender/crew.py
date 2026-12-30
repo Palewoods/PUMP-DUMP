@@ -34,7 +34,7 @@ def carbine():
 
 
 def pump():
-    """An Ithaca 37 with the short riot barrel: 39 long, a smooth-sided action that loads and throws out underneath, a slim
+    """A Model 37 with the short riot barrel: 39 long, a smooth-sided action that loads and throws out underneath, a slim
     ringed slide. The ship's own, so its butt has been dipped in red paint and nobody can say they thought it was theirs."""
     parts = stock(((-0.85, -3.8, 0.76, 0.8),))
     paint(parts[0], "red", lambda c: c.z < -13)

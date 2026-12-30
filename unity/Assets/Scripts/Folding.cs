@@ -26,6 +26,8 @@ namespace PumpDump
         static Floor Accounting => new()
         {
             name = "6  CREATIVE ACCOUNTING", words = "SIXTH FLOOR. THIS IS WHERE WE HIDE THE LOSSES. WE LOST AN AUDITOR IN THERE IN MARCH",
+            // Up on the desk, once you're small enough for that to be a climb.
+            hearts = new[] { V(157 * Bigger, 30 * Bigger, BigFrom - 208 * Bigger) },
             along = 28000, end = LastTo - Thick - Tower.Deep, kind = typeof(Folding), build = BuildAccounting, music = "Foundry",
             staff = new (int, Vector3)[]
             {
@@ -498,7 +500,8 @@ namespace PumpDump
             }
         }
 
-        public override bool Done => true;
+        /// There's nobody you have to see to: you've only got to find it.
+        public override bool Done => Vector3.Distance(You.State.position, At(0, 0, plan.end)) < 700;
 
         public override void Enter(Vector3 at)
         {

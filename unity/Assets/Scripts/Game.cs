@@ -237,7 +237,7 @@ namespace PumpDump
             Fx.Create();
             Light(Level.mood, built.lamps);
             foreach (var part in built.parts)
-                foreach (var at in part.lamps) Lamp(at, part.mood ?? Level.mood, part.root);
+                foreach (var (at, times) in part.lamps) Lamp(at, part.mood ?? Level.mood, part.root, times);
             for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
             Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
@@ -284,23 +284,24 @@ namespace PumpDump
             }
         }
 
-        /// A lamp, and the glow round it. It goes with `parent`, if that goes anywhere.
-        public static void Lamp(Vector3 at, Mood mood, Transform parent = null)
+        /// A lamp, and the glow round it. It goes with `parent`, if that goes anywhere. One in a room so many `times` too big
+        /// has that much further to reach.
+        public static void Lamp(Vector3 at, Mood mood, Transform parent = null, float times = 1)
         {
             var lamp = new GameObject("Light").AddComponent<Light>();
             lamp.type = LightType.Point;
             lamp.transform.position = at;
             lamp.transform.SetParent(parent, true);
             lamp.color = mood.lamp;
-            lamp.range = mood.lampRange;
-            lamp.intensity = Fx.Bright(mood.lampPower);
-            Halo.Put(at, mood.lamp, 130).transform.SetParent(lamp.transform, true);
+            lamp.range = mood.lampRange * times;
+            lamp.intensity = Fx.Bright(mood.lampPower) * times * times;
+            Halo.Put(at, mood.lamp, 130 * times).transform.SetParent(lamp.transform, true);
         }
 
-        static void Light(Mood mood, List<Vector3> lamps)
+        static void Light(Mood mood, List<(Vector3, float)> lamps)
         {
             Dress(mood);
-            foreach (var at in lamps) Lamp(at, mood);
+            foreach (var (at, times) in lamps) Lamp(at, mood, null, times);
         }
 
         static Light sun;

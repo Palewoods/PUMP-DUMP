@@ -20,6 +20,8 @@ namespace PumpDump
         public (int look, Vector3 at)[] staff = { };
         /// Where you come back to on it, besides its lift.
         public Vector3[] stops = { };
+        /// Spare hearts, hidden.
+        public Vector3[] hearts = { };
     }
 
     /// One floor of the tower, with you on it.

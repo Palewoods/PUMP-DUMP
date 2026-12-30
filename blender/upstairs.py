@@ -18,7 +18,7 @@ from zombie import ease
 # ---- what they carry ----
 
 def compact():
-    """A Beretta Model 12 from 1959: 16 long folded, a plain tube with a grip at each end and the magazine between. This
+    """A Model 12 submachine gun from 1959: 16 long folded, a plain tube with a grip at each end and the magazine between. This
     one has the building's visitor pass clipped round its barrel, expired."""
     parts = [turned((0, 0, -9.6), (0, 0, 7.2), [(0, 0.5), (0.15, 0.78), (13.8, 0.78), (13.9, 0.62), (15.4, 0.6), (15.6, 0.34), (16.8, 0.3)], "gunmetal", 22)]
     parts += [slab([(-7.9, -0.6, 0.2), (-6.1, -0.6, 0.2), (-7.2, -4.6, 0.4), (-8.8, -4.4, 0.4)], -0.52, 0.52, "moulded", 0.18), box((0, -0.95, -4.2), (0.95, 0.7, 6.6), "gunmetal", edge=0.14)]
@@ -31,7 +31,7 @@ def compact():
 
 
 def snub():
-    """A Smith & Wesson Model 36, 1950: five shots, a two inch barrel, small enough for a waistcoat. A red pencil's been
+    """A Model 36 pocket revolver, 1950: five shots, a two inch barrel, small enough for a waistcoat. A red pencil's been
     whittled down to fit where a grip panel fell off."""
     parts = [slab([(-7.6, 0.55, 0.2), (-4.0, 0.62, 0.15), (-4.0, -0.75, 0.2), (-6.6, -0.8, 0.3), (-7.7, -0.3, 0.3)], -0.34, 0.34, "blued", 0.1), turned((0, 0.12, -4.0), (0, 0.12, -2.0), [(0, 0.36), (1.8, 0.32), (2.0, 0.28)], "blued", 16)]
     parts += [turned((0, 0, -6.2), (0, 0, -4.6), [(0, 0.62), (0.1, 0.7), (1.5, 0.7), (1.6, 0.62)], "blued", 20)] + [turned((0.6 * math.cos(a), 0.6 * math.sin(a), -5.6), (0.76 * math.cos(a), 0.76 * math.sin(a), -5.6), [(0, 0.16), (0.12, 0.2)], "black", 8) for a in (math.tau * k / 5 for k in range(5))]
@@ -41,7 +41,7 @@ def snub():
 
 
 def sporting():
-    """A Remington 700 of 1962, a gentleman's deer rifle: 42 long, off the wall of an office with no deer in it. The brass
+    """A Model 700 of 1962, a gentleman's deer rifle: 42 long, off the wall of an office with no deer in it. The brass
     plate let into its butt says it was for ten years' service."""
     parts = stock(((-0.8, 9.6, 0.62, 0.55), (-0.9, 6, 0.8, 0.8), (-0.95, 1, 0.9, 0.95)))
     parts += [turned((0, 0, -5.2), (0, 0, 2.4), [(0, 0.55), (0.1, 0.68), (7.5, 0.68), (7.6, 0.6)], "blued", 18), turned((0, 0, 2.2), (0, 0, 25.4), [(0, 0.62), (2, 0.5), (12, 0.38), (23.1, 0.32)], "deepblue", 16)]

@@ -10,17 +10,17 @@ namespace PumpDump
         public const float Suite = 760, DenFrom = -520, DenTo = -2020, Terrace = -3300;
         /// The sockets he plugs himself into, by the wall, and where Tom Morrow stands.
         public static Vector3[] Sockets => new[] { V(-Suite + 10, 40, -1100), V(Suite - 10, 40, -1500) };
-        public static Vector3 MorrowAt => V(0, 0, -1830);
+        public static Vector3 MorrowAt => V(0, 0, -1690);
 
         static Floor Penthouse => new()
         {
             name = "7  T. MORROW", words = "TOP FLOOR. I SUPPOSE YOU'D BETTER COME UP. WIPE YOUR FEET. WIPE EVERYTHING",
             along = 44000, end = -9000, kind = typeof(TopFloor), build = BuildPenthouse, music = "Rooftops",
-            stops = new[] { V(0, 1, -440), V(0, 1, DenTo - 60) },
+            stops = new[] { V(0, 1, -440), V(0, 1, DenTo - 60) }, hearts = new[] { V(-640, 0, -2375) },
             mood = new Mood
             {
                 fog = new(0.05f, 0.05f, 0.085f), top = new(0.012f, 0.014f, 0.035f), cloud = new(0.08f, 0.07f, 0.1f), sun = new(0.5f, 0.6f, 0.95f), sunPower = 0.7f, sunWay = V(-0.4f, -0.8f, 0.5f), stars = 0.6f,
-                sky = new(0.24f, 0.25f, 0.34f), ground = new(0.16f, 0.14f, 0.14f), lamp = new(1, 0.76f, 0.46f), lampPower = 6.5f, lampRange = 1100, near = 900, far = 7500, hands = new(1, 0.9f, 0.78f), wet = 0.3f,
+                sky = new(0.4f, 0.4f, 0.5f), ground = new(0.16f, 0.14f, 0.14f), lamp = new(1, 0.76f, 0.46f), lampPower = 6.5f, lampRange = 1100, near = 900, far = 7500, hands = new(1, 0.9f, 0.78f), wet = 0.3f,
             },
         };
 
@@ -55,11 +55,12 @@ namespace PumpDump
                 b.Light(V(0, High - 170, z));
                 foreach (var s in new[] { -1, 1 }) b.Light(V(s * 560, 230, z));
             }
+            b.Light(V(0, 190, -1560));
             b.Thing("Reception", V(0, 0, -1760), new(320, 46, 60));
             b.Thing("OfficeChair", V(70, 0, -1850), new(20, 24, 20));
             foreach (var s in new[] { -1, 1 })
             {
-                for (var k = 0; k < 4; k++) b.Thing("Shelf", V(s * (Suite - 18), 0, -700 - 66 * k), new(30, 80, 60), -s * 90);
+                for (var k = 0; k < 2; k++) b.Thing("Shelf", V(s * (Suite - 21), 0, -680 - 250 * k), new(240, 84, 38), -s * 90);
                 b.Thing("Bench", V(s * 520, 0, -1180), new(130, 26, 30), -s * 90);
                 b.Thing("OfficePlant", V(s * 700, 0, -1960), new(24, 50, 24));
                 b.Model("PosterHeart", V(s * (Suite - 1), 130, -1300), -90 * s, 1.3f);
@@ -160,6 +161,14 @@ namespace PumpDump
             var little = Instantiate(Kit.I.Prop("Rotor"), tail).transform;
             little.localScale *= 0.2f;
             Hover(new Vector3(0, 1600, -5200));
+            // A light on in the back, and one on the step.
+            foreach (var (where, range, power) in new[] { (new Vector3(6, 26, 14), 150f, 0.35f), (new Vector3(120, -70, -30), 340f, 0.9f) })
+            {
+                var glow = new GameObject("Glow").AddComponent<Light>();
+                glow.transform.SetParent(chopper, false);
+                glow.transform.localPosition = where;
+                (glow.color, glow.range, glow.intensity) = (new(1, 0.8f, 0.55f), range, Fx.Bright(power));
+            }
             blades = chopper.gameObject.AddComponent<AudioSource>();
             (blades.clip, blades.loop, blades.volume, blades.spatialBlend) = (System.Array.Find(Kit.I.sounds, s => s.name == "Blades"), true, 0, 0);
             // The right one, and the same again the other way round, holding on to a skid.
@@ -197,7 +206,7 @@ namespace PumpDump
             if (part != Part.Waiting) return;
             (part, t) = (Part.Dive, 0);
             alex.gameObject.SetActive(true);
-            from = tom.position + new Vector3(330, 6, -70);
+            from = tom.position + new Vector3(400, 6, -70);
             Time.timeScale = 0.32f;
             Sfx.Play("Whoosh", 1);
             Hunter.Shout("SIIIIIIR!", true);
@@ -230,7 +239,7 @@ namespace PumpDump
                 {
                     var k = Mathf.Clamp01(t / DiveTime);
                     var mid = Vector3.Lerp(tom.position, you, 0.16f);
-                    alex.Pose(Vector3.Lerp(from, mid - Vector3.right * 40, k) + Vector3.up * (54 * Mathf.Sin(k * Mathf.PI)), 180 - 40 * k, true);
+                    alex.Pose(Vector3.Lerp(from, mid - Vector3.right * 40, k) + Vector3.up * (54 * Mathf.Sin(k * Mathf.PI)), -90, 74 * Mathf.Sin(Mathf.Sqrt(k) * Mathf.PI));
                     if (k < 1) break;
                     Time.timeScale = 1;
                     alex.Take();
@@ -245,14 +254,15 @@ namespace PumpDump
                     // Tom Morrow remembers another appointment.
                     if (tom.gameObject.activeSelf)
                     {
-                        var out_ = At(500, 0, -2500);
+                        // Round the end of his desk.
+                        var out_ = tom.position.x < 240 ? At(250, 0, -1690) : At(350, 0, -2500);
                         var way = Movement.Flat(out_ - tom.position);
                         var body = tom.GetComponent<Actor>();
                         body.speed = t > 1.2f ? 330 : 0;
                         if (t > 1.2f)
                         {
                             tom.SetPositionAndRotation(tom.position + way.normalized * (330 * dt), Quaternion.LookRotation(way));
-                            if (way.magnitude < 40) tom.gameObject.SetActive(false);
+                            if (way.magnitude < 40 && tom.position.x > 300) tom.gameObject.SetActive(false);
                         }
                     }
                     alex.Tick(dt);
@@ -332,11 +342,11 @@ namespace PumpDump
             var bar = chopper.TransformPoint(new(46, -78, 14));
             var eye = bar + new Vector3(4 * swing, -27, -21);
             var look = Quaternion.LookRotation(chopper.TransformPoint(new(18, -6, 14)) - eye);
-            var kick = 0f;
+            var (kick, side) = (0f, -8f);
             foreach (var when in new[] { 3.1f, 4.6f, 6.6f })
             {
                 var k = (t - when) / 0.5f;
-                if (k is > -1 and < 1) kick = Mathf.Max(kick, 1 - Mathf.Abs(k));
+                if (k is > -1 and < 1) (kick, side) = (1 - Mathf.Abs(k), when > 6 ? 8 : -8);
                 if (t >= when && t - dt < when)
                 {
                     Sfx.Play("Clobber");
@@ -350,7 +360,7 @@ namespace PumpDump
             hands.SetPositionAndRotation(bar, chopper.rotation);
             boot.gameObject.SetActive(kick > 0.02f);
             // Down past the edge of the door, on to your fingers.
-            boot.SetPositionAndRotation(bar + Vector3.up * Mathf.Lerp(52, 4, Mathf.SmoothStep(0, 1, kick)) + chopper.right * -8, chopper.rotation);
+            boot.SetPositionAndRotation(bar + Vector3.up * Mathf.Lerp(56, -1, Mathf.SmoothStep(0, 1, kick)) + chopper.right * Mathf.Lerp(-10, 5, kick) + chopper.forward * side, chopper.rotation);
             // One hand goes, then the other.
             if (t > 4.6f && hands.childCount > 1) hands.GetChild(0).localPosition = Vector3.down * Mathf.Min(90, (t - 4.6f) * 220);
             if (t < HangTime - 0.9f) return;
@@ -415,7 +425,7 @@ namespace PumpDump
         MovementState state;
         Vector3 previous, way, socket;
         MovementTuning tuning;
-        float health = Full, t, wait = 1.2f, yaw = 180, flash;
+        float health = Full, t, wait = 1.2f, yaw = 180, dive, flash;
         int count, plugs, fired;
         bool hit;
         Cord cord;
@@ -468,12 +478,12 @@ namespace PumpDump
             return one;
         }
 
-        /// Put somewhere, for a scene.
-        public void Pose(Vector3 at, float turn, bool flying)
+        /// Thrown somewhere, for a scene, and how far over he is.
+        public void Pose(Vector3 at, float turn, float over)
         {
             state.position = previous = at;
-            yaw = turn;
-            body.grounded = !flying;
+            (yaw, dive) = (turn, over);
+            body.grounded = false;
         }
 
         /// Took one for the firm.
@@ -481,6 +491,7 @@ namespace PumpDump
         {
             state = MovementState.At(new(state.position.x, floor.At(0, 1, 0).y, state.position.z));
             previous = state.position;
+            dive = 0;
             Fx.I.Blood(Middle, Vector3.forward, 20);
             for (var i = 0; i < 4; i++) Fx.I.Dust(Middle + Random.insideUnitSphere * 20, Vector3.back, true);
             body.flinch = 1;
@@ -687,7 +698,7 @@ namespace PumpDump
         void LateUpdate()
         {
             var dt = Time.deltaTime;
-            transform.SetPositionAndRotation(Vector3.Lerp(previous, state.position, Game.Blend), Quaternion.Euler(0, yaw, 0));
+            transform.SetPositionAndRotation(Vector3.Lerp(previous, state.position, Game.Blend), Quaternion.Euler(dive, yaw, 0));
             var speed = Movement.Flat(state.velocity).magnitude;
             body.speed = !Alive ? 0 : doing == Move.Charge ? 420 : speed / Big;
             body.grounded = state.onGround || !Alive || doing == Move.Walk;

@@ -16,7 +16,7 @@ namespace PumpDump
             along = 12000, end = PitAt - Atrium - Thick - Tower.Deep, kind = typeof(Giant), build = BuildResources, music = "Foundry",
             staff = new (int, Vector3)[] { (19, V(-820, 0, PitAt - 820)), (19, V(820, 0, PitAt - 820)), (20, V(-820, 0, PitAt + 820)), (20, V(820, 0, PitAt + 820)) },
             stops = new[] { V(0, 1, -380) },
-            mood = Dim(new(0.075f, 0.035f, 0.03f), new(0.34f, 0.26f, 0.25f), new(1, 0.6f, 0.36f), 8, 1500),
+            mood = Dim(new(0.075f, 0.035f, 0.03f), new(0.62f, 0.5f, 0.46f), new(1, 0.68f, 0.44f), 13, 1900),
         };
 
         static void BuildResources(LevelBuilder b)
@@ -135,7 +135,7 @@ namespace PumpDump
             eyes = new GameObject("Eyes").AddComponent<Light>();
             eyes.transform.SetParent(head, false);
             eyes.transform.localPosition = new(0, 90, 160);
-            (eyes.color, eyes.range, eyes.intensity) = (new(1, 0.5f, 0.2f), 900, Fx.Bright(3));
+            (eyes.color, eyes.range, eyes.intensity) = (new(1, 0.8f, 0.6f), 900, Fx.Bright(1.1f));
             // Where a hand's about to be.
             var dark = GameObject.CreatePrimitive(PrimitiveType.Quad);
             Destroy(dark.GetComponent<Collider>());

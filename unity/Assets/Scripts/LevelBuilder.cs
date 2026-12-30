@@ -26,7 +26,7 @@ namespace PumpDump
         }
 
         public readonly Transform root;
-        public readonly List<Vector3> lamps = new();
+        public readonly List<(Vector3 at, float times)> lamps = new();
         /// The light here, if it isn't the level's.
         public Mood mood;
         readonly Patch[] patches = new Patch[(int)Surface.Count];
@@ -68,7 +68,7 @@ namespace PumpDump
         public Portal Doorway(Vector3 middle, Vector3 out_, float wide, float high) =>
             PumpDump.Portal.Put(root, Moved(middle), turned * Quaternion.LookRotation(out_, Mathf.Abs(out_.y) > 0.5f ? Vector3.forward : Vector3.up), new Vector2(wide, high) * times);
 
-        public void Light(Vector3 at) => lamps.Add(Moved(at));
+        public void Light(Vector3 at) => lamps.Add((Moved(at), times));
 
         // ---- boxes ----
 

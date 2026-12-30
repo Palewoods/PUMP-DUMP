@@ -359,7 +359,10 @@ namespace PumpDump
                 case Screen.Cleared:
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.45f));
                     var next = Levels.Next(game.LevelIndex);
-                    Report(game.Level.done, ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), ("SECRETS", game.Level.Hidden == 0 ? "NONE HERE" : $"{game.SecretsFound} OF {game.Level.Hidden}"), got != null ? ("TOOK", got) : next != 0 ? ("NEXT", Levels.All[next].name) : ("NEXT", "NOWHERE. FOR NOW"));
+                    var lines = new List<(string, string)> { ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), ("SECRETS", game.Level.Hidden == 0 ? "NONE HERE" : $"{game.SecretsFound} OF {game.Level.Hidden}") };
+                    if (got != null) lines.Add(("TOOK", got));
+                    else if (next != 0) lines.Add(("NEXT", Levels.All[next].name));
+                    Report(game.Level.done, lines.ToArray());
                     break;
             }
         }

@@ -12,7 +12,7 @@ namespace PumpDump
 
         static Level MorrowsTower()
         {
-            var (at, looks, stops) = (new List<Vector3>(), new List<int>(), new List<Vector3>());
+            var (at, looks, stops, hearts) = (new List<Vector3>(), new List<int>(), new List<Vector3>(), new List<Vector3>());
             foreach (var floor in Floors)
             {
                 var up = Vector3.forward * floor.along;
@@ -23,12 +23,13 @@ namespace PumpDump
                 }
                 if (floor != Floors[0]) stops.Add(V(0, 1, 64) + up);
                 foreach (var stop in floor.stops) stops.Add(stop + up);
+                foreach (var heart in floor.hearts) hearts.Add(heart + up);
             }
             return new Level
             {
                 name = "MORROW'S TOWER", air = "Hall", toll = "POSITIONS TERMINATED", blurb = "Seven floors, and Tom Morrow's on the last. Every department has its own way of doing things. The lift works. That's the good news.",
-                spawn = V(0, 1, 60), exit = null, tower = true, done = "THAT'S AS FAR AS IT GOES",
-                hunters = at.ToArray(), looks = looks.ToArray(), stops = stops.ToArray(), mood = Floors[0].mood, build = BuildTower,
+                spawn = V(0, 1, 60), exit = null, tower = true, done = "END OF DEMO",
+                hunters = at.ToArray(), looks = looks.ToArray(), stops = stops.ToArray(), hearts = hearts.ToArray(), mood = Floors[0].mood, build = BuildTower,
             };
         }
 
@@ -56,6 +57,8 @@ namespace PumpDump
                 foreach (var e in new[] { -1, 1 }) b.Solid(V(s * 48, 0, z + e * Deep), V(s * (Half + Thick), High, z + e * (Deep - 5)));
                 b.Solid(V(-48, 114, z + s * Deep), V(48, High, z + s * (Deep - 5)));
             }
+            // Nothing's built behind the ones you arrive in.
+            if (z == 0) b.Box(V(-Half - Thick, 0, z + Deep + Thick), V(Half + Thick, High, z + Deep + 2), Surface.Plates, Surface.Plates, false);
             b.Model("LiftCab", V(0, 0, z));
             b.Light(V(0, 112, z));
         }
