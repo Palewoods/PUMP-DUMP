@@ -814,5 +814,18 @@ namespace PumpDump
             Assert.AreEqual(0, Levels.Next(6));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
+
+        /// The small one in front, two of a kind left alone, and nothing moved that only shares an edge.
+        [Test]
+        public void Faces_in_the_same_place_are_brought_apart()
+        {
+            static Parting.Face Square(float x, float size, float z, int alike) => new() { normal = Vector3.back, alike = alike, pieces = new[] { new[] { new Vector3(x, 0, z), new Vector3(x, size, z), new Vector3(x + size, size, z), new Vector3(x + size, 0, z) } } };
+            var lifts = Parting.Lifts(new[] { Square(10, 5, 0, 1), Square(0, 100, 0, 2), Square(20, 50, 0, 2), Square(100, 40, 0, 3), Square(10, 4, -0.1f, 4) }, 0.25f);
+            Assert.AreEqual(0.25f, lifts[0], 1e-4f);
+            Assert.AreEqual(0, lifts[1]);
+            Assert.AreEqual(0, lifts[2]);
+            Assert.AreEqual(0, lifts[3]);
+            Assert.AreEqual(0.4f, lifts[4], 1e-4f);
+        }
     }
 }

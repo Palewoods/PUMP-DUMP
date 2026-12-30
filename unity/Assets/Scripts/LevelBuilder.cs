@@ -31,6 +31,8 @@ namespace PumpDump
         public Mood mood;
         readonly Patch[] patches = new Patch[(int)Surface.Count];
         readonly Patch shade = new(), tufts = new();
+        /// Every flat face so far, and where in its patch its corners start.
+        readonly List<(Patch patch, int from, int count, Vector3 normal, bool level)> flats = new();
         readonly Transform solid;
 
         public LevelBuilder(Transform root)
@@ -189,8 +191,11 @@ namespace PumpDump
                 var face = middle + turn * (n * d);
                 Vector3 r = turn * right, u = turn * up;
                 Vector2 At(float x, float y) => new((Vector3.Dot(middle, r) + x) / tile, (Vector3.Dot(middle, u) + y) / tile);
-                void Part(float low, float high, Color foot, Color head) =>
+                void Part(float low, float high, Color foot, Color head)
+                {
+                    flats.Add((patch, patch.at.Count, 4, turn * n, turn == turned));
                     Quad(patch, face - r * w + u * low, face - r * w + u * high, face + r * w + u * high, face + r * w + u * low, turn * n, At(-w, low), At(w, high), foot, head);
+                }
                 var under = n.y < 0 ? Color.white * 0.55f : Color.white;
                 if (flat || !grounded) Part(-h, h, under, under);
                 else
@@ -218,6 +223,7 @@ namespace PumpDump
         {
             var p = patches[(int)surface];
             var i = p.at.Count;
+            flats.Add((p, i, corners.Length, normal, true));
             var up = normal.y > 0.5f ? Vector3.forward : Vector3.up;
             var right = Vector3.Cross(normal, up).normalized;
             foreach (var corner in corners)
@@ -647,8 +653,25 @@ namespace PumpDump
 
         // ---- finishing ----
 
+        /// Boxes are built flush with one another all over.
+        void Separate()
+        {
+            var faces = flats.ConvertAll(f => new Parting.Face
+            {
+                pieces = new[] { f.patch.at.GetRange(f.from, f.count).ToArray() },
+                normal = f.normal,
+                // The pattern runs on from one to the next unless one's tilted, so the same stuff in the same shade can't be told apart.
+                alike = f.level && f.patch.colours[f.from] == f.patch.colours[f.from + 1] ? System.Array.IndexOf(patches, f.patch) * 256 + (int)(f.patch.colours[f.from].r * 200) : -1 - f.from * 32 - System.Array.IndexOf(patches, f.patch),
+            });
+            var lifts = Parting.Lifts(faces, 0.25f * times);
+            for (var i = 0; i < lifts.Length; i++)
+                if (lifts[i] > 0)
+                    for (var k = 0; k < flats[i].count; k++) flats[i].patch.at[flats[i].from + k] += flats[i].normal * lifts[i];
+        }
+
         public void Finish()
         {
+            Separate();
             for (var i = 0; i < patches.Length; i++) Show(((Surface)i).ToString(), patches[i], Kit.I.Picture(((Surface)i).ToString()), ShadowCastingMode.TwoSided);
             Show("Shade", shade, Kit.I.shade, ShadowCastingMode.Off);
             Show("Tufts", tufts, Kit.I.tuft, ShadowCastingMode.Off);

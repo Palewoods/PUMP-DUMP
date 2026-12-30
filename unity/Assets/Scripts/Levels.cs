@@ -1070,7 +1070,7 @@ namespace PumpDump
             b.Box(V(-3400, -300, ship), V(2700, rail, ship - 1500), Surface.Hull, Surface.Deck, false);
             b.Trim(V(-3400, rail - 30, ship + 7), V(2700, rail - 18, ship), Surface.Hull, Surface.Hull);
             b.Trim(V(-3400, rail, ship + 5), V(2700, rail + 6, ship - 20), Surface.Planks, Surface.Planks);
-            for (var x = -3300; x < 2700; x += 220) b.Picture(x / 20 % 3 == 0 ? "WindowDark" : "WindowLit", V(x, 330, ship), Vector3.back, 34);
+            for (var x = -3300; x < 2700; x += 220) if (x != 0) b.Picture(x / 20 % 3 == 0 ? "WindowDark" : "WindowLit", V(x, 330, ship), Vector3.back, 34);
             b.Model("Nameplate", V(-760, 230, ship + 4), 180, 1.3f);
             for (var x = -2900; x < 1500; x += 500)
                 for (int k = 0, tall = 1 + random.Next(4); k < tall; k++) b.Model("Container" + new[] { "Red", "Blue", "Green", "Ochre" }[random.Next(4)], V(x, rail + 102 * k, ship - 110), k % 2 * 180 + 90);

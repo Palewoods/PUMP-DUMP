@@ -20,6 +20,8 @@ Shader "PumpDump/World"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
+            // Behind any model that's flush with it, or they flicker.
+            Offset 1, 1
 
             HLSLPROGRAM
             #pragma vertex Vert

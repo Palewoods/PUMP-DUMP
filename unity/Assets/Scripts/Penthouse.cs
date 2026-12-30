@@ -90,7 +90,7 @@ namespace PumpDump
             b.Trim(V(-14, 0, -2660), V(14, 0.9f, -2860), Surface.White, Surface.White);
             // The edge you leave by.
             b.Trim(V(-Suite, 0, Terrace + 40), V(Suite, 1, Terrace), Surface.Hazard, Surface.Hazard);
-            var random = new System.Random(77);
+            var random = new System.Random(78);
             for (var k = 0; k < 46; k++)
             {
                 float x = -5200 + 10400 * (float)random.NextDouble(), z = -3900 - 5200 * (float)random.NextDouble(), half = 180 + 160 * (float)random.NextDouble();
