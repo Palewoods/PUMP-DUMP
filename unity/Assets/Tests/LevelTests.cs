@@ -26,6 +26,39 @@ namespace PumpDump
 
         static bool Fits(Vector3 feet) => World.PushOut(16, 72, feet + Vector3.up * 2, 0.1f).magnitude < 2;
 
+        /// However you catch it: your eyes never jump, never end up in the skid, and your hands stay on the ends of your arms.
+        [Test]
+        public void The_helicopter_never_throws_you_about([Values(-180, 0, 180)] float across, [Values(-90, 60)] float up)
+        {
+            root = new GameObject("Level");
+            var tom = Object.Instantiate(Kit.I.morrow, root.transform).transform;
+            var scene = Getaway.Put(root.transform, tom, Vector3.zero);
+            tom.gameObject.AddComponent<Actor>();
+            scene.Come();
+            scene.Move(6);
+            var feet = scene.Bar + new Vector3(across, up - 66, -150);
+            scene.Grab(feet, new Vector3(0, 200, 600), feet + Vector3.up * 64, Quaternion.Euler(-10, 25, 0));
+            var wrong = "";
+            var (was, at) = (scene.Eyes.Value, 0f);
+            for (; scene.Now != Getaway.Part.Over && at < 20; at += 1 / 60f)
+            {
+                scene.Move(1 / 60f);
+                var now = scene.Eyes.Value;
+                var hanging = scene.Now == Getaway.Part.Hanging;
+                if (Quaternion.Angle(was.turn, now.turn) > (hanging ? 8 : 14)) wrong += $"{at:0.00}: eyes turned {Quaternion.Angle(was.turn, now.turn):0} in one picture\n";
+                if (hanging && scene.Time_ > 0.6f)
+                {
+                    if ((now.at - was.at).magnitude > 12) wrong += $"{at:0.00}: eyes moved {(now.at - was.at).magnitude:0.0} in one picture\n";
+                    var off = Vector3.Cross(now.at - scene.Bar, scene.transform.GetChild(0).forward).magnitude;
+                    if (off < 5) wrong += $"{at:0.00}: eyes {off:0.0} from the middle of the skid\n";
+                    for (var i = 0; i < 2; i++) if (scene.Stretch(i) > 25.5f) wrong += $"{at:0.00}: arm {i} is {scene.Stretch(i):0.0} long\n";
+                }
+                was = now;
+            }
+            Assert.IsEmpty(wrong);
+            Assert.That(at, Is.InRange(11, 13), "seconds it takes");
+        }
+
         /// They used to patter along at five to ten steps a second, and everything shook with it.
         [Test]
         public void Nobody_shuffles([Values(154, 280, 600, 1200)] float speed) => Assert.That(Actor.Cadence(speed), Is.InRange(1.8f, 3.8f));
@@ -475,7 +508,7 @@ namespace PumpDump
         [Test]
         public void The_tower_has_everything_it_needs()
         {
-            foreach (var prop in new[] { "LiftLeaf", "LiftFrame", "LiftCab", "GiantBody", "GiantHead", "GiantUpper", "GiantFore", "GiantHand", "Walrus", "Pelican", "Ox", "Chopper", "Rotor", "GripHand", "Kick" }) Assert.IsNotNull(Kit.I.Prop(prop));
+            foreach (var prop in new[] { "LiftLeaf", "LiftFrame", "LiftCab", "GiantBody", "GiantHead", "GiantUpper", "GiantFore", "GiantHand", "Walrus", "Pelican", "Ox", "Chopper", "Rotor", "Dangling" }) Assert.IsNotNull(Kit.I.Prop(prop));
             foreach (var sound in new[] { "Muzak", "Blades" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name == sound), sound);
             Assert.IsTrue(Kit.I.thrasher && Kit.I.portal);
             var before = float.NegativeInfinity;

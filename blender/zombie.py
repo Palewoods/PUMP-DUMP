@@ -246,9 +246,57 @@ def slack(s, wrist, name, **more):
     return Hand(w - V(s * 0.9, 4.7, -0.3), (0, 0, -1), (s, 0.25, 0), (0, -1, 0), (0.95, 1.25), w, w + V(-s * 1.2, 10, -1), sweep=(165, 172, 178, 182), start=30, thumb=(-40, -95), thumb_rise=1.5, scale=0.94).build(name, sleeve=None, **more)
 
 
-def zombie(flat=False):
-    """`flat`: on his back on the altar, before any of it, for him to look down at: arms at his sides, no gun, no head."""
-    use(Shape(legs=1.05, torso=1.02) if flat else SHAPE)
+def hung():
+    """His arms and hands as they hold a bar over his head: half bent, so they can go straight or fold from there.
+    The bar runs along x."""
+    arms, grips = {}, {}
+    for s in (1, -1):
+        shoulder = put((s * 7.2, 56.9, -0.3))
+        wrist = shoulder + V(s * 0.5, 15, 10.5)
+        elbow = reach(shoulder, wrist, 12, 10.5, (s * 0.9, -0.5, 0.6))
+        arms[s] = shoulder, elbow, wrist
+        grips[s] = Hand(wrist + V(s * 0.7, 4.8, 2.7), (s, 0, 0), (0, -0.25, -1), (0, 1, 0), (1.5, 1.5), wrist, wrist.lerp(elbow, 1.7), sweep=(200, 206, 206, 200), start=44, thumb=(-52, -118), thumb_rise=0.9, scale=0.94)  # the bare part stops at 0.4 of what it is told
+    return arms, grips
+
+
+def on_hand(side_, grip):
+    """Every joint of every finger, so they can let go one at a time."""
+    digits = [(np.array([tuple(p) for p in pts]), np.array(radii)) for pts, radii in grip.digits()]
+    wrist, way = np.array(grip.wrist), np.array((grip.elbow - grip.wrist).normalized())
+
+    def weights(q, p):
+        best, which, along = np.full(len(p), 1e9), np.zeros(len(p), int), np.zeros(len(p))
+        for i, (pts, radii) in enumerate(digits):
+            for k in range(3):
+                seg = pts[k + 1] - pts[k]
+                t = np.clip((p - pts[k]) @ seg / (seg @ seg), 0, 1)
+                d = np.linalg.norm(p - pts[k] - t[:, None] * seg, axis=1) / radii[k]
+                nearer = d < best
+                best, which, along = np.where(nearer, d, best), np.where(nearer, i, which), np.where(nearer, k + t, along)
+        arm = ease(-1.6, 1.6, (p - wrist) @ way)
+        out, rest = {"Fore" + side_: arm}, 1 - arm
+        for i in range(5):
+            here = rest * (which == i)
+            a, b, c = ease(0.05, 0.45, along) if i == 4 else ease(0.0, 0.3, along), ease(0.8, 1.2, along), ease(1.8, 2.2, along)
+            out.update({f"Finger{side_}{i}0": here * a * (1 - b), f"Finger{side_}{i}1": here * b * (1 - c), f"Finger{side_}{i}2": here * c})
+        out["Hand" + side_] = 1 - sum(out.values())
+        return out
+    return weights
+
+
+def zombie(flat=False, hang=False):
+    """`flat`: on his back on the altar, before any of it, for him to look down at: arms at his sides, no gun, no head.
+    `hang`: headless again, for looking out of, with jointed arms over his head."""
+    use(Shape(legs=1.05, torso=1.02) if flat or hang else SHAPE)
+    if hang:
+        arms, grips = hung()
+        for s, grip in grips.items():
+            made = grip.build(f"hung {s}", sleeve=None, torn=s < 0)
+            thin(made[0], 5200)
+            for o in made:
+                weigh(o, on_hand("R" if s > 0 else "L", grip))
+            hands = made if s > 0 else hands + made
+        return clothed(arms, fixed(hands), False, grips)
     if flat:
         arms = {s: (put((s * 7.3, 55.7, -0.6)), put((s * 9.0, 44.5, -1.6)), put((s * 10.0, 34.5, -0.4))) for s in (1, -1)}
         hands = [slack(s, arms[s][2], f"laid {s}", torn=s < 0) for s in (1, -1)]
@@ -281,7 +329,8 @@ def armed():
     return arms, bind(fixed([place_(o) for o in (*gun, *hands)]), "Chest")
 
 
-def clothed(arms, held, flat):
+def clothed(arms, held, flat, grips=None):
+    top = 92 if grips else 64
     # What the clothes hang on.
     chest = torso()
     lo, hi = (-10, 38, -8), (10, 64, 8)
@@ -289,7 +338,7 @@ def clothed(arms, held, flat):
     limbs = Lump()
     for shoulder, elbow, wrist in arms.values():
         limbs.add(cone(shoulder, elbow, 1.75, 1.35), 0.4).add(cone(elbow, wrist, 1.45, 1.05), 0.4)
-    bare = limbs.mesh((-20, 36, -14), (20, 64, 28), 0.35, "rotskin")
+    bare = limbs.mesh((-20, 36, -14), (20, top, 28), 0.35, "rotskin")
     wound = Lump().add(body_egg(HOLE, (2.1, 2.7, 2.6)))
     noise = lambda p, f, seed: fbm(p.astype(float), f, seed, 2) - 0.5
     skin = Lump().add(chest).cut(lambda p: wound(p) + 0.9 * noise(p, 0.9, 31), 0.12).mesh(lo, hi, 0.2, "rotskin", 7000, rough=0.05, seed=3)
@@ -333,7 +382,7 @@ def clothed(arms, held, flat):
     boots = fixed([*boot(-1), *boot(1)])
 
     # The coat's top half and its sleeves are one piece, slack at the elbows, the sleeves ripped off below them.
-    coat = Lump().add(lambda p: chest(p) - 0.45).add(limbs, 0.5).mesh((-21, 38, -15), (21, 63, 29), 0.36, "duster", grow=0.6)
+    coat = Lump().add(lambda p: chest(p) - 0.45).add(limbs, 0.5).mesh((-21, 38, -15), (21, top - 1, 29), 0.36, "duster", grow=0.6)
     under = chest.mesh(lo, hi, 0.3, "rotskin", grow=0.32)
 
     def gap(y):
@@ -351,12 +400,15 @@ def clothed(arms, held, flat):
             t = (p - r) @ d
             off = p - r - t[:, None] * d
             u = np.arctan2(off @ a[0], off @ a[1]) * 2.2
-            f = np.where((np.linalg.norm(off, axis=1) < 3.0) & (t > 0), np.minimum(f, long * 0.4 - t - ragged(u, 61 + s, 3.2, 0.5)), f)
+            f = np.where((np.linalg.norm(off, axis=1) < 3.0) & (t > 0), np.minimum(f, long * (0.68 if grips else 0.4) - t - ragged(u, 61 + s, 3.2, 0.5)), f)
         return f
 
     def held_coat(p):
         q = upright(p)
-        return np.maximum(ease(56, 57.5, q[:, 1]) * (np.abs(q[:, 0]) < 7), ease(42.3, 41, q[:, 1]) * (np.abs(q[:, 0]) < 7))
+        tight = np.maximum(ease(56, 57.5, q[:, 1]) * (np.abs(q[:, 0]) < 7), ease(42.3, 41, q[:, 1]) * (np.abs(q[:, 0]) < 7))
+        for _, elbow, _ in arms.values() if grips else ():  # or his sleeves slide down his arms
+            tight = np.maximum(tight, ease(5, 3, np.linalg.norm(p - np.array(elbow), axis=1)))
+        return tight
     drape(snip(coat, cut_coat), [under, bare], held_coat, 40, 0.02, 6)
     creased(coat, arms)
 
@@ -395,10 +447,11 @@ def clothed(arms, held, flat):
         save_blend("Laid")
         return
 
-    # A cape over his shoulders.
+    # A cape over his shoulders. (With his arms up it's all behind him.)
     cape = sheet([[put(ring_((lerp(59.2, 57.6, t), lerp(3.7, 16.5, t), lerp(3.3, 13, t), lerp(3.6, 15.5, t), -0.8), lerp(0.95, math.tau - 0.95, k / 104))) for k in range(105)] for t in (j / 30 for j in range(31))], "duster")
     snip(cape, lambda p: (lambda q: 1.0 - np.hypot(q[:, 0] / 16.5, (q[:, 2] + 0.8) / np.where(q[:, 2] > -0.8, 13, 15.5)) - ragged(np.arctan2(q[:, 0], q[:, 2]) * 14, 81, 2.8, 0.6) / 15)(upright(p)))
-    drape(cape, [coat], lambda p: ease(5.2, 4.2, np.hypot(*upright(p)[:, (0, 2)].T)), 50, 0.01, 6, 0.16)
+    if not grips:
+        drape(cape, [coat], lambda p: ease(5.2, 4.2, np.hypot(*upright(p)[:, (0, 2)].T)), 50, 0.01, 6, 0.16)
 
     # Lapels turned back off the opening, and the belt.
     lapels = []
@@ -443,6 +496,17 @@ def clothed(arms, held, flat):
         near = np.full(len(p), 99.0)
         for shoulder, elbow, wrist in arms.values():
             near = np.minimum(near, np.minimum(cone(shoulder, elbow, 0)(p), cone(elbow, wrist, 0)(p)))
+        if grips:
+            out = {}
+            for s, (shoulder, elbow, wrist) in arms.items():
+                a, b = np.array((elbow - shoulder).normalized()), np.array((wrist - elbow).normalized())
+                mid = (a + b) / np.linalg.norm(a + b)
+                upper = ease(-2.5, 4.5, (p - np.array(shoulder)) @ a) * ease(6.0, 4.0, near) * (p[:, 0] * s > 0)
+                fore = upper * ease(-2.4, 2.4, (p - np.array(elbow)) @ mid)
+                side_ = "R" if s > 0 else "L"
+                out.update({"Arm" + side_: upper - fore, "Fore" + side_: fore})
+            left = 1 - sum(out.values())
+            return {**{k: v * left for k, v in w.items()}, **out}
         arm = ease(5.0, 3.6, near) * (np.abs(q[:, 0]) > 6.3)
         return {"Hips": w["Hips"] * (1 - arm), "Spine": w["Spine"] * (1 - arm), "Chest": w["Chest"] * (1 - arm) + arm}
 
@@ -453,16 +517,29 @@ def clothed(arms, held, flat):
     weigh(sewn(coat, 0.2, 9000), on_coat)
     weigh(sewn(skirt, 0.2, 7000), on_skirt)
     weigh(sewn(trousers, 0.14, 4500), on_legs)
-    weigh(sewn(cape, 0.2, 5000), lambda q, p: {"Chest": np.ones(len(p))})
+    if grips:
+        bpy.data.objects.remove(cape)
+    else:
+        weigh(sewn(cape, 0.2, 5000), lambda q, p: {"Chest": np.ones(len(p))})
     for o in (*lapels, *tie):
         weigh(o, on_trunk)
     for o in (belt, *buckle, tail):
         weigh(o, lambda q, p: {"Hips": np.ones(len(p))})
     for o in (whole, bare, shins, under, kicked):
         bpy.data.objects.remove(o)
-    worn = fixed([body, shirt, trousers, coat, skirt, cape, *lapels, belt, *buckle, tail, *tie])
+    worn = fixed([body, shirt, trousers, coat, skirt, *([] if grips else [cape]), *lapels, belt, *buckle, tail, *tie])
+    if grips:
+        joints = {}
+        for s, (shoulder, elbow, wrist) in arms.items():
+            side_ = "R" if s > 0 else "L"
+            joints.update({"Arm" + side_: ("Chest", shoulder, elbow), "Fore" + side_: ("Arm" + side_, elbow, wrist), "Hand" + side_: ("Fore" + side_, wrist, grips[s].c)})
+            for i, (pts, _) in enumerate(grips[s].digits()):
+                joints.update({f"Finger{side_}{i}{k}": (f"Finger{side_}{i}{k - 1}" if k else "Hand" + side_, pts[k], pts[k + 1]) for k in range(3)})
+        spill = [(put(HOLE), 6.0, 2.6), (arms[-1][2].lerp(arms[-1][1], 0.75), 2.6, 1.5), (arms[1][2], 2.2, 1.2), (V(-7, 34, 6), 6.0, 2.2), (V(5, 24, 5), 4.5, 1.8)]
+        assemble("Dangling", [*worn, *boots, *held], SHAPE, spill, stand=(0, 0), real=True, joints=joints)
+        return
     spill = [(put(HOLE), 6.0, 2.6), (SHAPE.head((0.8, 61.2, 3.2)), 1.15, 2.0), (arms[-1][2].lerp(arms[-1][1], 0.75), 2.6, 1.5), (arms[1][2], 2.6, 1.4), (V(-7, 34, 6), 6.0, 2.2), (V(9, 24, 5), 4.5, 1.8), (V(5, 32, -9), 5.0, 2.0), (put((8, 54, 3)), 4.0, 1.6)]
     assemble("Zombie", [*worn, *boots, *head(), *fedora(), *collars, *held], SHAPE, spill, real=True)
 
 
-ALL = {"zombie": zombie, "laid": lambda: zombie(True)}
+ALL = {"zombie": zombie, "laid": lambda: zombie(True), "dangling": lambda: zombie(hang=True)}

@@ -98,12 +98,28 @@ namespace PumpDump
             Below(b, red);
         }
 
-        /// The roof next door: a skylight, and a room with no light on.
+        /// The roof next door: a skylight, with the light on under it.
+        public static Vector3 Skylight => V(0, -2100, -4700);
+
         static void Below(LevelBuilder b, Color red)
         {
-            var at = V(0, -2100, -4700);
-            b.Slab(at + new Vector3(0, -10, 0), new(2200, 20, 2200), Quaternion.identity, Surface.Roof, Surface.Roof);
-            b.Slab(at + new Vector3(0, -900, 0), new(2200, 1760, 2200), Quaternion.identity, Surface.Concrete, Surface.Roof);
+            var at = Skylight;
+            const float Wide = 2200, Hole = 440, Deep = 620;
+            foreach (var s in new[] { -1, 1 })
+            {
+                b.Slab(at + new Vector3(s * (Wide + Hole) / 4, -10, 0), new((Wide - Hole) / 2, 20, Wide), Quaternion.identity, Surface.Roof, Surface.Roof);
+                b.Slab(at + new Vector3(0, -10, s * (Wide + Hole) / 4), new(Hole, 20, (Wide - Hole) / 2), Quaternion.identity, Surface.Roof, Surface.Roof);
+                b.Slab(at + new Vector3(s * (Wide / 2 - 10), -900, 0), new(20, 1760, Wide), Quaternion.identity, Surface.Concrete, Surface.Roof);
+                b.Slab(at + new Vector3(0, -900, s * (Wide / 2 - 10)), new(Wide, 1760, 20), Quaternion.identity, Surface.Concrete, Surface.Roof);
+            }
+            b.Slab(at + new Vector3(0, -Deep - 10, 0), new(Wide - 40, 20, Wide - 40), Quaternion.identity, Surface.Concrete, Surface.Planks);
+            b.Light(at + new Vector3(150, -230, 120));
+            var random = new System.Random(5);
+            for (var k = 0; k < 16; k++)
+            {
+                var size = 50 + 40 * (float)random.NextDouble();
+                b.Slab(at + new Vector3(-420 + 840 * (float)random.NextDouble(), -Deep + size / 2, -420 + 840 * (float)random.NextDouble()), Vector3.one * size, Quaternion.Euler(0, 90 * (float)random.NextDouble(), 0), Surface.Planks, Surface.Planks);
+            }
             for (var k = -2; k <= 2; k++)
             {
                 b.Slab(at + new Vector3(90 * k, 14, 0), new(8, 20, 420), Quaternion.identity, Surface.Plates, Surface.Plates);
@@ -117,19 +133,18 @@ namespace PumpDump
 
     public class TopFloor : Storey
     {
-        enum Part { Coming, Waiting, Dive, Fight, Plugged, Beaten, Chase, Hanging, Falling, Over }
-        /// When things happen: how long the dive takes, how long he lies there, and the helicopter's exit.
-        const float DiveTime = 0.62f, Down = 3.4f, Leaves = 26, HangTime = 7.6f, FallTime = 2.7f;
+        enum Part { Coming, Waiting, Dive, Fight, Plugged, Beaten, Chase, Taken, Over }
+        /// How long the dive takes, how long he lies there, and how long it's dark.
+        const float DiveTime = 0.62f, Down = 3.4f, Dark = 2.4f;
 
         Part part = Part.Coming;
         float t;
-        Transform tom, chopper, rotor, tail, hands, boot;
+        Transform tom;
+        Getaway chopper;
         Thrasher alex;
         Bait bait;
-        AudioSource blades;
-        Vector3 from, hang;
-        Quaternion hangTurn;
-        bool said, kicked;
+        Vector3 from;
+        bool said;
 
         /// Tom Morrow, as far as your gun's concerned.
         class Bait : Target
@@ -147,51 +162,13 @@ namespace PumpDump
         {
             tom = Instantiate(Kit.I.morrow, transform).transform;
             tom.SetPositionAndRotation(At(0, 0, 0) + Levels.MorrowAt, Quaternion.Euler(0, 180, 0));
+            chopper = Getaway.Put(transform, tom, At(0, 0, 0)); // before anything's moved him
             tom.gameObject.AddComponent<Actor>();
             bait = new GameObject("Bait").AddComponent<Bait>();
             bait.transform.SetParent(transform, false);
             (bait.floor, bait.half) = (this, new(20, 37, 20));
             alex = Thrasher.Put(this, At(620, 0, -1700));
             alex.gameObject.SetActive(false);
-            chopper = Instantiate(Kit.I.Prop("Chopper"), transform).transform;
-            rotor = new GameObject("Rotor").transform;
-            rotor.SetParent(chopper, false);
-            Instantiate(Kit.I.Prop("Rotor"), rotor);
-            tail = new GameObject("Tail").transform;
-            tail.SetParent(chopper, false);
-            var little = Instantiate(Kit.I.Prop("Rotor"), tail).transform;
-            little.localScale *= 0.2f;
-            Hover(new Vector3(0, 1600, -5200));
-            // A light on in the back, and one on the step.
-            foreach (var (where, range, power) in new[] { (new Vector3(6, 26, 14), 150f, 0.35f), (new Vector3(120, -70, -30), 340f, 0.9f) })
-            {
-                var glow = new GameObject("Glow").AddComponent<Light>();
-                glow.transform.SetParent(chopper, false);
-                glow.transform.localPosition = where;
-                (glow.color, glow.range, glow.intensity) = (new(1, 0.8f, 0.55f), range, Fx.Bright(power));
-            }
-            blades = chopper.gameObject.AddComponent<AudioSource>();
-            (blades.clip, blades.loop, blades.volume, blades.spatialBlend) = (System.Array.Find(Kit.I.sounds, s => s.name == "Blades"), true, 0, 0);
-            // The right one, and the same again the other way round, holding on to a skid.
-            hands = new GameObject("Hands").transform;
-            hands.SetParent(transform, false);
-            foreach (var s in new[] { -1, 1 })
-            {
-                var hand = Instantiate(Kit.I.Prop("GripHand"), hands).transform;
-                hand.localPosition = Vector3.forward * (s * 8);
-                hand.localScale = new(1, 1, s);
-            }
-            hands.gameObject.SetActive(false);
-            boot = Instantiate(Kit.I.Prop("Kick"), transform).transform;
-            boot.gameObject.SetActive(false);
-        }
-
-        /// Where the helicopter's drawn: its skids are 78 under its middle.
-        void Hover(Vector3 at, float yaw = 180, float nose = 0, float bank = 0)
-        {
-            chopper.SetPositionAndRotation(At(at.x, at.y, at.z), Quaternion.Euler(nose, yaw, bank));
-            rotor.localPosition = new(0, 88, 0);
-            tail.localPosition = new(12, 62, -262);
         }
 
         public override void Enter(Vector3 at)
@@ -216,10 +193,9 @@ namespace PumpDump
         public override void Tick(float dt)
         {
             Prompt = null;
-            t += dt;
+            if (part != Part.Dive) t += dt;
             var you = You.State.position;
             var z = you.z - plan.along;
-            if (part is Part.Chase or Part.Hanging) Fly();
             switch (part)
             {
                 case Part.Coming:
@@ -236,21 +212,6 @@ namespace PumpDump
                     if (t > 5) Prompt = "SHOOT TOM MORROW";
                     // Or walk up and do it by hand.
                     break;
-                case Part.Dive:
-                {
-                    var k = Mathf.Clamp01(t / DiveTime);
-                    var mid = Vector3.Lerp(tom.position, you, 0.16f);
-                    alex.Pose(Vector3.Lerp(from, mid - Vector3.right * 40, k) + Vector3.up * (54 * Mathf.Sin(k * Mathf.PI)), -90, 74 * Mathf.Sin(Mathf.Sqrt(k) * Mathf.PI));
-                    if (k < 1) break;
-                    Time.timeScale = 1;
-                    alex.Take();
-                    You.Shake(1);
-                    Sfx.Play("Clobber");
-                    Sfx.Play("Clank");
-                    Hunter.Shout("GOT IT, SIR. RIGHT IN THE WARRANTY", true);
-                    (part, t) = (Part.Fight, 0);
-                    break;
-                }
                 case Part.Fight or Part.Plugged:
                     // Tom Morrow remembers another appointment.
                     if (tom.gameObject.activeSelf)
@@ -281,131 +242,59 @@ namespace PumpDump
                     break;
                 case Part.Chase:
                 {
-                    var skid = chopper.position + Vector3.down * 78;
-                    Prompt = t < Leaves ? $"HE'S LEAVING. JUMP FOR THE HELICOPTER. {Mathf.CeilToInt(Leaves - t)}" : "JUMP";
-                    var to = skid - (you + Vector3.up * 66);
-                    if (Mathf.Abs(to.x) < 190 && Mathf.Abs(to.z) < 190 && Mathf.Abs(to.y) < 105 && !You.State.onGround) Grab();
+                    Prompt = t < Getaway.Leaves ? $"HE'S LEAVING. JUMP FOR THE HELICOPTER. {Mathf.CeilToInt(Getaway.Leaves - t)}" : "JUMP";
+                    var to = chopper.Bar - (you + Vector3.up * 66);
+                    if (Mathf.Abs(to.x) < 190 && Mathf.Abs(to.z) < 190 && Mathf.Abs(to.y) < 105 && !You.State.onGround)
+                    {
+                        (part, t, Prompt) = (Part.Taken, 0, null);
+                        chopper.Grab(you, You.State.velocity, You.Eye.position, You.Eye.rotation);
+                        Eyes = chopper.Eyes;
+                    }
                     // It's not going without you: it's a demo.
                     else if (you.y < -260) You.Place(At(0, 1, Levels.Terrace + 260));
                     break;
                 }
-                case Part.Hanging: Hang(dt); break;
-                case Part.Falling: Fall(); break;
+                case Part.Taken:
+                    if (chopper.Now != Getaway.Part.Over) t = 0;
+                    if (t < Dark) break;
+                    part = Part.Over;
+                    Game.I.Clear();
+                    break;
             }
         }
 
         void Chase()
         {
             (part, t) = (Part.Chase, 0);
-            // Stood in its door, looking down at you.
-            tom.gameObject.SetActive(true);
-            tom.GetComponent<Actor>().speed = 0;
-            tom.SetParent(chopper, false);
-            tom.localPosition = new(16, -33, 14);
-            tom.localRotation = Quaternion.Euler(0, 90, 0);
-            tom.localScale = Vector3.one * 0.9f;
-            if (blades.clip) blades.Play();
+            chopper.Come();
             Hunter.Shout("MY RIDE'S HERE. DO LOCK UP", true);
             Sfx.Play("Tannoy", 0.6f);
         }
 
-        void Fly()
-        {
-            blades.volume = 0.75f * Settings.Loudness("Blades") * Mathf.Clamp01(t * 0.5f + (part == Part.Hanging ? 1 : 0));
-            if (part != Part.Chase) return;
-            // Down past the edge, and then away by inches.
-            var in_ = Mathf.SmoothStep(0, 1, t / 4);
-            var off = Mathf.Clamp01((t - 9) / (Leaves - 9));
-            var at = Vector3.Lerp(new(700, 900, -5400), new(0, 196 + 34 * off, Levels.Terrace - 60 - 90 * off), in_);
-            Hover(at + new Vector3(9 * Mathf.Sin(Time.time * 0.9f), 6 * Mathf.Sin(Time.time * 1.6f), 0), 90 + 60 * (1 - in_), 0, 3 * Mathf.Sin(Time.time * 1.1f) + 14 * (1 - in_));
-        }
-
-        void Grab()
-        {
-            (part, t, kicked) = (Part.Hanging, 0, false);
-            Sfx.Play("Clank");
-            Sfx.Play("Thud");
-            You.Shake(0.6f);
-            Prompt = null;
-            hands.gameObject.SetActive(true);
-            hang = chopper.position;
-            Hunter.Shout("OH, FOR PITY'S SAKE", true);
-        }
-
-        /// Hanging off a skid by your fingers, and Tom Morrow's boot.
-        void Hang(float dt)
-        {
-            var up = Mathf.SmoothStep(0, 1, t / HangTime);
-            var at = hang + new Vector3(60 * up, 520 * up, 1250 * up * up);
-            chopper.SetPositionAndRotation(at, Quaternion.Euler(0, 90, 0) * Quaternion.Euler(10 * up, 0, 5 * Mathf.Sin(t * 1.3f)));
-            var swing = Mathf.Sin(t * 1.9f);
-            // The near skid runs along its side; you're under it, looking up at the door.
-            var bar = chopper.TransformPoint(new(46, -78, 14));
-            var eye = bar + new Vector3(4 * swing, -27, -21);
-            var look = Quaternion.LookRotation(chopper.TransformPoint(new(18, -6, 14)) - eye);
-            var (kick, side) = (0f, -8f);
-            foreach (var when in new[] { 3.1f, 4.6f, 6.6f })
-            {
-                var k = (t - when) / 0.5f;
-                if (k is > -1 and < 1) (kick, side) = (1 - Mathf.Abs(k), when > 6 ? 8 : -8);
-                if (t >= when && t - dt < when)
-                {
-                    Sfx.Play("Clobber");
-                    You.Shake(1.2f);
-                    Game.I.Health.flash = 0.7f;
-                    if (when < 4) Hunter.Shout("THIS IS A PRIVATE AIRCRAFT", true);
-                    else if (when < 6) Hunter.Shout("I'LL SEE YOU TOMORROW", true);
-                }
-            }
-            Eyes = (eye, look * Quaternion.Euler(-4 * kick, 3 * swing, 5 * swing));
-            hands.SetPositionAndRotation(bar, chopper.rotation);
-            boot.gameObject.SetActive(kick > 0.02f);
-            // Down past the edge of the door, on to your fingers.
-            boot.SetPositionAndRotation(bar + Vector3.up * Mathf.Lerp(56, -1, Mathf.SmoothStep(0, 1, kick)) + chopper.right * Mathf.Lerp(-10, 5, kick) + chopper.forward * side, chopper.rotation);
-            // One hand goes, then the other.
-            if (t > 4.6f && hands.childCount > 1) hands.GetChild(0).localPosition = Vector3.down * Mathf.Min(90, (t - 4.6f) * 220);
-            if (t < HangTime - 0.9f) return;
-            (part, t) = (Part.Falling, 0);
-            from = eye;
-            hangTurn = look;
-            hands.gameObject.SetActive(false);
-            boot.gameObject.SetActive(false);
-            Sfx.Play("Whoosh");
-        }
-
-        void Fall()
-        {
-            var end = At(0, -2100, -4700);
-            var k = Mathf.Clamp01(t / FallTime);
-            var at = Vector3.Lerp(from, end, k);
-            at.y = Mathf.Lerp(from.y, end.y, k * k);
-            // On your back, watching him go; then over, to see what's coming.
-            var over = Mathf.SmoothStep(0, 1, (k - 0.35f) / 0.3f);
-            var down = Quaternion.LookRotation(Vector3.down + 0.05f * Vector3.forward, Vector3.forward);
-            Eyes = (at, Quaternion.Slerp(hangTurn, down, over) * Quaternion.Euler(0, 0, 40 * Mathf.Sin(t * 2.2f)));
-            blades.volume *= 0.985f;
-            chopper.position += new Vector3(30, 130, 420) * Time.fixedDeltaTime;
-            if (k < 1) return;
-            if (!kicked)
-            {
-                kicked = true;
-                Game.I.Dark = 1;
-                Sfx.Play("Boom");
-                Sfx.Play("Clobber");
-                Sfx.Play("Clank");
-                Sfx.Play("Thud");
-                blades.Stop();
-            }
-            if (t < FallTime + 2.4f) return;
-            part = Part.Over;
-            Game.I.Clear();
-        }
-
+        /// The parts that are only for looking at, once a picture.
         void Update()
         {
-            if (!rotor) return;
-            rotor.Rotate(0, 1500 * Time.deltaTime, 0, Space.Self);
-            tail.localRotation = Quaternion.Euler(0, 0, 90) * Quaternion.Euler(0, Time.time * 2100 % 360, 0);
+            if (!Game.I.Playing) return;
+            chopper.Move(Time.deltaTime);
+            if (part == Part.Taken) Eyes = chopper.Eyes;
+            if (part == Part.Dive) Dive(Time.deltaTime);
+        }
+
+        /// In front of it, with a second to spare.
+        void Dive(float dt)
+        {
+            t += dt;
+            var k = Mathf.Clamp01(t / DiveTime);
+            var mid = Vector3.Lerp(tom.position, You.State.position, 0.16f);
+            alex.Pose(Vector3.Lerp(from, mid - Vector3.right * 40, k) + Vector3.up * (54 * Mathf.Sin(k * Mathf.PI)), -90, 74 * Mathf.Sin(Mathf.Sqrt(k) * Mathf.PI));
+            if (k < 1) return;
+            Time.timeScale = 1;
+            alex.Take();
+            You.Shake(1);
+            Sfx.Play("Clobber");
+            Sfx.Play("Clank");
+            Hunter.Shout("GOT IT, SIR. RIGHT IN THE WARRANTY", true);
+            (part, t) = (Part.Fight, 0);
         }
 
         void OnDisable()

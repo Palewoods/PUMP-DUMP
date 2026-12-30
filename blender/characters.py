@@ -103,7 +103,8 @@ def stance(crouch=1.0, spread=0.0):
     return turns, (0, -3.2 * c * c, 0)
 
 
-def skeleton(name, shape):
+def skeleton(name, shape, joints={}):
+    """`joints`: more bones, already where they end up."""
     arm = bpy.data.armatures.new(name)
     obj = bpy.data.objects.new(name, arm)
     bpy.context.scene.collection.objects.link(obj)
@@ -115,6 +116,9 @@ def skeleton(name, shape):
         b.head, b.tail = B(put(head)), B(put(tail))
         if parent:
             b.parent = arm.edit_bones[parent]
+    for bone, (parent, head, tail) in joints.items():
+        b = arm.edit_bones.new(bone)
+        b.head, b.tail, b.parent = B(head), B(tail), arm.edit_bones[parent]
     bpy.ops.object.mode_set(mode="OBJECT")
     return obj
 
@@ -174,12 +178,12 @@ def apart(body, group):
     return [piece]
 
 
-def assemble(name, parts, shape, decals=(), stand=(1.0, 0.0), real=False):
+def assemble(name, parts, shape, decals=(), stand=(1.0, 0.0), real=False, joints={}):
     """Bend the bound parts to `shape`, join, bake, attach to a skeleton and export."""
     for o in parts:
         if not o.get("fixed"):
             shape.bend(o)
-    rig = skeleton("Rig", shape)
+    rig = skeleton("Rig", shape, joints)
     body = join(parts, "Body")
     bake([body], os.path.join(MODELS, name), 2048 if real else 1024, 0.25, 4, list(decals), real=real)
     body.parent = rig

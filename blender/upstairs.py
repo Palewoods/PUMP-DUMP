@@ -387,7 +387,7 @@ def chopper():
     for s in (-1, 1):
         parts += [cable([(s * 46, -78, -72), (s * 46, -78, 60), (s * 46, -76, 78), (s * 46, -66, 92)], 1.5, "darksteel", 0.35, 12)]
         parts += [cable([(s * 14, -36, z), (s * 32, -46, z), (s * 45, -70, z), (s * 46, -77, z)], 1.9, "darksteel", 0.4, 10) for z in (-34, 46)] + [box((s * 46, -78, z), (4.2, 4.2, 7), "steel", edge=0.5) for z in (-34, 46)]
-        parts += [b_(s * 30, s * 47, -63, -61.4, -18, 40, "darksteel", 0.3)]
+        parts += [b_(*sorted((s * 28, s * 41)), -63, -61.4, -36, 48, "darksteel", 0.3)]
     parts += [disc((0, 54, 0), (0, 88, 0), [(0, 8), (3, 7), (4, 3.4), (30, 3.2), (34, 4.4)], "steel", 16), disc((-7, 48, -58), (-9, 50, -76), [(0, 5.6), (17, 5.0), (18, 4.2), (10, 3.8)], "rust", 14)]
     parts += [panel(hull([(x, y, z) for x in (-1.2, 1.2) for y, z in ((26, -240), (30, -270), (84, -292), (84, -274), (4, -276), (4, -262))], "paint_ochre", 0.4), 60), panel(hull([(s * u, y, z) for s in (-1, 1) for u, y, z in ((4, 30, -190), (4, 30, -168), (34, 30.6, -176), (34, 30.6, -192), (34, 29.6, -176), (4, 28, -190), (4, 28, -168))], "paint_ochre", 0.3), 60)]
     parts += [bar((3, 62, -262), (12, 62, -262), 1.8, "steel", 8), bar((0, 6, -266), (0, -8, -282), 0.9, "steel", 6), disc((0, -38, 74), (0, -43, 78), [(0, 5), (4, 5), (4.6, 4.2), (4, 3.9)], "darksteel", 16), disc((0, -40.6, 76), (0, -43, 78), [(0, 4.0), (1.4, 3.4), (1.8, 0.2)], "glow_lamp", 14), blob((0, 86, -283), 1.6, "glow_fire", 8)]
@@ -404,32 +404,6 @@ def rotor():
     finish(parts, "Rotor", 512, 0.5, 6, (0.5, 0.6, 1), [], 1)
 
 
-def grip_hand():
-    """His right hand over a bar that runs along z through the origin, with him hanging off it."""
-    wrist, elbow = V(2.7, -4.8, 0.7), V(5.4, -16.5, 2.6)
-    parts = Hand((0, 0, 0), (0, 0, -1), (1, -0.25, 0), (0, 1, 0), (1.5, 1.5), wrist, elbow, sweep=(205, 214, 214, 206), start=44, thumb=(-52, -150), thumb_rise=0.9, scale=1.0).build("grip", sleeve="duster")
-    obj = join(parts, "GripHand")
-    bake([obj], os.path.join(MODELS, "GripHand"), 1024, 0.25, 4, [], real=True)
-    preview("GripHand", [obj], ((0.9, -0.5, 0.2), (0.4, 0.3, -1), (-1, 0.2, 0.4)), 640, 1.0)
-    export([obj], "GripHand")
-
-
-def kick():
-    """The chairman's shoe, coming down: the sole at the origin, its toe at +x and the rest of the leg above it."""
-    shoe = Lump().add(egg((5.6, 1.7, 0), (5.4, 1.75, 1.95))).add(egg((0.4, 2.3, 0), (2.7, 2.5, 1.7)), 1.2).add(cone((-0.6, 3.0, 0), (-1.4, 6.4, 0), 1.8, 1.6), 0.8)
-    shoe.cut(lambda p: p[:, 1] - 0.55, 0.1)
-    sole = Lump().add(lambda p: np.maximum.reduce([np.linalg.norm((p[:, (0, 2)] - np.array((5.4, 0))) / np.array((6.0, 2.15)), axis=1) * 2.1 - 2.1, np.abs(p[:, 1] - 0.45) - 0.4])).add(lambda p: np.maximum.reduce([np.linalg.norm((p[:, (0, 2)] - np.array((-0.3, 0))) / np.array((2.6, 1.8)), axis=1) * 1.8 - 1.8, np.abs(p[:, 1] - 0.3) - 0.62]), 0.1)
-    leg_ = Lump().add(cone((-1.4, 6.2, 0), (-6.6, 26, 0.6), 2.5, 3.1)).add(cone((-6.6, 26, 0.6), (-20, 40, 1), 3.2, 4.2), 1)
-    cloth = creases(leg_.mesh((-27, 1, -7), (4, 47, 8), 0.2, "suit"), 0.26, 12)
-    snip(cloth, lambda p: p[:, 1] - 5.0 - 0.3 * np.sin(p[:, 0]))
-    parts = [shoe.mesh((-6, 0, -4), (13, 9, 4), 0.1, "patent", 9000), sole.mesh((-5, -0.6, -4), (13, 1.6, 4), 0.1, "leather", 2500), sewn(cloth, 0.12, 6000), Lump().add(cone((-1.0, 4.5, 0), (-2.4, 10, 0), 1.75, 1.7)).mesh((-6, 1, -4), (3, 13, 4), 0.16, "wool", 1200)]
-    parts += [panel(tube([(3.0 + 0.8 * k, 3.35 - 0.22 * k, -0.75), (3.0 + 0.8 * k, 3.6 - 0.22 * k, 0), (3.0 + 0.8 * k, 3.35 - 0.22 * k, 0.75)], [0.13] * 3, "black", exact=6), 60) for k in range(3)]
-    obj = join(parts, "Kick")
-    bake([obj], os.path.join(MODELS, "Kick"), 1024, 0.25, 4, [], real=True)
-    preview("Kick", [obj], ((0.4, 0.2, 1), (1, -0.4, 0.3), (-0.6, 0.3, -1)), 640, 1.0)
-    export([obj], "Kick")
-
-
 ALL = {
     "guard": lambda: crew("Guard", Shape(legs=1.03, torso=1.02, wide=1.08, lean=9, turn=14, nod=6, tilt=2), 0.4, "blazer", 31.5, compact, ((6.4, 45.6, 9.6), (-0.13, 0.03, 1)), dict(wide=1.12, old=0.5, hair="hair_brown", seed=61), (0.75, 1),
                           hat=peaked("capcloth", "blazer", "brass"), cloth="slacks", neck="shirt", fore=2.4),
@@ -441,5 +415,5 @@ ALL = {
     "walrus": lambda: mascot("Walrus", "curtain_walrus", "curtain_cream", "paint_green", (((-25, 50, 6), (-17, 50, 19)), ((22, 48, 8), (4, 49, 23))), walrus_head, tuba),
     "pelican": lambda: mascot("Pelican", "curtain_cream", "curtain_cream", "velvet", (((-25, 50, 3), (-19, 52, 19)), ((25, 50, 3), (21, 52, 19))), pelican_head, accordion),
     "ox": lambda: mascot("Ox", "curtain_ox", "curtain_cream", "paint_blue", (((-28, 54, 2), (-27, 56, 16)), ((28, 54, 2), (27, 56, 16))), ox_head, big_drum),
-    "chopper": chopper, "rotor": rotor, "griphand": grip_hand, "kick": kick,
+    "chopper": chopper, "rotor": rotor,
 }
