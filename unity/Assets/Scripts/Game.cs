@@ -327,7 +327,8 @@ namespace PumpDump
             RenderSettings.customReflectionTexture = Reflection(mood);
             foreach (var name in new[] { "Asphalt", "Deck", "Marble", "Paving", "Roof" }) Kit.I.Picture(name).SetFloat("_Wet", mood.wet);
 
-            if (!sun) sun = new GameObject("Sun").AddComponent<Light>();
+            // The last level's goes when that does, a moment from now.
+            if (!sun || sun.gameObject.scene != SceneManager.GetActiveScene()) sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.color = mood.sun;
             sun.intensity = mood.sunPower;

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: OperaBox.001
+    second: {fileID: 2100000, guid: 4b1f4cc2b79d3ef46b5dc1ac259c90f0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: ba1d60a74e569fe479ee29c72e6b4741, type: 2}
   materials:

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ShopMeats.001
+    second: {fileID: 2100000, guid: 4ae5fd09a4d9bbf41aa2867e067d5ebf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 302eec130731b5c449ca4e6cd73e9fc9, type: 2}
   - first:

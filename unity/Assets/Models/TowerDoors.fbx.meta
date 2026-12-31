@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TowerDoors.001
+    second: {fileID: 2100000, guid: 6ac2ac2bb64f83b41a892a4686951700, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: b42d5787a6bbe594089823034a706180, type: 2}
   - first:

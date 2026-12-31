@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Track
     second: {fileID: 2100000, guid: 9a0408b508c876145b7ecae88b8a9a8a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Track.001
+    second: {fileID: 2100000, guid: 9a0408b508c876145b7ecae88b8a9a8a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

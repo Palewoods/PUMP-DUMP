@@ -8,7 +8,7 @@ from ship import cable
 from glyphs import lines, text
 from weather import drip
 
-GOLD = (0.62, 0.4, 0.1)
+GOLD = (0.9, 0.68, 0.28)
 
 
 # ---- the lifts ----
@@ -123,6 +123,7 @@ def office_desk():
     for k in range(3):  # the in-tray, which has won
         parts += [b_(-34, -20, 31 + 3 * k, 31.4 + 3 * k, 2, 15, "darksteel", 0.1), box((-27 + rng.uniform(-0.6, 0.6), 32.4 + 3 * k, 8.5), (10, 1.6, 11), "sheet", rot=ry(rng.uniform(-6, 6)), edge=0.1)]
     parts += [box((-27, 41 + 0.5 * k, 8.5 + rng.uniform(-1, 1)), (9, 0.5, 11), "sheet", rot=ry(rng.uniform(-14, 14)), edge=0) for k in range(7)]
+    parts.append(box((-27, 37.2, 8.5), (8.4, 14, 10), "sheet", edge=0))  # inside the pile, for when most of its sheets are only paint
     parts += [disc((13, 30, -10), (13, 34.4, -10), [(0, 1.7), (4.2, 1.8), (4.2, 1.5), (0.6, 1.4)], "enamel", 12), box((6, 30.2, 10), (9, 0.4, 11), "card", rot=ry(20), edge=0)]
     finish(parts, "OfficeDesk", 1024, 0.6, 6, (0.5, 0.45, 1), [front(text("GOOD MORROW", 22, 0.44), (0, 20, 15.5), 26, INK, depth=1.4, worn=0.2)], 0.7)
 

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: SignBridge
     second: {fileID: 2100000, guid: a73aa04526afd8f40b9ced5b06beaac2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SignBridge.001
+    second: {fileID: 2100000, guid: a73aa04526afd8f40b9ced5b06beaac2, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

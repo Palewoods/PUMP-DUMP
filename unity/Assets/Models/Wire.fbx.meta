@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Wire
     second: {fileID: 2100000, guid: b559520c7281bec49ac46a890923ca6f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Wire.001
+    second: {fileID: 2100000, guid: b559520c7281bec49ac46a890923ca6f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

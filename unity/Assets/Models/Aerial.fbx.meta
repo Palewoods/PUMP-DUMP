@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Aerial
     second: {fileID: 2100000, guid: 340e267675aa5c94a85348c8b5e8740b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Aerial.001
+    second: {fileID: 2100000, guid: 340e267675aa5c94a85348c8b5e8740b, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

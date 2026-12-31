@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: GiantBody
     second: {fileID: 2100000, guid: 361819762443f0d41bd092ed7dd3ad94, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: GiantBody.001
+    second: {fileID: 2100000, guid: 361819762443f0d41bd092ed7dd3ad94, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

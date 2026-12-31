@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Parcel
     second: {fileID: 2100000, guid: e91d358e933d4624f888ba39e01e577c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Parcel.001
+    second: {fileID: 2100000, guid: e91d358e933d4624f888ba39e01e577c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

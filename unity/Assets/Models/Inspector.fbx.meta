@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Inspector.001
+    second: {fileID: 2100000, guid: 50c0a24d7a8b5cf498d3a96fbbe54dde, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_muzzle
     second: {fileID: 2100000, guid: 7bb2b4ba55308ab42a531a51982e9a7f, type: 2}
   materials:

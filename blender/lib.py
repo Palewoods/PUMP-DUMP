@@ -21,6 +21,7 @@ from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = os.path.join(ROOT, "blender", "sources")
+LOW = False  # low.py is building: fewer, bigger leaves
 MODELS = SOURCES  # baked textures live next to the .blend that uses them
 PREVIEWS = os.path.join(ROOT, "blender", "previews")
 

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Curtain
     second: {fileID: 2100000, guid: 6869c96062afea043ac0b804aa1da2c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Curtain.001
+    second: {fileID: 2100000, guid: 6869c96062afea043ac0b804aa1da2c0, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

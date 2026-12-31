@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: SignMart.001
+    second: {fileID: 2100000, guid: f92f89d48582763449c6918342b8a74d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: d96b0f03345850042b500d7e1a0e5d77, type: 2}
   materials:

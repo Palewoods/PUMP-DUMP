@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Effigy
     second: {fileID: 2100000, guid: be0093e28dedbc34597c19b249592a5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Effigy.001
+    second: {fileID: 2100000, guid: be0093e28dedbc34597c19b249592a5d, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -7,7 +7,7 @@ namespace PumpDump.EditorTools
     class Imports : AssetPostprocessor
     {
         // Bump it when these rules change, to bring everything in again.
-        public override uint GetVersion() => 11;
+        public override uint GetVersion() => 12;
 
         void OnPreprocessTexture()
         {

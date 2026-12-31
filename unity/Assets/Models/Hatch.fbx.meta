@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Hatch.001
+    second: {fileID: 2100000, guid: d0201a71309bb624faf4b7659593bff4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_muzzle
     second: {fileID: 2100000, guid: 76681882b50cf234a927824b095d47f7, type: 2}
   materials:

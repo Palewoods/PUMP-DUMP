@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Tunnel.001
+    second: {fileID: 2100000, guid: cf177a98d068ba149a829b28111ced8d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: e6aba483bd87327468296cb93075c39f, type: 2}
   materials:

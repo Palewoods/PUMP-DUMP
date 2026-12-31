@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Telephone
     second: {fileID: 2100000, guid: 9bfae86984e1b2a48b07634ed2c0e178, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Telephone.001
+    second: {fileID: 2100000, guid: 9bfae86984e1b2a48b07634ed2c0e178, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

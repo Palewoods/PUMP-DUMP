@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: OfficeChair
     second: {fileID: 2100000, guid: d0d4e8837edf9e54288b2c1ab7e9b24c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OfficeChair.001
+    second: {fileID: 2100000, guid: d0d4e8837edf9e54288b2c1ab7e9b24c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

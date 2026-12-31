@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Nameplate
     second: {fileID: 2100000, guid: 4c1824a85382d514b9f82f6bba3e941c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Nameplate.001
+    second: {fileID: 2100000, guid: 4c1824a85382d514b9f82f6bba3e941c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

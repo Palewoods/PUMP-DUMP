@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Plinth
     second: {fileID: 2100000, guid: 1d669d9a462ab9b4cbed2a34700aeeb1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Plinth.001
+    second: {fileID: 2100000, guid: 1d669d9a462ab9b4cbed2a34700aeeb1, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

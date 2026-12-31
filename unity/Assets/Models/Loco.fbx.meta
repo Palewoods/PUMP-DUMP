@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Loco.001
+    second: {fileID: 2100000, guid: 82146b843f3aeef40929017087c92eff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: ace1402cf85975b469011a09bad8ec48, type: 2}
   materials:

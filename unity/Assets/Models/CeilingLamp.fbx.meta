@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CeilingLamp.001
+    second: {fileID: 2100000, guid: b608a6e389d8f824eb8aa145300bc769, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: 33574d03af488fe4a91b4e11cad9500d, type: 2}
   materials:

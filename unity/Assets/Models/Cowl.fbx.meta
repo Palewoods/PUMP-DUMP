@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Cowl
     second: {fileID: 2100000, guid: 6e54020934e48c746bfb959aabffbce2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cowl.001
+    second: {fileID: 2100000, guid: 6e54020934e48c746bfb959aabffbce2, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Walrus.001
+    second: {fileID: 2100000, guid: 0cf4be7596256d84c8eac063dd6f6ecc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 8e24f2a5723ce7843bdf0d68075d2296, type: 2}
   materials:

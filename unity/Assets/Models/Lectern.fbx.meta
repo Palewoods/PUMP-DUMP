@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Lectern
     second: {fileID: 2100000, guid: baa8815efda910d44add20b6441923ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lectern.001
+    second: {fileID: 2100000, guid: baa8815efda910d44add20b6441923ac, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

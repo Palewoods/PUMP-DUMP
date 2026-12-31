@@ -221,8 +221,8 @@ def shopfront(name, sign, sub, paint_, stock, door=1, lit=True):
     parts += [blob(((d1 - 5 if door > 0 else d0 + 5), 38, 5), 2.2, "brass", 10), box(((d0 + d1) / 2, 72, 4), (24, 13, 0.8), "enamel", rot=rz(-4), edge=0.2)]
     parts += [cable([(x, 138, out + 4), (x, 152, out + 14), (x, 150, out + 24)], 1.1, "darksteel", 0.25, 5) for x in (-90, 0, 90)] + [q for x in (-90, 0, 90) for q in (disc((x, 152, out + 24), (x, 142, out + 23), [(0, 2), (3, 4), (9, 9), (10, 9), (8, 7)], "darksteel", 14, (0, 0, 1)), disc((x, 145, out + 23.4), (x, 141.6, out + 23), [(0, 3), (2.4, 4), (3.4, 2)], "glow_lamp", 10, (0, 0, 1)))]
     words, small = text(sign, 40, 0.44), text(sub, 20, 0.4)
-    marks = [front(words, (0, 124, out + 4), min(250, 15 * words.shape[1] / words.shape[0]), CREAM, depth=4, worn=0), front(text("SHUT", 20, 0.44), ((d0 + d1) / 2, 72, 4.4), 17, (0.45, 0.04, 0.03), depth=2, worn=0)]
-    marks += [front(small, ((x0 + x1) / 2, 15, out + 1.6), min(x1 - x0 - 20, 6 * small.shape[1] / small.shape[0]), CREAM, depth=4, worn=0), drip((-120, 134, out + 5), 40, 4), drip((130, 110, out + 6), 50, 4)]
+    marks = [front(words, (0, 124, out + 4), min(250, 15 * words.shape[1] / words.shape[0]), (0.2, 0.05, 0.05) if paint_ == "paint_cream" else CREAM, depth=4, worn=0), front(text("SHUT", 20, 0.44), ((d0 + d1) / 2, 72, 4.4), 17, (0.45, 0.04, 0.03), depth=2, worn=0)]
+    marks += [front(small, ((x0 + x1) / 2, 15, out + 1.6), min(x1 - x0 - 20, 6 * small.shape[1] / small.shape[0]), (0.2, 0.05, 0.05) if paint_ == "paint_cream" else CREAM, depth=4, worn=0), drip((-120, 134, out + 5), 40, 4), drip((130, 110, out + 6), 50, 4)]
     finish(parts, name, 1024, 0.7, 11, (0.4, 0.15, 1), marks, 1.5)
 
 

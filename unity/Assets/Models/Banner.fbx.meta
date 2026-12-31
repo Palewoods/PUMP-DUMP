@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Banner
     second: {fileID: 2100000, guid: 86ce48001f457924384e7d24fed40f99, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Banner.001
+    second: {fileID: 2100000, guid: 86ce48001f457924384e7d24fed40f99, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Chopper.001
+    second: {fileID: 2100000, guid: e70c98a829fc08c48bf91d9d18dc14c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: 96a3a92425e28e34e9e203b16e9169d0, type: 2}
   - first:

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Tower.001
+    second: {fileID: 2100000, guid: 8217e9498c84b804e835144144f9f638, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: 279366f3a776d0948bbd9e3a377ba433, type: 2}
   - first:

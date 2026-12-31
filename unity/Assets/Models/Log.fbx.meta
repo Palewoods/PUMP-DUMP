@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Log
     second: {fileID: 2100000, guid: 7224a79744ee44948bd750f680554ffc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Log.001
+    second: {fileID: 2100000, guid: 7224a79744ee44948bd750f680554ffc, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

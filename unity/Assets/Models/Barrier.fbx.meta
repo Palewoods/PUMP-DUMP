@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Barrier.001
+    second: {fileID: 2100000, guid: dec585119b265484eadd6bf3f1c0eee3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: fdef174cd48b78042b90c448d7768750, type: 2}
   materials:

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Stuck
     second: {fileID: 2100000, guid: c90dabbb9b56e564ea8bdfe28e0f7727, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Stuck.001
+    second: {fileID: 2100000, guid: c90dabbb9b56e564ea8bdfe28e0f7727, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: RifleBig
     second: {fileID: 2100000, guid: 93026daacb42b4d4caab18925d7a8a64, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RifleBig.001
+    second: {fileID: 2100000, guid: 93026daacb42b4d4caab18925d7a8a64, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CarClosed.001
+    second: {fileID: 2100000, guid: ce3fb635000485941a72bf263c19650c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 4cfbf8b601cdaaa45acff4e1a8eaa70f, type: 2}
   materials:

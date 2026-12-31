@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Clock.001
+    second: {fileID: 2100000, guid: e252f2d0f8175f34a9d9817c0846e8db, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: 5ee8f0aefa78fa047905263196ad18f4, type: 2}
   materials:

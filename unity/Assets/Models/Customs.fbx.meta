@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Customs
     second: {fileID: 2100000, guid: 3d0cf7f7d1396ab40a5fc052bd10c104, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Customs.001
+    second: {fileID: 2100000, guid: 3d0cf7f7d1396ab40a5fc052bd10c104, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

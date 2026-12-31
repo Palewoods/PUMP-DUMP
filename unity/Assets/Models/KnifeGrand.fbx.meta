@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: KnifeGrand
     second: {fileID: 2100000, guid: dc596c2548fcee6459eb99605afb6062, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: KnifeGrand.001
+    second: {fileID: 2100000, guid: dc596c2548fcee6459eb99605afb6062, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: FishStall.001
+    second: {fileID: 2100000, guid: 1be1fe2c29627f849b8216d85fe77811, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 03938d4eb490f8642af8cd6dd0af7a14, type: 2}
   materials:

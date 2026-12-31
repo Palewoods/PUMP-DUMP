@@ -844,5 +844,33 @@ namespace PumpDump
             Assert.AreEqual(0, lifts[3]);
             Assert.AreEqual(0.4f, lifts[4], 1e-4f);
         }
+
+        /// Everybody who shoots has a muzzle to light up, whatever's been done to their model.
+        [Test]
+        public void GunsGlow()
+        {
+            foreach (var body in Resources.Load<Kit>("Kit").hunters)
+            {
+                if (body.name.StartsWith("Commuter")) continue;
+                var skins = body.GetComponentsInChildren<SkinnedMeshRenderer>();
+                var skin = System.Array.FindLast(skins, s => s.name != "Shield");
+                Assert.That(skin.sharedMaterials, Has.Some.Matches<Material>(m => m && m.name.Contains("glow_muzzle")), $"{body.name}: {string.Join(", ", System.Array.ConvertAll(skins, k => $"{k.name} [{string.Join(", ", System.Array.ConvertAll(k.sharedMaterials, m => m ? m.name : "none"))}]"))}");
+            }
+        }
+
+        /// One level goes as the next comes, and mustn't take the next one's sun with it.
+        [Test]
+        public void Every_level_has_its_own_sun()
+        {
+            Game.Dress(Levels.All[1].mood);
+            var last = RenderSettings.sun.gameObject;
+            var gone = UnityEditor.SceneManagement.EditorSceneManager.NewPreviewScene();
+            UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(last, gone);
+            Game.Dress(Levels.All[2].mood);
+            var next = RenderSettings.sun.gameObject;
+            UnityEditor.SceneManagement.EditorSceneManager.ClosePreviewScene(gone);
+            Assert.IsTrue(next, "it went with the last level");
+            Object.DestroyImmediate(next);
+        }
     }
 }

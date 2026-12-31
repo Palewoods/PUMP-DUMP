@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Barricade.001
+    second: {fileID: 2100000, guid: a096ca93060154b4aac446f4dea9b279, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 3375ba8634dbdf946bd784a320ce87e1, type: 2}
   materials:

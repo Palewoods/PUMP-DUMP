@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: TrainBoard
     second: {fileID: 2100000, guid: 9d3ed03edaa70b74395b1aa6ce40d8e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TrainBoard.001
+    second: {fileID: 2100000, guid: 9d3ed03edaa70b74395b1aa6ce40d8e1, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

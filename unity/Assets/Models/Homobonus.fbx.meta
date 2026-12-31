@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Homobonus
     second: {fileID: 2100000, guid: 672db9e6ee86ee54788de64395a5a57e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Homobonus.001
+    second: {fileID: 2100000, guid: 672db9e6ee86ee54788de64395a5a57e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

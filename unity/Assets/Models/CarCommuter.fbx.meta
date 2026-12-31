@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CarCommuter.001
+    second: {fileID: 2100000, guid: 581b229bfbd554746a326f07a59f9baf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 29cf9c74ebc54034a8079368aee43ff3, type: 2}
   materials:

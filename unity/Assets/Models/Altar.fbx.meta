@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Altar.001
+    second: {fileID: 2100000, guid: 9daab8160ea41804d8fdffabbe55f0d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 53f161a6e397cc34297e723cf1c0b1fa, type: 2}
   materials:

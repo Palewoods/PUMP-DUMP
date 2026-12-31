@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Fence
     second: {fileID: 2100000, guid: f7eb78625144e0a4cb32c15eaab260cd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Fence.001
+    second: {fileID: 2100000, guid: f7eb78625144e0a4cb32c15eaab260cd, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

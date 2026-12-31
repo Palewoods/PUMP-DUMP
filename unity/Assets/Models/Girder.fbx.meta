@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Girder
     second: {fileID: 2100000, guid: 31d16538349fd464ea8f9f8194ebf70a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Girder.001
+    second: {fileID: 2100000, guid: 31d16538349fd464ea8f9f8194ebf70a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

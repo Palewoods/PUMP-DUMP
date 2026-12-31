@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Board
     second: {fileID: 2100000, guid: 3876bee9ca3222a4cbf6259e114dc030, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Board.001
+    second: {fileID: 2100000, guid: 3876bee9ca3222a4cbf6259e114dc030, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

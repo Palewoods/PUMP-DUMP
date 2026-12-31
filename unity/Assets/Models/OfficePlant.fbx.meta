@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: OfficePlant
     second: {fileID: 2100000, guid: fd08073b3c66d2346b0245e7cc94c65a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: OfficePlant.001
+    second: {fileID: 2100000, guid: fd08073b3c66d2346b0245e7cc94c65a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

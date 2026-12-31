@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WaterTower
     second: {fileID: 2100000, guid: 76aaa6c0908e0f74d89769cee5f8179a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WaterTower.001
+    second: {fileID: 2100000, guid: 76aaa6c0908e0f74d89769cee5f8179a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

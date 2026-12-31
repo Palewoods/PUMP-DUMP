@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Engine
     second: {fileID: 2100000, guid: f2de1f458807bb646a473608a37ca4d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Engine.001
+    second: {fileID: 2100000, guid: f2de1f458807bb646a473608a37ca4d6, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ShopPawn.001
+    second: {fileID: 2100000, guid: 5958599c7beba6e47852cf1d32e31a23, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 09ff7b06ef2473f4986c24074bc1c240, type: 2}
   - first:

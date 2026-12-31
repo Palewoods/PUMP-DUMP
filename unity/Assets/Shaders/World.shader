@@ -1,13 +1,10 @@
-// The level's surfaces: URP's own lighting, with shade painted into the vertices and puddles on level ground.
+// The level's surfaces: plain, with shade painted into the vertices and puddles on level ground.
 Shader "PumpDump/World"
 {
     Properties
     {
         [MainTexture] _BaseMap("Texture", 2D) = "white" {}
-        [NoScaleOffset] [Normal] _BumpMap("Bumps", 2D) = "bump" {}
         [MainColor] _BaseColor("Tint", Color) = (1, 1, 1, 1)
-        _Smoothness("Smoothness", Range(0, 1)) = 0.25
-        _Metallic("Metallic", Range(0, 1)) = 0
         _Wet("Puddles", Range(0, 1)) = 0
         [HideInInspector] _Cull("Cull", Float) = 2
         [HideInInspector] _Cutoff("Cutoff", Float) = 0.5
@@ -29,24 +26,20 @@ Shader "PumpDump/World"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
-            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             // Or the light on what you're holding falls on the ground as well.
             #pragma multi_compile _ _LIGHT_LAYERS
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Plain.hlsl"
             #include "Twist.hlsl"
 
             TEXTURE2D(_BaseMap);
             SAMPLER(sampler_BaseMap);
-            TEXTURE2D(_BumpMap);
-            SAMPLER(sampler_BumpMap);
+            float4 _BaseMap_TexelSize;
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST;
                 half4 _BaseColor;
-                half _Smoothness, _Metallic, _Wet, _Cull, _Cutoff;
+                half _Wet, _Cull, _Cutoff;
             CBUFFER_END
 
             struct Attributes
@@ -92,45 +85,17 @@ Shader "PumpDump/World"
             half4 Frag(Varyings i) : SV_Target
             {
                 half3 normal = normalize(i.normalWS);
-                half4 texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv);
-                // Which way the picture runs across the surface, worked out here: the meshes don't carry it.
-                float3 px = ddx(i.positionWS), py = ddy(i.positionWS);
-                float2 ux = ddx(i.uv), uy = ddy(i.uv);
-                float3 across = cross(py, normal) * ux.x + cross(normal, px) * uy.x, along = cross(py, normal) * ux.y + cross(normal, px) * uy.y;
-                float most = rsqrt(max(max(dot(across, across), dot(along, along)), 1e-20));
-                half3 bump = UnpackNormal(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv));
-                half3 flat = normal;
-                normal = normalize(across * most * bump.x + along * most * bump.y + normal * bump.z);
+                half3 texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
+                float3 at = Snapped(i.positionWS, i.uv, _BaseMap_TexelSize.zw);
                 // Broad stains, so a big wall isn't one flat repeat.
-                float2 on = flat.y > 0.7 ? i.positionWS.xz : float2(i.positionWS.x + i.positionWS.z, i.positionWS.y * 0.6);
-                half stain = 0.8 + 0.4 * (Noise(on / 330) * 0.65 + Noise(on / 90 + 7) * 0.35);
-                // Water settles in the low patches; what's lower in the picture floods first.
-                half luma = dot(texel.rgb, half3(0.4, 0.4, 0.2));
-                float pool = Noise(i.positionWS.xz / 260) * 0.7 + Noise(i.positionWS.xz / 70 + 3) * 0.3;
-                half wet = _Wet * smoothstep(0.52, 0.6, pool - luma * 0.12) * step(0.9, flat.y);
-                normal = normalize(lerp(normal, flat, wet));
-
-                SurfaceData surface = (SurfaceData)0;
-                surface.albedo = texel.rgb * _BaseColor.rgb * i.colour.rgb * stain * lerp(1, 0.42, wet);
-                surface.metallic = _Metallic;
-                surface.smoothness = lerp(_Smoothness * (0.6 + luma), 0.93, wet);
-                surface.occlusion = lerp(0.5, 1, i.colour.g);
-                surface.alpha = 1;
-
-                InputData input = (InputData)0;
-                input.positionWS = i.positionWS;
-                input.positionCS = i.positionCS;
-                input.normalWS = normal;
-                input.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.positionWS);
-                input.shadowCoord = TransformWorldToShadowCoord(i.positionWS);
-                input.fogCoord = i.fog;
-                input.bakedGI = SampleSH(normal);
-                input.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.positionCS);
-                input.shadowMask = half4(1, 1, 1, 1);
-
-                half4 colour = UniversalFragmentPBR(input, surface);
-                colour.rgb = MixFog(colour.rgb, i.fog);
-                return half4(colour.rgb, 1);
+                float2 on = normal.y > 0.7 ? at.xz : float2(at.x + at.z, at.y * 0.6);
+                half stain = 0.74 + 0.52 * (Noise(on / 330) * 0.6 + Noise(on / 90 + 7) * 0.4);
+                // Water settles in the low patches: darker, and with a bit of the sky in it.
+                half luma = dot(texel, half3(0.4, 0.4, 0.2));
+                half wet = _Wet * step(0.55, Noise(at.xz / 260) * 0.7 + Noise(at.xz / 70 + 3) * 0.3 - luma * 0.12) * step(0.9, normal.y);
+                half3 way = normalize(at - _WorldSpaceCameraPos);
+                half3 sky = SampleSH(half3(way.x, 0.3, way.z)) * wet * 0.35 * pow(1 - saturate(-way.y), 3);
+                return Plain(texel * _BaseColor.rgb * i.colour.rgb * stain * lerp(1, 0.5, wet), normal, at, i.positionCS, lerp(0.5, 1, i.colour.g), sky, i.fog);
             }
             ENDHLSL
         }

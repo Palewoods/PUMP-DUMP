@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: LiftCab.001
+    second: {fileID: 2100000, guid: 34bdd079470d8d04fbd72318415caf91, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 2eff51e01bf8c8e47954e8e91f25b35b, type: 2}
   materials:

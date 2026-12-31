@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CarPost.001
+    second: {fileID: 2100000, guid: a06f7de4b27d5b844b282f3c167488ae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: c77aa374593bcf44b9d35bc9cb575692, type: 2}
   materials:

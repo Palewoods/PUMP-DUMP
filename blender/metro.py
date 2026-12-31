@@ -9,7 +9,7 @@ from ship import cable, ring
 from glyphs import lines, text
 from weather import drip
 
-GOLD = (0.62, 0.4, 0.1)
+GOLD = (0.9, 0.68, 0.28)
 
 
 def bulbs(points, out=(0, 0, 1), r=2.2):

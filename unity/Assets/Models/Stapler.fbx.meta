@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Stapler
     second: {fileID: 2100000, guid: 1afffee84d9c0a742abf00d164a7f5b5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Stapler.001
+    second: {fileID: 2100000, guid: 1afffee84d9c0a742abf00d164a7f5b5, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

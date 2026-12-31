@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Menhir
     second: {fileID: 2100000, guid: af00d837b38600d4999e51c736c42e27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Menhir.001
+    second: {fileID: 2100000, guid: af00d837b38600d4999e51c736c42e27, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -1,5 +1,6 @@
 """Morrow Heights: company houses, picket fences and the woods behind them. Houses face +z, stand on the origin,
 and match the plain boxes the game collides with (LevelBuilder.House)."""
+import lib
 from props import CREAM, INK, finish, front
 from remains import *
 from scenery import post, rod, disc
@@ -75,6 +76,7 @@ def walls(x0, x1, z0, z1, y0, y1, mat, front_=(), gable=None):
         at = lambda u, y, o, x=x, s=s: V(x + s * o, y, u)
         parts += wall(at, z0, z1, y0, y1, mat)
         if gable:
+            parts.append(hull([at(u, y, o) for u, y in ((z0 + 2, y1), (z1 - 2, y1), ((z0 + z1) / 2, gable - 8)) for o in (-4, 0)], mat))  # so there's something behind the boards
             parts += wall(at, z0, z1, y1, gable - 8, mat, top=lambda y: (y - y1) / (gable - y1) * (z1 - z0) / 2 + 2)
         parts += [post((x, (y0 + y1) / 2, z), (9, y1 - y0, 9), "trim") for z in (z0, z1)]
     return parts
@@ -105,12 +107,13 @@ def hedge(rows, seed):
     """Leaves for bushes at (x, z, r): dark lumps inside, handfuls of leaves all over them."""
     rng, sheets = random.Random(seed), []
     for x, z, r in rows:
-        for _ in range(34):
+        for _ in range(12 if lib.LOW else 34):
             a, up = rng.uniform(0, math.tau), rng.uniform(-0.25, 1)
             out = V(math.cos(a) * math.sqrt(1 - up * up), up, math.sin(a) * math.sqrt(1 - up * up))
             at = V(x + out.x * r * 1.12, r * 0.72 + out.y * r * 0.66, z + out.z * r * 0.72)
-            across = V(-out.z, 0, out.x).normalized() * (r * rng.uniform(0.36, 0.55))
-            tall = (V(0, 1, 0) * 0.8 - out * rng.uniform(0.1, 0.9)).normalized() * (r * rng.uniform(0.36, 0.55))
+            big = r * (1.5 if lib.LOW else 1)
+            across = V(-out.z, 0, out.x).normalized() * (big * rng.uniform(0.36, 0.55))
+            tall = (V(0, 1, 0) * 0.8 - out * rng.uniform(0.1, 0.9)).normalized() * (big * rng.uniform(0.36, 0.55))
             sheets.append(([[at + across * i + tall * j for i in (-1, 1)] for j in (-1, 1)], [[out + V(0, 0.4, 0)] * 2] * 2))
     return [cards("Hedge", "Hedge", sheets)]
 
@@ -186,17 +189,18 @@ def pine():
         way = V(math.cos(a), 0, math.sin(a))
         parts.append(panel(tube([heart(y) + V(0, y, 0), heart(y) + way * r * 0.6 + V(0, y - r * 0.05, 0), heart(y) + way * r + V(rng.uniform(-5, 5), y - r * 0.3, rng.uniform(-5, 5))], [1.9, 1.0, 0.3], "bark", exact=5), 80))
     sprays = []
-    for k in range(26):
-        t = k / 25
-        y, r = lerp(128, 500, t), lerp(150, 20, t ** 0.9)
-        n = round(lerp(9, 5, t))
+    tiers, along, rich = (15, ((0, 0), (0.5, 0.75), (1, 1)), 1.45) if lib.LOW else (26, ((0, 0), (0.35, 0.55), (0.7, 0.95), (1, 1)), 1)
+    for k in range(tiers):
+        t = k / (tiers - 1)
+        y, r = lerp(128, 500, t), lerp(150, 38 if lib.LOW else 20, t ** 0.9)
+        n = round(lerp(7, 4, t) if lib.LOW else lerp(9, 5, t))
         for i in range(n):
             a = 2.4 * k + math.tau * i / n + rng.uniform(-0.3, 0.3)
             long, sag = r * rng.uniform(0.72, 1.12), rng.uniform(0.2, 0.42) * (1 - 0.6 * t)
-            way, side, wide = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a)), long * rng.uniform(0.4, 0.52)
+            way, side, wide = V(math.cos(a), 0, math.sin(a)), V(-math.sin(a), 0, math.cos(a)), long * rng.uniform(0.4, 0.52) * rich
             tilt = rng.uniform(-0.25, 0.25)
             rows, out = [], []
-            for f, drop in ((0, 0), (0.35, 0.55), (0.7, 0.95), (1, 1)):
+            for f, drop in along:
                 mid = heart(y) + V(0, y + rng.uniform(-3, 3), 0) + way * (2 + long * f) - V(0, long * sag * drop, 0)
                 rows.append([mid + side * (q * wide) - V(0, wide * (0.42 * abs(q) + tilt * q), 0) for q in (-1, 0, 1)])
                 out.append([way * (0.35 + 0.5 * f) + side * (0.35 * q) + V(0, 0.75, 0) for q in (-1, 0, 1)])

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Knife
     second: {fileID: 2100000, guid: 46a7a7b23b1e51847a3429467e9fb4dc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Knife.001
+    second: {fileID: 2100000, guid: 46a7a7b23b1e51847a3429467e9fb4dc, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

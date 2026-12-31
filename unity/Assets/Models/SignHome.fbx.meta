@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: SignHome
     second: {fileID: 2100000, guid: 2e80444eb3bea814b8584979ea769181, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SignHome.001
+    second: {fileID: 2100000, guid: 2e80444eb3bea814b8584979ea769181, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

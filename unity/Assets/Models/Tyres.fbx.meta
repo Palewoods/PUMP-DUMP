@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Tyres
     second: {fileID: 2100000, guid: d2925714fc3221743980b1dc6be464e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Tyres.001
+    second: {fileID: 2100000, guid: d2925714fc3221743980b1dc6be464e1, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

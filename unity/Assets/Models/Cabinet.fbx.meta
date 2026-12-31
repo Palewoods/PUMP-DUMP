@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Cabinet
     second: {fileID: 2100000, guid: 18a33266b1ff139478b8bda97fe4326c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cabinet.001
+    second: {fileID: 2100000, guid: 18a33266b1ff139478b8bda97fe4326c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

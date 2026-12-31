@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Marquee.001
+    second: {fileID: 2100000, guid: 85c3c0dd1be6280438a9d2baf2896c61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 92afd00b5b5316a4ba5f65b54d685300, type: 2}
   materials:

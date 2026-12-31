@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Chandelier.001
+    second: {fileID: 2100000, guid: 794800981cb001e44ae1283754350f6e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 83813446935187049a3cf497dedd591b, type: 2}
   materials:

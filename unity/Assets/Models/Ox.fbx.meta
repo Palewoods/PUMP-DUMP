@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Ox.001
+    second: {fileID: 2100000, guid: 98b782d660dd70247bd6769c92fcfadd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 4e12efb826f01414a8ed30b49f0b71ca, type: 2}
   materials:

@@ -17,6 +17,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: HouseButter.001
+    second: {fileID: 2100000, guid: aed65a1d6607ac64f8c93164a71cf5c9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: cut_Hedge
     second: {fileID: 2100000, guid: 143f3f78f6840bb4382066b4546ca6e5, type: 2}
   - first:

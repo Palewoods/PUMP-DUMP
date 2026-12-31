@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Funnel
     second: {fileID: 2100000, guid: 616b9d6623b25364eb04489f86b282f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Funnel.001
+    second: {fileID: 2100000, guid: 616b9d6623b25364eb04489f86b282f6, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Buffet
     second: {fileID: 2100000, guid: 2ba7a3d215c7f0c4bafde0db67295de3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Buffet.001
+    second: {fileID: 2100000, guid: 2ba7a3d215c7f0c4bafde0db67295de3, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

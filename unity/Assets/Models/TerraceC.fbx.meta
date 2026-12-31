@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TerraceC.001
+    second: {fileID: 2100000, guid: 4530f6ec9aa649c4d89929f0e3f08a66, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: d5da63ddcc8f3bd44bb357d2c65b7635, type: 2}
   materials:

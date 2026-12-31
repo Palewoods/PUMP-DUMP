@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: GiantHead.001
+    second: {fileID: 2100000, guid: dfb665e5fe9c94e4bba9b0ee840775ed, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: ffe21cf2399e9be44bc25f882a5a1c2e, type: 2}
   materials:

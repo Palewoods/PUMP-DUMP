@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: StreetLamp.001
+    second: {fileID: 2100000, guid: bc832b9687c53764298b77da8f33b409, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 314c7c1942e756b4bb0b4bc3b87be324, type: 2}
   materials:

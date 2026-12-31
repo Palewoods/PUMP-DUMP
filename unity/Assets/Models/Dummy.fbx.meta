@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Dummy
     second: {fileID: 2100000, guid: 4dc680ee2869e4a4aa5cc80a9f3994b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dummy.001
+    second: {fileID: 2100000, guid: 4dc680ee2869e4a4aa5cc80a9f3994b3, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

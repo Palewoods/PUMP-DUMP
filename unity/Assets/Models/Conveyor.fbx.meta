@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Conveyor
     second: {fileID: 2100000, guid: cb66b1f6e85c99c4f962e33a46d3077f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Conveyor.001
+    second: {fileID: 2100000, guid: cb66b1f6e85c99c4f962e33a46d3077f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

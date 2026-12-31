@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mailbox
     second: {fileID: 2100000, guid: ef6afd73b4ea1484fabb809c8fa584c9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mailbox.001
+    second: {fileID: 2100000, guid: ef6afd73b4ea1484fabb809c8fa584c9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

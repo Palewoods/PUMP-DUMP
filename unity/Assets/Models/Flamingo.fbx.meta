@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Flamingo
     second: {fileID: 2100000, guid: b6b6ea406979b5547968e05d1f9bc1a7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Flamingo.001
+    second: {fileID: 2100000, guid: b6b6ea406979b5547968e05d1f9bc1a7, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

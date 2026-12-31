@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Bookcase
     second: {fileID: 2100000, guid: 0ff337f3d9d4ba0408e84d2fdba2312b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bookcase.001
+    second: {fileID: 2100000, guid: 0ff337f3d9d4ba0408e84d2fdba2312b, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

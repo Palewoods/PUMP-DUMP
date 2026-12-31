@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Bits
     second: {fileID: 2100000, guid: 932aa851062ccc14f94245cecfd61525, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bits.001
+    second: {fileID: 2100000, guid: 932aa851062ccc14f94245cecfd61525, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

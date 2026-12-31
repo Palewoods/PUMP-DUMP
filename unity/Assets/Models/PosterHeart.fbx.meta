@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: PosterHeart
     second: {fileID: 2100000, guid: 83c4af104abddc44396b8f0f2e761628, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PosterHeart.001
+    second: {fileID: 2100000, guid: 83c4af104abddc44396b8f0f2e761628, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

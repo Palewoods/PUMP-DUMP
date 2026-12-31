@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: FlareGun
     second: {fileID: 2100000, guid: ae0b76462a9ff7549baa6031a601f35a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FlareGun.001
+    second: {fileID: 2100000, guid: ae0b76462a9ff7549baa6031a601f35a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

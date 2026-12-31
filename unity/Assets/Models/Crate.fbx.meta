@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Crate
     second: {fileID: 2100000, guid: b19534c08cbf70e419c59404ef87642c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Crate.001
+    second: {fileID: 2100000, guid: b19534c08cbf70e419c59404ef87642c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

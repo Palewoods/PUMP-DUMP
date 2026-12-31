@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: ArmouredDead
     second: {fileID: 2100000, guid: c10f97e755e4cab4c829550e6a5735a6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ArmouredDead.001
+    second: {fileID: 2100000, guid: c10f97e755e4cab4c829550e6a5735a6, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

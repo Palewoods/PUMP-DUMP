@@ -183,13 +183,13 @@ def harpoon_shot():
 
 
 def nail_gun():
-    """An N80, the coil-fed framing nailer that built half of the seventies' houses: a finned black cap over the piston, an
+    """An N80, the coil-fed framing nailer that built half of the seventies' houses: a black rubber cap over the piston, an
     ochre body cut in flats, a rubber grip, a black steel nose, and a canister of nails hung aslant under it behind a spoked
     lid. Whoever had it last kept their pencil taped to the side."""
     y = 1.6
     line = lambda a, b, profile, mat, n=32: turned((0, y, a), (0, y, b), profile, mat, n)
     ring = lambda w, z, c=0.42, h=None: [(p * w, y + q * (h or w), z) for p, q in ((-1, c - 1), (c - 1, -1), (1 - c, -1), (1, c - 1), (1, 1 - c), (1 - c, 1), (c - 1, 1), (-1, 1 - c))]
-    cap = [(-6.35, 0.98), (-6.25, 1.08)] + [(-6.15 + 0.36 * k + d, lerp(1.14, 1.64, k / 4) - q) for k in range(5) for d, q in ((0, 0.13), (0.05, 0), (0.2, 0), (0.25, 0.13))] + [(-4.4, 1.62)]
+    cap = [(-6.35, 0.9), (-5.95, 1.32), (-5.1, 1.64), (-4.4, 1.7)]  # no fins: from behind, which is where he is, they're a flight of steps
     parts = [panel(loft([ring(w, z) for z, w in cap], "rubber", 0), 25), line(-6.72, -6.2, [(0, 0.66), (0.06, 0.8), (0.4, 0.84)], "rubber", 28), line(-6.76, -6.7, [(0, 0.24), (0.05, 0.3)], "honed", 12)]
     parts += [panel(loft([ring(w, z, c) for z, w, c in ((-4.42, 1.5, 0.42), (-4.35, 1.6, 0.42), (-3.7, 1.62, 0.42), (-3.6, 1.52, 0.44), (-1.0, 1.46, 0.46), (1.6, 1.2, 0.5), (2.6, 0.98, 0.52), (2.7, 0.9, 0.52))], "yellow", 0), 25)]
     for p, q in ((-1, -1), (-1, 1), (1, -1), (1, 1)):  # the bolts that hold the cap down
@@ -232,11 +232,11 @@ def nail_gun():
     for k in range(5):
         a = math.tau * k / 5 + 0.3
         drum.append(panel(tube([(math.cos(a) * r, dy + math.sin(a) * r, 0.72) for r in (0.45, 1.4, 2.45)], [(0.22, 0.07), (0.14, 0.07), (0.24, 0.08)], "darksteel", up=(0, 0, 1), exact=8), 60))
-    for r, n in ((2.0, 27), (1.52, 20), (1.04, 13)):
+    for r, n in ((1.9, 12), (1.1, 7)):  # few and big: any smaller and they're single pixels
         for k in range(n):
             a = math.tau * k / n + r
             c = V(math.cos(a) * r, dy + math.sin(a) * r, 0)
-            drum.append(turned(c + V(0, 0, 0.98), c + V(0, 0, 3.3), [(0, 0.12), (0.03, 0.17), (0.08, 0.17), (0.12, 0.07), (2.3, 0.07)], "gilt", 8))
+            drum.append(turned(c + V(0, 0, 0.98), c + V(0, 0, 3.3), [(0, 0.24), (0.04, 0.33), (0.12, 0.33), (0.18, 0.1), (2.3, 0.1)], "gilt", 8))
         drum += [turned((0, dy, z), (0, dy, z + 0.05), [(0, r - 0.08), (0, r + 0.09), (0.05, r + 0.09), (0.05, r - 0.08)], "gilt", 30) for z in (1.6, 2.6)]
     drum = [moved(o, rot=rx(-9), about=DRUM) for o in drum]  # the nails lie aslant, so the canister hangs that way
     drum.append(chamfer(box((0, dy + 2.7, 2.4), (0.9, 0.5, 2.2), "darksteel", edge=0), 0.07))

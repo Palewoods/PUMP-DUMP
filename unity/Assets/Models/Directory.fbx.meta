@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Directory
     second: {fileID: 2100000, guid: 1f0d68022549b304795a7d8c69c32134, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Directory.001
+    second: {fileID: 2100000, guid: 1f0d68022549b304795a7d8c69c32134, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

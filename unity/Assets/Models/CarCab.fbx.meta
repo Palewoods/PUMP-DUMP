@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: CarCab.001
+    second: {fileID: 2100000, guid: 3c8dbb58c4412734b9c534a80981b63e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: e3f2f5d14a8b26945b7e1ded902dfd6d, type: 2}
   - first:

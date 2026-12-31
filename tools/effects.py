@@ -14,6 +14,9 @@ from scipy.ndimage import gaussian_filter, map_coordinates, zoom
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "unity", "Assets", "Textures")
 FRAMES = {"Explosion": (4, 4), "Flame": (4, 2), "Puff": (4, 2), "Burst": (5, 2), "Splat": (6, 1), "Drop": (4, 1), "Slug": (4, 1), "Muzzle": (4, 1), "Hole": (4, 1), "Sparks": (4, 1)}
 
+# How many of the pixels it's worked out in go into each one that's saved. What isn't here stays soft: light, mostly.
+PIXEL = {"Explosion": 4, "Flame": 2, "Puff": 2, "Burst": 2, "Splat": 2, "Slug": 2, "Muzzle": 4, "Hole": 2, "Sparks": 2}
+
 
 def step(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1)
@@ -51,6 +54,18 @@ def rough(p, freq, seed):
 def save(name, rgba, steps=40):
     """Straight alpha, 0..1. Brightness goes in steps like the weapon sprites', the hue is left alone."""
     rgb, a = np.clip(rgba[..., :3], 0, 1), np.clip(rgba[..., 3:], 0, 1)
+    if name in PIXEL:  # as big and hard as the pixels on everything else
+        k, steps = PIXEL[name], 9
+        blocks = np.concatenate([rgb * a, a], -1)
+        h, w = blocks.shape[0] // k, blocks.shape[1] // k
+        blocks = blocks.reshape(h, k, w, k, 4)
+        # A spark's thinner than a pixel: the brightest speck in the block, or there'd be nothing left of it.
+        blocks = blocks.max((1, 3)) if name == "Sparks" else blocks.mean((1, 3))
+        a = blocks[..., 3:]
+        rgb = blocks[..., :3] / np.maximum(a, 1e-3)
+        a = np.round(a * 3) / 3
+        if name in ("Burst", "Splat"):  # dark and dull; shiny, it looked like jam
+            rgb = rgb * (0.68, 0.42, 0.42)
     top = rgb.max(-1, keepdims=True)
     rgb = rgb / np.maximum(top, 1e-3) * np.round(top * steps) / steps
     Image.fromarray((np.concatenate([rgb, a], -1) * 255 + 0.5).astype(np.uint8), "RGBA").save(os.path.join(OUT, name + ".png"))

@@ -159,33 +159,45 @@ def place(at=(0, 0, 0), rot=None, pivot=(0, 0, 0), scale=1.0):
     return Matrix.Translation(V(*at) + V(*pivot)) @ r @ Matrix.Scale(scale, 4) @ Matrix.Translation(-V(*pivot))
 
 
-def icons():
-    """HUD art: the zombie's mug, and a small beating heart."""
-    objs = open_model("Zombie")
-    rig = objs["Rig"]
-    cam = Camera(44, 44, 8, ortho=12.6, key=4.3, fill=0.8)
-    cam.lights[0] = cam.lights[0][0], Vector((-0.95, 0.15, 0.6))  # in under the brim of his hat
-    cam.lights[0][0].data.color = (0.93, 1, 0.8)
-    d = V(0.12, 0.0, 1).normalized()
-    cam.aim(V(0, 67.2, 0) + d * 400, -d)
-    eyes = [i for i, m in enumerate(objs["Body"].data.materials) if m and m.name.startswith("glow_eye")]
-    body = objs["Body"].data
-    lit = {i for q in body.polygons if q.material_index in eyes for i in q.vertices}
-    for s in (-1, 1):  # his eyes are a pixel across at this size: open them wide enough to see
-        eye = [i for i in lit if body.vertices[i].co.x * s > 0]
-        middle = sum((body.vertices[i].co for i in eye), Vector()) / len(eye)
-        for i in eye:
-            body.vertices[i].co = middle + (body.vertices[i].co - middle) * 2.0 + B((0, 0, 0.25))
-    looks = ((-14, 0, 0), (-14, -30, 0), (-14, 30, 0), (-24, 12, 14), (-8, 8, -8), (8, 0, 16))  # ahead, left, right, hurt, weak, dead
+def mug():
+    """His head for the monitor: the one he wears in the game, drawn bolder, since it's only forty-four pixels across.
+    Ahead, glancing left and right, hurt, fading, dead."""
+    bpy.ops.wm.open_mainfile(filepath=os.environ.get("MUG") or os.path.join(ROOT, "blender", "low", "blends", "Zombie.blend"))
+    objs = {o.name: o for o in bpy.context.scene.objects}
+    for o in objs.values():
+        o.hide_render = o.type == "MESH" and o.name != "Body"
+    rig, body = objs["Rig"], objs["Body"].data
+    cam = Camera(44, 44, 8, ortho=12, key=2.0, fill=1.15, rim=2.6)
+    cam.lights[0] = cam.lights[0][0], Vector((-0.8, 0.1, 0.75))  # in under the brim of his hat
+    cam.lights[0][0].data.color = (0.82, 1, 0.62)
+    cam.lights[1][0].data.color = (0.35, 1, 0.6)  # the monitor's own green down one side of him
+    d = V(0.1, -0.12, 1).normalized()
+    cam.aim(V(0.1, 67.6, 0) + d * 400, -d)
+    eye = next(m for m in body.materials if m.name.startswith("glow_eye"))
+    glow = next(n for n in eye.node_tree.nodes if n.type == "EMISSION")
+    lit = {k for p in body.polygons if body.materials[p.material_index] == eye for k in p.vertices}
+    for s in (-1, 1):  # two pixels each, or nobody would see where he's looking
+        mine = [body.vertices[k] for k in lit if body.vertices[k].co.x * s > 0]
+        middle = sum((v.co for v in mine), Vector()) / len(mine)
+        for v in mine:
+            v.co = middle + (v.co - middle) * 1.35 + Vector((0, -0.15, 0))
+    #         turned           eyes              strong  colour  light
+    looks = (((-16, 0, 0), (0.9, 1, 0.25), 1.5, 1.3, 0.05), ((-16, -28, 0), (0.9, 1, 0.25), 1.5, 1.3, 0.05), ((-16, 28, 0), (0.9, 1, 0.25), 1.5, 1.3, 0.05),
+             ((-28, 14, 16), (1, 0.14, 0.03), 1.5, 1.2, 0.05), ((-6, 8, -9), (0.4, 0.24, 0.04), 1.3, 0.75, -0.02), ((6, 0, 20), (0.02, 0.02, 0.02), 1.3, 0.35, -0.03))
     sheet = np.zeros((44, 44 * len(looks), 4), dtype=np.float32)
-    for k, look in enumerate(looks):
-        pose(rig, {"Head": look})
-        for i in eyes:
-            emit = next(n for n in objs["Body"].data.materials[i].node_tree.nodes if n.type == "EMISSION")
-            emit.inputs[0].default_value = ((0.85, 1, 0.25), (0.85, 1, 0.25), (0.85, 1, 0.25), (1, 0.12, 0.03), (0.35, 0.2, 0.03), (0.01, 0.01, 0.01))[k] + (1,)
-        sheet[:, k * 44:(k + 1) * 44] = flatten(cam.shoot(), 8, 1.3, 1.2, 0.08)
+    for k, (turned, light, strong, colour, lift) in enumerate(looks):
+        pose(rig, {"Head": turned})
+        glow.inputs[0].default_value = (*light, 1)
+        px = flatten(cam.shoot(), 8, strong, colour, lift, outline=0.25, steps=18, sharpen=0.4)
+        if k == 3:  # that hurt
+            px[..., 1:3] *= 0.8
+            px[..., 0] = np.minimum(px[..., 0] * 1.2, 1)
+        sheet[:, k * 44:(k + 1) * 44] = px
     save(sheet, "Face")
 
+
+def icons():
+    """HUD art: a small beating heart."""
     objs = open_model("Heart")
     objs["HeartHand"].hide_render = True
     cam = Camera(40, 48, 8, ortho=7.6, key=4.4)
@@ -201,4 +213,4 @@ def icons():
     save(sheet, "HeartIcon")
 
 
-ALL = {"s_icons": icons}
+ALL = {"s_mug": mug, "s_icons": icons}

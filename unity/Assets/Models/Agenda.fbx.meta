@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Agenda
     second: {fileID: 2100000, guid: 4df3c9faebaec264ba7f176ce3f5bbf9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Agenda.001
+    second: {fileID: 2100000, guid: 4df3c9faebaec264ba7f176ce3f5bbf9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

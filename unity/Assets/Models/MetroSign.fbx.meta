@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: MetroSign.001
+    second: {fileID: 2100000, guid: e0aa3f713746b67499ca24b38904f70e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 9c924087ef28a28419aad0c5ce731416, type: 2}
   materials:

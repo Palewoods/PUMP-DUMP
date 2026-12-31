@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: PosterMan
     second: {fileID: 2100000, guid: 1c678f0b3d3f3ae4ab931575f4c12db9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PosterMan.001
+    second: {fileID: 2100000, guid: 1c678f0b3d3f3ae4ab931575f4c12db9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

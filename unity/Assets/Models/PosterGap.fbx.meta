@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: PosterGap
     second: {fileID: 2100000, guid: 1f47f4c923206db4f845d436c485511a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: PosterGap.001
+    second: {fileID: 2100000, guid: 1f47f4c923206db4f845d436c485511a, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

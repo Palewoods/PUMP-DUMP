@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: TicketMachine.001
+    second: {fileID: 2100000, guid: 1d97bd6520742504dbc0a6d2a5035879, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: 297198ba4614b9640876f78b1465f9c5, type: 2}
   materials:

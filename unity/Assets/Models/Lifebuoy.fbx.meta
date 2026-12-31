@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Lifebuoy
     second: {fileID: 2100000, guid: c901cd38b447c364d941e4cac54b5a1e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lifebuoy.001
+    second: {fileID: 2100000, guid: c901cd38b447c364d941e4cac54b5a1e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

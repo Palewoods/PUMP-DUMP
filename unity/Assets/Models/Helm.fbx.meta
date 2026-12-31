@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Helm
     second: {fileID: 2100000, guid: c7c9b8796e595124c83609f82187f177, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Helm.001
+    second: {fileID: 2100000, guid: c7c9b8796e595124c83609f82187f177, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

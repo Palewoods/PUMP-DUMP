@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Davits
     second: {fileID: 2100000, guid: 6bdf24f52ce700d49a2ae43416d06012, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Davits.001
+    second: {fileID: 2100000, guid: 6bdf24f52ce700d49a2ae43416d06012, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

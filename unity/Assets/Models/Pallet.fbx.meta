@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Pallet
     second: {fileID: 2100000, guid: 3668ceb5fe46956498a69e024932f630, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Pallet.001
+    second: {fileID: 2100000, guid: 3668ceb5fe46956498a69e024932f630, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

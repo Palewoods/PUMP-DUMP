@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Turnstile.001
+    second: {fileID: 2100000, guid: deef2cae11c5e61469699818c5ee68ce, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: 850df5b564188cf4588069303e91a16e, type: 2}
   materials:

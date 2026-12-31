@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Complaint
     second: {fileID: 2100000, guid: 4f7eadf25bc8a454eaeb75f449ff727e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Complaint.001
+    second: {fileID: 2100000, guid: 4f7eadf25bc8a454eaeb75f449ff727e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

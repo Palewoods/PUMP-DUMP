@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: LiftLeaf
     second: {fileID: 2100000, guid: 463713a46b831894c8795c434c5d73ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: LiftLeaf.001
+    second: {fileID: 2100000, guid: 463713a46b831894c8795c434c5d73ac, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

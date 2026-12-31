@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: PhoneBox.001
+    second: {fileID: 2100000, guid: 82ccf05bdbe6ce443a3d5e7a729ff798, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: 871863f0148c7fa42abef271ebd683c3, type: 2}
   materials:

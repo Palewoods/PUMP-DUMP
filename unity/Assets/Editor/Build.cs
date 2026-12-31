@@ -136,13 +136,11 @@ namespace PumpDump.EditorTools
                 return part;
             }
             var bloom = Part<Bloom>();
-            bloom.threshold.Override(1.05f);
-            bloom.intensity.Override(0.55f);
-            bloom.scatter.Override(0.6f);
+            bloom.active = false; // nothing glows past its own edge but what has a glow drawn round it
             Part<Tonemapping>().mode.Override(TonemappingMode.Neutral);
             Part<Vignette>().intensity.Override(0.22f);
             var grade = Part<ColorAdjustments>();
-            grade.contrast.Override(10);
+            grade.contrast.Override(8);
             grade.saturation.Override(6);
             EditorUtility.SetDirty(look);
         }
@@ -159,9 +157,17 @@ namespace PumpDump.EditorTools
             return m;
         }
 
-        /// A model's paint, with its shine from the picture beside it.
+        /// A model's paint. The ones not yet made simple still have a picture of their shine beside it.
         static Material Paint(string name, string texture)
         {
+            if (!File.Exists($"Assets/Models/{texture}_m.png"))
+            {
+                var plain = Look(name, "PumpDump/Model");
+                plain.SetTexture("_BaseMap", Texture($"Assets/Models/{texture}.png"));
+                plain.SetColor("_BaseColor", Color.white);
+                plain.SetColor("_EmissionColor", Color.black);
+                return plain;
+            }
             var m = Look(name, "Universal Render Pipeline/Lit");
             m.SetTexture("_BaseMap", Texture($"Assets/Models/{texture}.png"));
             m.SetTexture("_MetallicGlossMap", Texture($"Assets/Models/{texture}_m.png"));
@@ -230,10 +236,7 @@ namespace PumpDump.EditorTools
             m.SetTexture("_BaseMap", Texture($"Assets/Textures/{name}.png"));
             // The ones with bumps cover 256 units, twice what the rest do.
             var bumps = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Textures/{name}_n.png");
-            m.SetTexture("_BumpMap", bumps);
             m.SetTextureScale("_BaseMap", Vector2.one * (bumps ? 0.5f : 1));
-            m.SetFloat("_Smoothness", smooth);
-            m.SetFloat("_Metallic", metal);
             return m;
         }
 
@@ -317,7 +320,7 @@ namespace PumpDump.EditorTools
             kit.tuft = Leaves("Tuft");
             kit.puff = Flat("Puff", "Puff");
             kit.burst = Flat("Burst", "Burst");
-            kit.drop = Flat("Drop", "Drop");
+            kit.drop = Flat("Drop", null, colour: new Color(0.3f, 0.004f, 0.03f)); // plain squares
             kit.explosion = Flat("Explosion", "Explosion", colour: Color.white * 1.7f);
             kit.flame = Flat("Flame", "Flame", colour: Color.white * 1.9f);
             kit.spray = Flat("Sparks", "Sparks", true, Color.white * 2.2f);
@@ -330,7 +333,7 @@ namespace PumpDump.EditorTools
             kit.pulse = Flat("Pulse", "Pulse");
             kit.beacon = Flat("Beacon", "Beam", true);
             kit.seen = Look("Seen", "PumpDump/Seen");
-            kit.splat = Mark("Splat", 0.88f);
+            kit.splat = Mark("Splat", 0.35f);
             kit.hole = Mark("Hole", 0.2f);
             kit.sky = Look("Sky", "PumpDump/Sky");
             kit.sea = Look("Sea", "PumpDump/Sea");

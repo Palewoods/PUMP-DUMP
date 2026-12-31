@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Ledgers
     second: {fileID: 2100000, guid: 5bbea87068fb7e04d9d39d5ec293e2ed, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Ledgers.001
+    second: {fileID: 2100000, guid: 5bbea87068fb7e04d9d39d5ec293e2ed, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

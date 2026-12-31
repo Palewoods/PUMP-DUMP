@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: SignOutbound
     second: {fileID: 2100000, guid: d9943859703dd354aa08c08a6059f3d6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: SignOutbound.001
+    second: {fileID: 2100000, guid: d9943859703dd354aa08c08a6059f3d6, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

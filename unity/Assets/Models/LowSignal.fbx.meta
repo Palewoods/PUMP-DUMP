@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: LowSignal.001
+    second: {fileID: 2100000, guid: e9d0eee01e2068442a25a3c08f91757b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: ff88cb1d0a9c1354d9c4a46e99f31149, type: 2}
   materials:

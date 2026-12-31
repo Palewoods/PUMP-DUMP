@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: FlipChart
     second: {fileID: 2100000, guid: f2ad7cf0d73ea1c4681ffb6da6a7add2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: FlipChart.001
+    second: {fileID: 2100000, guid: f2ad7cf0d73ea1c4681ffb6da6a7add2, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

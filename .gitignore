@@ -23,3 +23,8 @@ unity/*.sln
 unity/*.slnx
 *.blend1
 __pycache__/
+
+# What low.py works from and what it leaves behind. The detailed models it starts with are the ones in unity/Assets/Models
+# at commit 27862fd: put them back in blender/sculpts before converting anything again.
+blender/sculpts/
+blender/low/

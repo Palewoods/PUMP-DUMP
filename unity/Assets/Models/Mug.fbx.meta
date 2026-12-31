@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Mug
     second: {fileID: 2100000, guid: 960c6499dac27a344a772425ad780e21, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mug.001
+    second: {fileID: 2100000, guid: 960c6499dac27a344a772425ad780e21, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Prow
     second: {fileID: 2100000, guid: ba2d1ecf2871ad444b1c7afe1850971c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Prow.001
+    second: {fileID: 2100000, guid: ba2d1ecf2871ad444b1c7afe1850971c, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

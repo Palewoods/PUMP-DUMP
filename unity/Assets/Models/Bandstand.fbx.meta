@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Bandstand
     second: {fileID: 2100000, guid: f8895b16683019d4bb641b23c911f5b7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bandstand.001
+    second: {fileID: 2100000, guid: f8895b16683019d4bb641b23c911f5b7, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

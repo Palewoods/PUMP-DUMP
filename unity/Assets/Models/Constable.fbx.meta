@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Constable.001
+    second: {fileID: 2100000, guid: 638f6d1dfa72dd045ade004b54cbc63f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_muzzle
     second: {fileID: 2100000, guid: eb77b74e14f5f2a4b95347c446fdeb79, type: 2}
   materials:

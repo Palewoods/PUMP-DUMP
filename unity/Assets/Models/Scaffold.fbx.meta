@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Scaffold
     second: {fileID: 2100000, guid: 2e039c35bd1c3e64fab3eea243399ed5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Scaffold.001
+    second: {fileID: 2100000, guid: 2e039c35bd1c3e64fab3eea243399ed5, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

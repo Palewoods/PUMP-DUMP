@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Heart
     second: {fileID: 2100000, guid: a443c28cbb41f0948b00978854197a0e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Heart.001
+    second: {fileID: 2100000, guid: a443c28cbb41f0948b00978854197a0e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

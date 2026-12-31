@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Billboard.001
+    second: {fileID: 2100000, guid: 11914b1e01e87c94b9b0f8ebfc2f418e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: f321b7d16cee8a742b4e3276a875b216, type: 2}
   materials:

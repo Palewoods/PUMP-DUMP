@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Cargo
     second: {fileID: 2100000, guid: 324e1d3084d315946b6a17f22805450f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cargo.001
+    second: {fileID: 2100000, guid: 324e1d3084d315946b6a17f22805450f, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

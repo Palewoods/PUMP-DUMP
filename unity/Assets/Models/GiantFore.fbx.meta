@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: GiantFore
     second: {fileID: 2100000, guid: 15677b0af1932be43940f3d75bd25ec3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: GiantFore.001
+    second: {fileID: 2100000, guid: 15677b0af1932be43940f3d75bd25ec3, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: ExitPad.001
+    second: {fileID: 2100000, guid: 1bfa881723750534ca6afb74521fb2fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_fire
     second: {fileID: 2100000, guid: 5f86c9003decbc045bd49e03e2293d67, type: 2}
   - first:

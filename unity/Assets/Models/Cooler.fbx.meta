@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Cooler
     second: {fileID: 2100000, guid: ba2dbbf55c37a374c9096c43c9ea65df, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Cooler.001
+    second: {fileID: 2100000, guid: ba2dbbf55c37a374c9096c43c9ea65df, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

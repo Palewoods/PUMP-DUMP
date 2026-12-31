@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Typewriter
     second: {fileID: 2100000, guid: 42505b5022bf3ad4e93af468cd7d67fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Typewriter.001
+    second: {fileID: 2100000, guid: 42505b5022bf3ad4e93af468cd7d67fb, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

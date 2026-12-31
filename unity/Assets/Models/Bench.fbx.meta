@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Bench
     second: {fileID: 2100000, guid: 8e2274147d7b1db41a91498f6b11a20e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bench.001
+    second: {fileID: 2100000, guid: 8e2274147d7b1db41a91498f6b11a20e, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

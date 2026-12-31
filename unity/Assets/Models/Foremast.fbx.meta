@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Foremast.001
+    second: {fileID: 2100000, guid: 69c3f446d6c2ae940b54e160fa342354, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: 4c81f6fd2fb3d8345a74420f9aa69228, type: 2}
   materials:

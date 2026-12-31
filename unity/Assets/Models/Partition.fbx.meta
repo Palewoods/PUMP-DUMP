@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Partition
     second: {fileID: 2100000, guid: ca55ffb673e6e534b9c6de000e080f15, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Partition.001
+    second: {fileID: 2100000, guid: ca55ffb673e6e534b9c6de000e080f15, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

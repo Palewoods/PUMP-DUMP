@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: StageSign.001
+    second: {fileID: 2100000, guid: 9ed4a6eb840ab6e4f8328cf7b211562f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: ed3554c9e3e3a7b49bee1e1f9b6d86a5, type: 2}
   materials:

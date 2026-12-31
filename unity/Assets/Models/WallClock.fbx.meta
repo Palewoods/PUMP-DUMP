@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: WallClock
     second: {fileID: 2100000, guid: 4b520408aa0cc92438a1f447b5de4fb8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: WallClock.001
+    second: {fileID: 2100000, guid: 4b520408aa0cc92438a1f447b5de4fb8, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: ContainerRed
     second: {fileID: 2100000, guid: b6a76a0b6f5e555429760c1fdbf7df61, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ContainerRed.001
+    second: {fileID: 2100000, guid: b6a76a0b6f5e555429760c1fdbf7df61, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

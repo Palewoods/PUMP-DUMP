@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Dumpster
     second: {fileID: 2100000, guid: 40eb169a722ff6646a3e0b269491a8f7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dumpster.001
+    second: {fileID: 2100000, guid: 40eb169a722ff6646a3e0b269491a8f7, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

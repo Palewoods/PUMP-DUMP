@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Crane
     second: {fileID: 2100000, guid: fbf9c0d07b36cce4cabbeb3898ebd4a9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Crane.001
+    second: {fileID: 2100000, guid: fbf9c0d07b36cce4cabbeb3898ebd4a9, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

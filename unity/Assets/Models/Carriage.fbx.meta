@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Carriage.001
+    second: {fileID: 2100000, guid: f9eea26b7adb14c429579d81aa80afed, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_lamp
     second: {fileID: 2100000, guid: b57bf24a564cf434487fe95fbc82c9e3, type: 2}
   materials:

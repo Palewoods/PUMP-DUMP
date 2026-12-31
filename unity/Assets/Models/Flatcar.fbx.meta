@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: Flatcar
     second: {fileID: 2100000, guid: 162d6ef1e939d2849ad41ad23c3f6517, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Flatcar.001
+    second: {fileID: 2100000, guid: 162d6ef1e939d2849ad41ad23c3f6517, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

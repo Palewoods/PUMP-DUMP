@@ -9,6 +9,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: MorrowBed
     second: {fileID: 2100000, guid: 566679791e761ea4aa7a1ffadd1c10fb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MorrowBed.001
+    second: {fileID: 2100000, guid: 566679791e761ea4aa7a1ffadd1c10fb, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0

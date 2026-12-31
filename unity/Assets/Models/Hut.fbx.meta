@@ -12,6 +12,11 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
+      name: Hut.001
+    second: {fileID: 2100000, guid: 053049d65f5bde041be1d4c447fb9683, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
       name: glow_window
     second: {fileID: 2100000, guid: e4238e9773439114e8fcaa4bdd958e20, type: 2}
   materials:
