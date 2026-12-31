@@ -281,7 +281,7 @@ namespace PumpDump
             }
             if (centred && !alone) at += new Vector3(-idle.x, -0.6f, 0);
             // Snatched up from below when it's brought out, or put back in your hands after a slash.
-            var up = swinging ? 0 : Spring(Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime), 12, 13);
+            var up = swinging ? 0 : Spring(alone ? game.Heart.heldFor : Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime), 12, 13);
             at += new Vector3(1.5f, -10, -2) * up;
             weapon.root.localPosition = at;
             weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (alone ? 24 : -24)) * turn;
