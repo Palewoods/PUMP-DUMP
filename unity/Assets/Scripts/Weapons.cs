@@ -8,7 +8,7 @@ namespace PumpDump
     public static class Odd
     {
         /// What its models, poses and sounds go by, and what it stands in for. Players' saves go by the order.
-        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Machete", WeaponKind.Knife), ("Homobonus", WeaponKind.Revolver) };
+        public static readonly (string name, WeaponKind kind)[] All = { ("Harpoon", WeaponKind.Shotgun), ("NailGun", WeaponKind.Revolver), ("FlareGun", WeaponKind.Shotgun), ("Complaint", WeaponKind.Knife), ("Homobonus", WeaponKind.Revolver) };
 
         /// On its own, so it's only read once somebody asks: the list above is wanted before Unity lets anyone at the saves.
         static class Saved
@@ -64,6 +64,10 @@ namespace PumpDump
         public const int FirstRockets = 4, CrateOfRockets = 2, MostRockets = 8;
         /// Seconds to bring a weapon up.
         public const float SwitchTime = 0.25f;
+        /// And the saw, whose cord wants pulling: that long in all, and that far through it catches.
+        const float SawTime = 0.95f, Catches = 0.5f;
+        /// How far off anybody can hear it.
+        const float Heard = 1000;
         /// How far a bent bullet turns onto its target, and a pellet: the spread tightens, it doesn't vanish.
         const float BulletPull = 1, PelletPull = 0.5f;
         /// The heart's aim assist steers rockets too: this many times its angle, at this rate per degree.
@@ -80,6 +84,10 @@ namespace PumpDump
         /// Seconds since: the weapon came out, a slash began, a shot, a hit, a kill.
         public float drawnFor, sinceSwing = 9, sinceShot = 9, sinceHit = 9, sinceKill = 9;
         float meleeCooldown;
+        /// How fast the saw's going, 0..1, and how long until its next bite. `biting`: there's something in the way of it.
+        public float revs;
+        float untilBite;
+        public bool biting;
         /// The slash has landed, or never will.
         bool struck = true;
         int shots;
@@ -147,12 +155,17 @@ namespace PumpDump
         /// Seconds for a slash to play out.
         public float SwingTime => Blade.swing;
         public bool Swinging => sinceSwing < SwingTime;
+        public bool Sawing => current == WeaponKind.Knife && Odd.Used(current) == "Complaint";
+        public float DrawTime => Sawing ? SawTime : SwitchTime;
+        /// How far through starting it you are, or nothing if you aren't.
+        public float? Starting => Sawing && drawnFor < SawTime ? drawnFor / SawTime : null;
+        public bool Running => Sawing && drawnFor > SawTime * Catches;
         bool Nailing => Odd.Used(current) == "NailGun";
         bool Flaring => Odd.Used(current) == "FlareGun";
         bool Whaling => Odd.Used(current) == "Harpoon";
         bool Trading => Odd.Used(current) == "Homobonus";
 
-        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Machete" => "MACHETE", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", "Homobonus" => "HOMOBONUS", _ => kind switch
+        public static string Name(WeaponKind kind, Upgrades upgrades = null) => Odd.Used(kind) switch { "Complaint" => "THE COMPLAINT", "NailGun" => "NAIL GUN", "FlareGun" => "FLARE GUN", "Harpoon" => "HARPOON GUN", "Homobonus" => "HOMOBONUS", _ => kind switch
         {
             WeaponKind.Knife => "RITUAL KNIFE", WeaponKind.Revolver => "PYTHON", WeaponKind.Shotgun => upgrades != null && upgrades.Has(kind, 1) ? "LIBERATOR" : "MODEL 311", WeaponKind.Rifle => "GALIL", _ => upgrades != null && upgrades.Has(kind, 1) ? "M202" : "RPG-7",
         } };
@@ -212,7 +225,9 @@ namespace PumpDump
                 Odd.Use(current, Odd.Next(current));
                 Sfx.Play("Draw");
             }
+            var caught = Running;
             drawnFor += dt;
+            if (Running && !caught) Sfx.Play("SawStart");
             sinceSwing += dt * game.Boosts.attack;
             sinceShot += dt;
             sinceHit += dt;
@@ -222,13 +237,16 @@ namespace PumpDump
             if (game.Heart.held && !game.Both)
             {
                 struck = true;
+                drawnFor = 0; // and it'll want starting again
+                revs = 0;
                 return;
             }
 
-            var ready = drawnFor >= SwitchTime;
+            var ready = drawnFor >= DrawTime;
             var pressed = GameInput.Pressed(Act.Fire);
-            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Knife && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
+            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Knife && !Sawing && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
             if (!struck && sinceSwing >= Blade.lands) Strike();
+            Saw(ready && !Swinging && GameInput.Held(Act.Fire), dt);
             if (current == WeaponKind.Knife) return;
 
             var (magazine, interval, reload) = Rules(current);
@@ -281,16 +299,45 @@ namespace PumpDump
             Sfx.Play(Odd.Used(WeaponKind.Knife) != null ? "Heave" : "Swish");
         }
 
-        /// The machete's for people who aren't expecting it.
-        public static float Cut(float damage, bool machete, bool unaware) => machete && unaware ? Mathf.Max(damage, Hunter.Full) : damage;
+        /// It goes for as long as you hold it, and everybody for a long way round knows about it.
+        void Saw(bool held, float dt)
+        {
+            revs = Mathf.MoveTowards(revs, held ? 1 : 0, dt * (held ? 5 : 3));
+            biting &= held;
+            if (!held || revs < 0.8f || (untilBite -= dt * Game.I.Boosts.attack) > 0) return;
+            var game = Game.I;
+            var teeth = game.Upgrades.Knife(Kit.I.weapons, true);
+            untilBite = teeth.interval;
+            foreach (var hunter in game.Crowd) if ((hunter.Feet - game.Player.State.position).sqrMagnitude < Heard * Heard) hunter.Hear();
+            biting = Reach(teeth, out var wall);
+            if (biting)
+            {
+                game.Player.Shake(0.12f);
+                if (Random.value < 0.35f) Sfx.Play("Squelch", 0.6f, 0.2f);
+                Drink(teeth.interval / Kit.I.weapons.knife.interval);
+            }
+            else if (wall is { } hit)
+            {
+                biting = true;
+                Fx.I.Dust(hit.point, hit.normal, true);
+                game.Player.Kick(0.12f);
+            }
+        }
 
-        void Strike()
+        /// Bloodletter: every hit feeds you.
+        static void Drink(float share)
+        {
+            var game = Game.I;
+            if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
+            game.Health.Heal(Upgrades.BloodletterHeal * share);
+            game.Heart.Add(Upgrades.BloodletterBlood * share);
+        }
+
+        /// Everybody in front of you and near enough gets it. If that's nobody, whatever wall there is.
+        bool Reach(MeleeTuning knife, out Hit? wall)
         {
             var game = Game.I;
             var eye = game.Player.Eye;
-            var knife = Blade;
-            var machete = Odd.Used(WeaponKind.Knife) != null;
-            struck = true;
             var hit = false;
             for (var i = Target.All.Count - 1; i >= 0; i--)
             {
@@ -299,24 +346,31 @@ namespace PumpDump
                 // The nearest point of it, so big things are easier to hit.
                 var to = target.Nearest(eye.position) - eye.position;
                 if (to.magnitude > knife.reach || (to.magnitude > 1 && Vector3.Angle(eye.forward, to) > knife.arc / 2)) continue;
-                var hunter = target as Hunter;
-                Damage(target, Cut(knife.damage * game.Boosts.damage, machete, hunter && !hunter.Angry), eye.forward, Wound.Blade);
-                if (knife.shove > 0 && hunter) hunter.Stagger(Movement.Flat(eye.forward).normalized * knife.shove);
+                Damage(target, knife.damage * game.Boosts.damage, eye.forward, Wound.Blade);
+                if (target is Hunter hunter)
+                    if (knife.shove > 0) hunter.Stagger(Movement.Flat(eye.forward).normalized * knife.shove);
+                    else hunter.Hold();
                 hit = true;
             }
-            if (hit)
+            wall = !hit && World.CastRay(eye.position, eye.forward * knife.reach, out var there) ? there : null;
+            return hit;
+        }
+
+        void Strike()
+        {
+            var game = Game.I;
+            var heavy = Odd.Used(WeaponKind.Knife) != null;
+            struck = true;
+            if (Reach(Blade, out var wall))
             {
                 Sfx.Play("Chop");
-                game.Player.Kick(machete ? 1.1f : 0.5f);
-                // Bloodletter: every hit feeds you.
-                if (!game.Upgrades.Has(WeaponKind.Knife, 2)) return;
-                game.Health.Heal(Upgrades.BloodletterHeal);
-                game.Heart.Add(Upgrades.BloodletterBlood);
+                game.Player.Kick(heavy ? 1.1f : 0.5f);
+                Drink(1);
             }
-            else if (World.CastRay(eye.position, eye.forward * knife.reach, out var wall))
+            else if (wall is { } hit)
             {
-                Fx.I.Dust(wall.point, wall.normal, true);
-                if (!machete) return;
+                Fx.I.Dust(hit.point, hit.normal, true);
+                if (!heavy) return;
                 Sfx.Play("Clank");
                 game.Player.Kick(0.8f);
             }

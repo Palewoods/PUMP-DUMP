@@ -20,7 +20,7 @@ MonoBehaviour:
     swing: 0.28
     lands: 0
     shove: 0
-  machete:
+  complaint:
     damage: 65
     reach: 185
     arc: 100
@@ -28,6 +28,14 @@ MonoBehaviour:
     swing: 0.62
     lands: 0.24
     shove: 160
+  chain:
+    damage: 12
+    reach: 150
+    arc: 46
+    interval: 0.1
+    swing: 0
+    lands: 0
+    shove: 0
   revolver:
     magazine: 6
     automatic: 0

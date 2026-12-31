@@ -53,20 +53,20 @@ namespace PumpDump
                 return found;
             }
         }
-        /// What only the City has: its train and its armoured car, and somebody on holiday.
+        /// What only the City has: its train and its armoured car, and somebody on hold.
         public City City { get; private set; }
-        public Rooftop Roof { get; private set; }
+        public Customer Customer { get; private set; }
         /// And what only the Tower has: floors.
         public Tower Tower { get; private set; }
         /// What you need telling right now, if anything.
         public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : null;
         /// Where a scene has put your eyes, if one's got hold of you.
-        public (Vector3 at, Quaternion turn)? Eyes => Roof && Roof.Eyes != null ? Roof.Eyes : Tower ? Tower.Now.Eyes : null;
+        public (Vector3 at, Quaternion turn)? Eyes => Tower ? Tower.Now.Eyes : null;
         /// Nothing in your hands and nothing to fight, for as long as that lasts.
         public bool Unarmed => Eyes != null;
         /// How dark it's gone, and how far the music and the street have faded: 0..1.
         public float Dark { get; set; }
-        public float Hush => Roof ? Roof.Hush : 0;
+        public float Hush => Customer ? Customer.Hush : 0;
         /// Everybody in the level, whether they've turned up yet or not.
         public IReadOnlyList<Hunter> Crowd => hunters;
         /// You've seen it, this run.
@@ -224,7 +224,7 @@ namespace PumpDump
             hunters.Clear();
             Ritual = null;
             City = null;
-            Roof = null;
+            Customer = null;
             Tower = null;
             Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
@@ -256,7 +256,7 @@ namespace PumpDump
             if (Level.city)
             {
                 City = City.Begin(built.root);
-                Roof = Rooftop.Begin(built.root);
+                Customer = Customer.Begin(built.root);
             }
             if (Level.tower) Tower = Tower.Begin(built);
             foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
@@ -409,10 +409,10 @@ namespace PumpDump
                 Clock += dt;
                 return;
             }
-            if (Roof) Roof.Tick(dt);
             if (Unarmed) Player.Still();
             else Player.Tick(dt);
             if (City) City.Tick(dt);
+            if (Customer) Customer.Tick(dt);
             if (Tower) Tower.Tick(dt);
             if (Unarmed) Heart.held = false;
             else

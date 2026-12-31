@@ -35,8 +35,6 @@ namespace PumpDump
             }
             if (game.Unarmed)
             {
-                if (game.Roof && game.Roof.Bar is { } who) Bar(who, 1); // it doesn't go down
-                if (game.Roof && game.Roof.Line is { } line) Paint.Text(line, Mathf.Round(Paint.Width / 2), 68, "Body", new Color(1, 0.72f, 0.3f), 0.5f, Dark);
                 if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
                 return;
             }
@@ -166,7 +164,7 @@ namespace PumpDump
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
-            if (game.Tower && game.Tower.Now.Bar is { } bar) Bar(bar.name, bar.share);
+            if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : null) is { } bar) Bar(bar.name, bar.share);
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {

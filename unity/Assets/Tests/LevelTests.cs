@@ -59,36 +59,25 @@ namespace PumpDump
             Assert.That(at, Is.InRange(11, 13), "seconds it takes");
         }
 
-        /// Whether you hit him as often as you can or not at all, he hits you, and nothing jumps.
+        /// Whatever the Loyal Customer's doing, his hands stay on the ends of his arms and nothing about him jumps.
         [Test]
-        public void Inconspicuous_man_always_wins([Values] bool fighting)
+        public void The_loyal_customer_holds_together([Values] Customer.Part part, [Values] Customer.Move move)
         {
+            if (part != Customer.Part.Fighting && move != 0) Assert.Ignore("only does that in a fight");
             root = new GameObject("Level");
             new GameObject("Town").transform.SetParent(root.transform);
-            var scene = Rooftop.Begin(root.transform);
-            var start = LevelBuilder.V(Levels.RoofX - 100, Levels.RoofHigh + 61, Levels.BinZ - 60);
-            scene.Meet(start, Quaternion.Euler(0, 200, 0));
+            var him = Customer.Begin(root.transform);
             var wrong = "";
-            var at = 0f;
-            scene.Move(1 / 60f);
-            var was = scene.Eyes.Value;
-            for (; scene.Now != Rooftop.Part.Over && at < 60; at += 1 / 60f)
+            var was = him.Sword;
+            him.Try(part, move);
+            for (var at = 0f; at < 4; at += 1 / 60f)
             {
-                if (fighting) scene.Punch();
-                scene.Move(1 / 60f);
-                if (scene.Eyes is not { } now) break;
-                if (scene.Now is Rooftop.Part.Dark or Rooftop.Part.Lying) was = now; // your eyes are shut
-                if (Quaternion.Angle(was.turn, now.turn) > 12) wrong += $"{at:0.00}, {scene.Now}: eyes turned {Quaternion.Angle(was.turn, now.turn):0} in one picture\n";
-                if (scene.Now < Rooftop.Part.Flying)
-                {
-                    if (at > 1 && (now.at - was.at).magnitude > 4) wrong += $"{at:0.00}, {scene.Now}: eyes moved {(now.at - was.at).magnitude:0.0} in one picture\n";
-                    for (var i = 0; i < 2; i++) if (scene.Stretch(i) > 27) wrong += $"{at:0.00}: arm {i} is {scene.Stretch(i):0.0} long\n";
-                }
-                was = now;
+                him.Try(1 / 60f);
+                for (var i = 0; i < 2; i++) if (him.Stretch(i) > 1.04f) wrong += $"{at:0.00}: arm {i} is {him.Stretch(i):0.00} as long as it is\n";
+                if ((him.Sword - was).magnitude > 24) wrong += $"{at:0.00}: the sword moved {(him.Sword - was).magnitude:0} in one picture\n";
+                was = him.Sword;
             }
             Assert.IsEmpty(wrong);
-            Assert.AreEqual(fighting ? Rooftop.Most : 0, scene.Hits);
-            Assert.That(at, Is.InRange(25, 40), "seconds it takes");
         }
 
         /// They used to patter along at five to ten steps a second, and everything shook with it.
@@ -323,15 +312,18 @@ namespace PumpDump
         public void One_stab_is_never_enough()
         {
             foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.knife.damage * tier.damage, Hunter.Full / 1.5f, tier.name);
-            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.machete.damage * tier.damage, Hunter.Full, $"{tier.name}, with the machete");
+            foreach (var tier in Kit.I.heart.tiers) Assert.Less(Kit.I.weapons.complaint.damage * tier.damage, Hunter.Full, $"{tier.name}, with a saw");
+            // It takes longer than it takes to be shot.
+            var chain = Kit.I.weapons.chain;
+            Assert.That(Hunter.Full / chain.damage * chain.interval, Is.InRange(0.7f, 1.3f), "seconds of sawing");
         }
 
         /// The odd ones: hidden, one of a kind, and only swapped in when you say so.
         [Test]
         public void An_odd_weapon_stands_in_only_once_found_and_only_when_picked()
         {
-            // The machete isn't in the list: it's what Inconspicuous Man leaves you.
-            CollectionAssert.AreEquivalent(Odd.All.Select(o => o.name), Levels.All.SelectMany(level => level.secrets).Select(s => s.odd).Append("Machete"));
+            // The saw isn't in the list: it's what the Loyal Customer drops.
+            CollectionAssert.AreEquivalent(Odd.All.Select(o => o.name), Levels.All.SelectMany(level => level.secrets).Select(s => s.odd).Append("Complaint"));
             int found = PlayerPrefs.GetInt("OddFound"), used = PlayerPrefs.GetInt("OddUsed");
             var had = Odd.All.Select(o => o.kind).Distinct().ToDictionary(kind => kind, Odd.Used);
             try
@@ -478,8 +470,7 @@ namespace PumpDump
             Vector3 platform = LevelBuilder.V(-500, Levels.Metro, -11300), back = Levels.Aboard(0, 0, 0, -280);
             Walk(level.spawn, level.guns[0].at, "you, to the launcher,");
             Walk(level.spawn, level.hearts[0], "you, to the cold store,");
-            Walk(level.spawn, Rooftop.Out, "you, to the bin,");
-            Walk(Rooftop.Out, Rooftop.Left, "you, to the machete,");
+            Walk(level.spawn, Customer.Kneels, "you, to the counter,");
             Walk(level.spawn, platform, "you, to the platform,");
             Walk(platform, back, "you, aboard,");
             Walk(back, Levels.Aboard(2, 0, 0, 160), "you, to the post,");
@@ -499,8 +490,8 @@ namespace PumpDump
         [Test]
         public void The_city_has_everything_it_needs()
         {
-            foreach (var prop in new[] { "Tower", "Tunnel", "LowSignal", "Armoured", "ArmouredDead", "Barrier", "Stranger", "FoundMachete" }) Assert.IsNotNull(Kit.I.Prop(prop));
-            foreach (var sound in new[] { "Train", "Brakes", "Chime", "Wheeze", "Gasp" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == sound), sound);
+            foreach (var prop in new[] { "Tower", "Tunnel", "LowSignal", "Armoured", "ArmouredDead", "Barrier", "Customer", "ComplaintHis", "FoundComplaint", "PhoneBase", "Chairman", "Hatch", "Vigil" }) Assert.IsNotNull(Kit.I.Prop(prop));
+            foreach (var sound in new[] { "Train", "Brakes", "Chime", "Dial", "SawIdle", "SawRun", "SawStart", "SawStall" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == sound), sound);
             Assert.IsTrue(Kit.I.paper);
             // The tunnel comes round again before you see the end of it.
             Assert.Greater(City.Rings * City.Length, 4800 + 3000);
@@ -533,16 +524,6 @@ namespace PumpDump
             Assert.IsTrue(Hunter.Blocks(Vector3.back, new Vector3(0.8f, -0.4f, 1)), "from above, a bit to one side");
             Assert.IsFalse(Hunter.Blocks(Vector3.back, Vector3.right), "from the side");
             Assert.IsFalse(Hunter.Blocks(Vector3.back, Vector3.back), "from behind");
-        }
-
-        [Test]
-        public void A_machete_only_needs_one_go_at_somebody_who_isnt_looking()
-        {
-            var once = Kit.I.weapons.machete.damage;
-            Assert.AreEqual(Hunter.Full, Weapons.Cut(once, true, true));
-            Assert.AreEqual(once, Weapons.Cut(once, true, false));
-            Assert.AreEqual(once, Weapons.Cut(once, false, true), "that's a knife");
-            Assert.AreEqual(500, Weapons.Cut(500, true, true));
         }
 
         /// Where whoever's at a place in the tower is trying to get to. The folding floor's in pieces that only join up as you walk

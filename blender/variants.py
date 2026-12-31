@@ -1,58 +1,112 @@
-"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: a machete for the knife, a nail
+"""The odd weapons hidden in the levels, each a stand-in for one of the usual ones: a chainsaw sword for the knife, a nail
 gun and a pistol for the revolver, and a harpoon gun and a flare gun for the shotgun."""
 from weapons import *
-from stranger import tag
-from weather import PISTOL
+from glyphs import text
+from weather import PISTOL, stamp
 
 DRUM = (0, -4.3, 2.4)  # the middle of the nail gun's drum
 FLARE_HINGE = (0, -1.2, 3.55)  # what the flare gun breaks open on
 IRON = (0, 0, 9.5)  # the foot of the harpoon, down the barrel
 CLIP = (0, -5.86, -3.75)  # the foot of the pistol's magazine
 WELL = V(0, -0.983, -0.184)  # which way it comes out
-MACHETE = (6.6, -5.6, 14.0), (0.05, 0.76, 0.65), (-0.5, -0.35, 0.8)  # where it rests: its place, which way it points, and which way it cuts
+COMPLAINT = (6.2, -4.9, 14.5), (-0.1, 0.66, 0.74), (-0.42, -0.45, 0.78)  # where it rests: its place, which way it points, and which way its underside faces
+PULLED_AT = (1.5, -4.6, 15.5), (0.5, 0.62, 0.6), (0.15, -0.72, 0.6)  # and where it's brought to have its cord pulled
+CORD = V(-1.95, -0.1, 3.3)  # the handle on that, at rest
+CORD_ARM = V(-10.5, -11, -8)  # from there to the elbow that's pulling it, as you see it
 
 
-def machete():
-    """The issue machete of the forties, copied ever since: eighteen inches of plain steel, broad towards the end, and two black
-    plates riveted through it for a grip. What's different about this one is that nobody's taken the price off."""
-    back, belly = [(0.0, 0.7), (0.4, 0.74), (13.0, 0.8), (16.2, 0.76), (17.3, 0.62), (18.0, 0.36), (18.35, 0.0)], [(0.0, -0.66), (0.5, -0.7), (3.0, -0.76), (8.0, -0.95), (12.5, -1.24), (14.8, -1.3), (16.3, -1.14), (17.4, -0.76), (18.05, -0.34), (18.35, -0.02)]
-    top, low = (np.array(curve(q, 0.06)) for q in (back, belly))
-    rng = random.Random(12)
-    nicks = [(rng.uniform(3, 17), rng.uniform(0.04, 0.13), rng.uniform(0.05, 0.16)) for _ in range(13)] + [(11.4, 0.22, 0.17), (14.9, 0.17, 0.12)]
-    chip = lambda z: max(d * max(0, 1 - abs(z - at) / w) for at, d, w in nicks) + 0.007 * math.sin(z * 11) + 0.005 * math.sin(z * 27)
-    body, edge = [], []
-    for z in np.arange(0, 18.33, 0.06):
-        y1, y0 = float(np.interp(z, top[:, 0], top[:, 1])), float(np.interp(z, low[:, 0], low[:, 1]))
-        k = min(1, (y1 - y0) / 0.6)
-        ground = 0.34 * k * min(1, max(0.02, (z - 0.7) / 0.8))
-        t, bend = 0.062 * lerp(1, 0.75, z / 18) * max(0.12, k), 0.05 * math.sin(z * 0.23)  # it's been used to lever something
-        y0 += chip(z) * min(1, z / 2) * k
-        body.append([(bend + x, y, z) for x, y in ((t, y1 - 0.03), (t * 0.4, y1), (-t * 0.4, y1), (-t, y1 - 0.03), (-t, y0 + ground), (t, y0 + ground))])
-        edge.append([(bend + x, y, z) for x, y in ((t, y0 + ground + 0.004), (0.004, y0), (-0.004, y0), (-t, y0 + ground + 0.004))])
-    parts = [panel(loft(body, "galvanised", 0), 25), panel(loft(edge, "usededge", 0), 25)]
-    # The tang, as deep as the grip, showing all the way round between the plates.
-    side = [(0.35, 0.72, 0.15), (0.3, -0.86, 0.2), (-0.35, -1.0, 0.25), (-0.95, -0.72, 0.4), (-2.6, -0.6, 0.8), (-4.0, -0.68, 0.6), (-4.9, -1.12, 0.35), (-5.55, -1.2, 0.3), (-5.75, -0.5, 0.3), (-5.6, 0.66, 0.35), (-4.4, 0.74, 0.5), (-2.4, 0.86, 0.8), (-0.8, 0.72, 0.4)]
-    parts.append(slab(side, -0.062, 0.062, "galvanised", 0.01))
-    middle = lambda k: [(-2.7 + (z + 2.7) * k, -0.03 + (y + 0.03) * (k - 0.02), *r) for z, y, *r in side]
+def around_bar(step=0.05):
+    """The line the chain runs along: out of the top of the engine, round the point, and back in underneath."""
+    keys = [(4.0, 1.42), (9.0, 1.5), (16.0, 1.5), (22.0, 1.34), (25.2, 1.02), (27.0, 0.6), (27.75, 0.0)]
+    top = [q[1:] for q in curve([(i, *q) for i, q in enumerate(keys)], step)]
+    return [V(0, y, z) for z, y in top] + [V(0, -y, z) for z, y in reversed(top[:-1])]
+
+
+def links(shift, pitch=1.3):
+    """Every link of the chain, moved on by `shift` of one: a tooth, the gauge in front of it, and the straps that join it to the next."""
+    line = around_bar()
+    far = np.concatenate([[0], np.cumsum([(b - a).length for a, b in zip(line, line[1:])])])
+    at = lambda s: V(*(np.interp(s, far, [q[i] for q in line]) for i in range(3)))
+    parts, s = [], shift * pitch + 0.5
+    while s < far[-1] - 0.5:
+        here, way = at(s), (at(s + 0.3) - at(s - 0.3)).normalized()
+        out = V(0, way.z, -way.y)
+        put = lambda x, u, h: here + V(x, 0, 0) + way * u + out * h
+        for w in (-1, 1):
+            strap = [put(w * x, u, h) for x in (0.13, 0.2) for u, h in ((-0.62, -0.1), (-0.62, 0.1), (0.62, 0.1), (0.62, -0.1))]
+            parts.append(hull(strap, "darksteel"))
+        tooth = [put(x, u, h) for x, u, h in ((-0.12, -0.36, 0.0), (0.12, -0.36, 0.0), (-0.12, 0.34, 0.0), (0.12, 0.34, 0.0), (-0.15, -0.3, 0.3), (0.15, -0.3, 0.3), (-0.17, 0.42, 0.56), (0.17, 0.42, 0.56), (-0.13, 0.16, 0.36), (0.13, 0.16, 0.36))]
+        parts += [hull(tooth, "usededge"), hull([put(x, u, h) for x in (-0.07, 0.07) for u, h in ((0.55, 0.0), (0.82, 0.0), (0.76, 0.3), (0.62, 0.3))], "usedsteel")]
+        s += pitch
+    return parts
+
+
+def complaint_parts():
+    """The engine off a magnesium XL-12, the saw everybody had from 1963, with a bar that's been cut down to a sword's and ground to a
+    point. Its back handle is the hilt. What's different about this one is that it tells you what to do."""
+    parts = []
+    # The bar, with a slot down it and what he's had cut into it.
+    outline = [(3.0, 1.3), (9.0, 1.38), (16.0, 1.38), (22.0, 1.22), (25.2, 0.9), (27.0, 0.48), (27.55, 0.0)]
+    edge = [q[1:] for q in curve([(i, *q) for i, q in enumerate(outline)], 0.12)]
+    bar = slab([*edge, *((z, -y) for z, y in reversed(edge[:-1]))], -0.085, 0.085, "usedsteel", 0.02)
+    parts.append(seams(bar, *(((x, 0, 15.6), (0.05, 0.34, 11.5)) for x in (-0.09, 0.09))))
+    # The engine: a crankcase, with a cover bolted to each side of it, all of it flat.
+    parts.append(slab([(0.4, 2.0, 0.1), (6.6, 2.35, 0.15), (8.0, 1.75, 0.15), (8.0, -1.8, 0.15), (6.8, -2.3, 0.15), (0.4, -1.75, 0.1)], -0.82, 0.82, "darksteel", 0.06))
     for s in (-1, 1):
-        parts.append(slab(middle(0.985), *sorted((s * 0.055, s * 0.46)), "moulded", 0.2))
-        for z, y in ((-0.75, 0.02), (-2.75, 0.12), (-4.7, -0.12)):
-            parts.append(turned((s * 0.4, y, z), (s * 0.5, y, z), [(0, 0.24), (0.06, 0.24), (0.09, 0.2), (0.1, 0.1)], "nickel", 16))
-    # The price, tied round the root of the blade and hanging down over the hand that's got it, the right way round to read.
-    at, tip, cuts = (V(*q) for q in MACHETE)
-    z = tip.normalized()
-    y = -(cuts - z * cuts.dot(z)).normalized()
-    x = y.cross(z)
-    into = lambda q: V(q.dot(x), q.dot(y), q.dot(z))
-    out, up = into(-(at + z * 2)).normalized(), into(V(0, 1, 0))
-    up = (up - out * up.dot(out)).normalized()
-    root = [V(q * 0.14, y_, 0.62) for q, y_ in ((-1, 0.7), (1, 0.7), (1, -0.66), (-1, -0.66), (-1, 0.7))]
-    parts.append(panel(tube(root, [0.045] * 5, "rope", exact=6), 60))
-    card, price = tag(V(0.2 if out.x > 0 else -0.2, 0.05, 0.62) + out * 1.45, Matrix((up.cross(out), up, out)).transposed() @ rz(9), 1.35)
-    parts += card
-    parts += Hand((0, -0.02, -2.5), (0, -0.03, -1), (1, 0.3, 0), (0, -1, 0), (0.56, 0.74), (2.0, -2.5, -7.4), (4.5, -8.8, -19.4), sweep=(238, 248, 248, 238), start=58, thumb=(-55, -165),
-                  thumb_rise=1.3).build("machete hand")
-    finish({"Frame": join(parts, "Frame")}, "Machete", 2048, at=(9.5, -7, 13), prints=[price])
+        cover = slab([(0.55, 1.75, 0.12), (6.3, 2.12, 0.5), (7.6, 1.3, 0.3), (7.6, -1.35, 0.3), (6.5, -2.05, 0.5), (0.55, -1.52, 0.12)], *sorted((s * 0.78, s * 1.5)), "paint_red", 0.1)
+        parts.append(cover)
+        for z, y in ((1.0, 1.35), (6.35, 1.7), (7.1, -1.1), (1.0, -1.15)):
+            parts += screw((s * 1.46, y, z), s, 0.17, "nickel")
+    # The starter side: a raised cover with slots for the air, and the one instruction.
+    parts.append(slab([(1.5, 0.85, 0.2), (5.7, 0.85, 0.2), (6.2, 0.3, 0.1), (6.2, -0.95, 0.1), (5.7, -1.45, 0.2), (1.5, -1.45, 0.2)], -1.8, -1.45, "darksteel", 0.07))
+    parts += [box((-1.8, -0.95, 1.95 + 0.42 * k), (0.06, 0.72, 0.2), "black", edge=0) for k in range(9)]
+    parts.append(turned((-1.75, -0.1, 3.3), (-1.92, -0.1, 3.3), [(0, 0.34), (0.12, 0.34), (0.17, 0.2), (0.12, 0.12)], "nickel", 16))
+    parts.append(slab([(1.5, 1.62, 0.06), (6.0, 1.9, 0.06), (6.0, 1.04, 0.06), (1.5, 0.92, 0.06)], -1.62, -1.46, "enamelled", 0.03))
+    # The other side: the clutch cover, and two nuts that hold the bar.
+    parts.append(slab([(3.2, 1.0, 0.3), (7.3, 0.9, 0.2), (7.3, -0.9, 0.2), (3.2, -1.2, 0.3)], 1.45, 1.78, "nickel", 0.07))
+    parts += [turned((1.7, 0, z), (2.02, 0, z), [(0, 0.3), (0.26, 0.3), (0.32, 0.22)], "steel", 6) for z in (5.3, 6.6)]
+    # On top: the air filter's lid, its knob, the plug and its lead; and the silencer, over the root of the blade.
+    parts += [slab([(0.7, 1.9), (0.8, 2.75, 0.2), (3.7, 2.95, 0.2), (3.9, 2.1)], -0.75, 0.75, "enamelled", 0.09), turned((0, 2.8, 2.25), (0, 3.22, 2.25), [(0, 0.36), (0.32, 0.36), (0.42, 0.26)], "moulded", 10)]
+    parts += [turned((0, 2.2, 4.75), (0, 3.0, 4.75), [(0, 0.27), (0.25, 0.27), (0.27, 0.17), (0.6, 0.17), (0.62, 0.22), (0.8, 0.2)], "chalk", 10), panel(tube([V(*q[1:]) for q in curve([(0, 0, 2.95, 4.75), (1, 0.1, 3.2, 4.3), (2, 0.35, 3.0, 4.05), (3, 0.45, 2.3, 4.0)], 0.2)], 0.12, "rubber", exact=8), 60)]
+    muffler = slab([(5.6, 2.1), (5.7, 3.0, 0.15), (8.2, 2.85, 0.15), (8.8, 2.35, 0.1), (8.8, 1.9)], -0.72, 0.72, "usediron", 0.08)
+    parts += [muffler, *(box((x, 2.42, 8.72), (0.26, 0.34, 0.2), "black", edge=0) for x in (-0.42, 0, 0.42))]
+    # Spikes to lean it on things with.
+    parts += [hull([(x, y + dy, z) for x in (0.86, 1.02) for dy, z in ((-0.34, 7.7), (0.34, 7.7), (0, 8.75))], "steel") for y in (1.05, 0.35, -0.35, -1.05)]
+    # The handle, moulded in one, and the bow in front of your knuckles; the tank's on the end of it.
+    parts.append(slab([(0.8, 1.0, 0.2), (-0.2, 0.86, 0.3), (-2.6, 0.78, 0.8), (-5.2, 0.86, 0.3), (-5.2, -0.86, 0.3), (-2.8, -0.72, 0.8), (-0.8, -0.8, 0.4), (0.8, -1.1, 0.2)], -0.56, 0.56, "moulded", 0.24))
+    parts += [box((0, 0.84 - 0.012 * k, -1.0 - 0.36 * k), (0.8, 0.09, 0.14), "rubber", edge=0.02) for k in range(10)]
+    bow = [q[1:] for q in curve([(0, -1.55, 1.2), (1, -2.75, 0.3), (2, -3.1, -1.4), (3, -3.0, -3.7), (4, -2.35, -5.2), (5, -1.0, -6.0)], 0.12)]
+    parts.append(panel(tube([V(0, y, z) for y, z in bow], [(0.42, 0.17)] * len(bow), "nickel", up=(1, 0, 0), exact=8), 60))
+    parts += [slab([(-5.1, 1.15, 0.15), (-5.1, -1.2, 0.15), (-6.9, -1.0, 0.25), (-6.9, 0.95, 0.25)], -0.92, 0.92, "paint_red", 0.12), turned((0, 0, -6.85), (0, 0, -7.35), [(0, 0.55), (0.4, 0.55), (0.5, 0.42)], "nickel", 12)]
+    parts.append(panel(tube([(0, -0.7, -0.75), (0, -1.15, -0.85), (0, -1.5, -0.65)], [(0.22, 0.17), (0.2, 0.13), (0.14, 0.1)], "nickel", exact=8, up=(1, 0, 0)), 60))
+    prints = [stamp(text("PLEASE HOLD", 40, 0.5), (-1.62, 1.37, 3.72), (0, 0.053, 1), (0, -1, 0.053), 3.3, (0.09, 0.006, 0.006), 0.4, on="enamelled")]
+    prints += [stamp(text("YOUR CALL IS IMPORTANT TO US", 34, 0.42), (x, 0.72 if x < 0 else -0.72, 15.6), (0, 0, -1 if x > 0 else 1), (0, -1, 0), 12.5, (0.012, 0.011, 0.01), 0.12, 0.05) for x in (-0.1, 0.1)]
+    return parts, prints
+
+
+def complaint():
+    """In your hand, and with your other one on its cord."""
+    parts, prints = complaint_parts()
+    parts += Hand((0, -0.02, -2.6), (0, -0.03, -1), (1, 0.3, 0), (0, -1, 0), (0.62, 0.8), (2.0, -2.5, -7.4), (4.5, -8.8, -19.4), sweep=(236, 246, 246, 236), start=58, thumb=(-55, -165),
+                  thumb_rise=1.3).build("complaint hand")
+    handle = turned(CORD - V(0, 0, 0.95), CORD + V(0, 0, 0.95), [(0, 0.2), (0.12, 0.28), (0.95, 0.24), (1.78, 0.28), (1.9, 0.2)], "moulded", 12)
+    _, tip, cuts = PULLED_AT
+    z = V(*tip).normalized()
+    y = -(V(*cuts) - z * V(*cuts).dot(z)).normalized()
+    held = Matrix((y.cross(z), y, z)) @ CORD_ARM
+    wrist = CORD + held.normalized() * 4.6
+    pull = Hand(CORD, (0, 0, 1), held, (0, 1, 0), (0.3, 0.3), wrist, wrist + held, sweep=(205, 215, 215, 205), start=50, thumb=(-55, -150), thumb_rise=0.6).build("cord hand", torn=True)
+    line = cyl(CORD + V(0.1, 0, 0), CORD + V(8.2, 0, 0), 0.06, "rope", 6)
+    pieces = {"Frame": join(parts, "Frame"), "Handle": join([handle], "Handle"), "PullHand": join(pull, "PullHand"), "Line": join([line], "Line")}
+    pieces.update({f"Chain{k}": join(links(k / 3), f"Chain{k}") for k in range(3)})
+    finish(pieces, "Complaint", 2048, at=(9.5, -7, 13), prints=prints)
+
+
+def complaint_bare():
+    """His, which moves in his hands rather than yours."""
+    parts, prints = complaint_parts()
+    parts.append(turned(CORD - V(0, 0, 0.95), CORD + V(0, 0, 0.95), [(0, 0.2), (0.12, 0.28), (0.95, 0.24), (1.78, 0.28), (1.9, 0.2)], "moulded", 12))
+    finish({"Frame": join(parts, "Frame"), **{f"Chain{k}": join(links(k / 3), f"Chain{k}") for k in range(3)}}, "ComplaintHis", 1024, prints=prints)
 
 
 def on_face(skin, centre, size, across, out, u, z, up):
@@ -347,4 +401,4 @@ def homobonus():
     finish({"Frame": join(parts, "Frame"), "Slide": join(slide, "Slide"), "Magazine": join(clip, "Magazine", CLIP), "MagazineHand": join(push, "MagazineHand", CLIP), "SlideHand": join(haul, "SlideHand")}, "Homobonus", 2048, (("eye", (5.5, -5.4, 13), 0.92), (-1, 0.12, 0.05, 0.42), (1, 0.25, -0.35, 0.5), (-0.7, 0.9, -0.5, 0.45)), scale=0.92)
 
 
-ALL = {"homobonus": homobonus, "machete": machete, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}
+ALL = {"homobonus": homobonus, "complaint": complaint, "complaint_his": complaint_bare, "harpoon": harpoon, "harpoon_shot": harpoon_shot, "nail_gun": nail_gun, "flare_gun": flare_gun}

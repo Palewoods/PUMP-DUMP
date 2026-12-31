@@ -46,8 +46,9 @@ namespace PumpDump
     public class WeaponsTuning : ScriptableObject
     {
         public MeleeTuning knife = new() { damage = 35, reach = 130, arc = 80, interval = 0.42f };
-        /// Stands in for the knife: slower, but it reaches further, and whoever hasn't noticed you only needs the one.
-        public MeleeTuning machete = new() { damage = 65, reach = 185, arc = 100, interval = 0.95f, swing = 0.62f, lands = 0.24f, shove = 160 };
+        /// Stands in for the knife: a heavy swing with it, and what each tenth of a second does while it's running.
+        public MeleeTuning complaint = new() { damage = 65, reach = 185, arc = 100, interval = 0.95f, swing = 0.62f, lands = 0.24f, shove = 160 };
+        public MeleeTuning chain = new() { damage = 12, reach = 150, arc = 46, interval = 0.1f };
         public GunTuning revolver = new() { magazine = 6, interval = 0.3f, reloadTime = 1.4f, damage = 65, range = 9000 };
         /// Stands in for the revolver: the same damage over a second, but in nails, and only close up.
         public GunTuning nailGun = new() { magazine = 30, automatic = true, interval = 0.12f, reloadTime = 1.6f, spread = 1.6f, damage = 26, range = 2200 };

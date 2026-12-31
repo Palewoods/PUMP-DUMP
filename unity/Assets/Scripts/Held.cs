@@ -67,7 +67,7 @@ namespace PumpDump
         /// other hand.
         static readonly (string name, Vector3 by)[] Out =
         {
-            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3.4f, -0.4f, 5)), ("Homobonus", new Vector3(3.4f, -0.4f, 5)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Machete", new Vector3(1.2f, 0, 0)), ("Harpoon", new Vector3(2.4f, -0.3f, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
+            ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3.4f, -0.4f, 5)), ("Homobonus", new Vector3(3.4f, -0.4f, 5)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Complaint", new Vector3(0.6f, 0, 0)), ("Harpoon", new Vector3(2.4f, -0.3f, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
         };
 
         static readonly Dictionary<string, Poses> read = new();
@@ -77,6 +77,9 @@ namespace PumpDump
         Transform flash;
         Light lamp;
         Material fire;
+        /// The saw's engine, ticking over and flat out, and how far its chain's gone round.
+        AudioSource idling, cutting;
+        float ran;
         float swayed, lastYaw, lastPitch, falling;
         /// It has weight: where it's got to and how it's turned (pitch, yaw, roll), and how fast each is changing.
         Vector3 drift, drifting, lean, leaning;
@@ -127,6 +130,14 @@ namespace PumpDump
             held.lamp = lamp;
             lamp.intensity = 1.1f;
             lamp.GetUniversalAdditionalLightData().renderingLayers = LitBy;
+
+            AudioSource Loop(string name)
+            {
+                var source = held.gameObject.AddComponent<AudioSource>();
+                (source.clip, source.loop, source.playOnAwake, source.volume) = (Array.Find(Kit.I.sounds, s => s.name == name), true, false, 0);
+                return source;
+            }
+            (held.idling, held.cutting) = (Loop("SawIdle"), Loop("SawRun"));
 
             // As many pixels as it covers of the 640 x 360 screen, on nothing.
             Portrait = new RenderTexture(310, 229, 24, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Point };
@@ -190,6 +201,7 @@ namespace PumpDump
             // The hand it's in is wanted for reloading.
             lowered = alone ? 0 : !Weapons.OneHanded(state.current) ? 1 : Mathf.MoveTowards(lowered, game.Both && !state.Loading ? 0 : 1, Time.deltaTime * 5);
             var beside = shown && !alone && lowered < 1;
+            Hum(state, shown && state.Running && !alone);
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && (other == name || (beside && other == "Heart")));
             flash.gameObject.SetActive(false);
             var mirrored = shown && Settings.Side == Side.Left;
@@ -219,10 +231,10 @@ namespace PumpDump
             Vector3 at = At(poses.idle), idle = at + aside;
             var turn = Turn(poses.idle);
             if (alone) Beat(weapon, game.Heart, tint, ref at, ref turn);
-            else if (swinging || (state.Gun.Reloading && poses.reload.Length > 0))
+            else if (swinging || state.Starting != null || (state.Gun.Reloading && poses.reload.Length > 0))
             {
                 var frames = swinging ? poses.swing : poses.reload;
-                var t = Mathf.Clamp01(swinging ? state.sinceSwing / state.SwingTime : state.Gun.reloading / state.Rules(state.current).reload) * (frames.Length - 1);
+                var t = Mathf.Clamp01(swinging ? state.sinceSwing / state.SwingTime : state.Starting ?? state.Gun.reloading / state.Rules(state.current).reload) * (frames.Length - 1);
                 Pose a = frames[(int)t], b = frames[Mathf.Min((int)t + 1, frames.Length - 1)];
                 var f = t - (int)t;
                 at = Vector3.Lerp(At(a.whole), At(b.whole), f);
@@ -235,6 +247,7 @@ namespace PumpDump
             else
                 foreach (var part in weapon.parts.Keys) Put(weapon, part, Vector3.zero, Quaternion.identity, Array.IndexOf(poses.hidden, part) >= 0 || (part is "Rocket" or "Line" && state.Gun.loaded == 0));
             if (name == "Homobonus") Slide(weapon, state);
+            if (name == "Complaint") Cut(weapon, state, ref at, ref turn);
 
             at += aside;
             if (alone && !centred) Reach(game.Heart, ref at, ref turn);
@@ -318,6 +331,30 @@ namespace PumpDump
             var rest = slide.part.localPosition;
             var back = state.Gun.loaded == 0 && (!state.Gun.Reloading || state.Gun.reloading < 0.79f * state.Rules(state.current).reload) ? 1 : state.Gun.Reloading ? 0 : 1 - Mathf.Clamp01((state.sinceShot - 0.02f) / 0.06f);
             slide.part.localPosition = new Vector3(rest.x, rest.y, Mathf.Min(rest.z, slide.at.z - 1.7f * back));
+        }
+
+        /// Its engine, as you'd hear it over the end of your own arm.
+        void Hum(Weapons state, bool on)
+        {
+            var loud = on ? Settings.Loudness("SawRun") : 0;
+            idling.volume = 0.4f * loud * (1 - state.revs);
+            cutting.volume = 0.6f * loud * state.revs;
+            cutting.pitch = Mathf.Lerp(cutting.pitch, (state.biting ? 0.8f : 1) * Mathf.Lerp(0.6f, 1, state.revs), 1 - Mathf.Exp(-12 * Time.deltaTime));
+            if (on == idling.isPlaying) return;
+            foreach (var source in new[] { idling, cutting }) if (on) source.Play(); else source.Stop();
+        }
+
+        /// The chain goes round, the whole thing shivers, and it's leant into whatever's in front of you.
+        void Cut(Weapon weapon, Weapons state, ref Vector3 at, ref Quaternion turn)
+        {
+            ran += Time.deltaTime * 42 * (state.Running ? Mathf.Max(state.revs, state.Swinging ? 1 : 0) : 0);
+            for (var i = 0; i < 3; i++) weapon.parts[$"Chain{i}"].part.gameObject.SetActive(i == (int)ran % 3);
+            if (!state.Running) return;
+            var into = Mathf.SmoothStep(0, 1, state.revs);
+            var push = state.biting ? 1.3f * Mathf.PerlinNoise1D(Time.time * 9) : 0;
+            var shake = Mathf.Lerp(0.03f, state.biting ? 0.17f : 0.08f, into);
+            at += new Vector3(-2.6f, 1.1f, 2.4f + push) * into + shake * new Vector3(Mathf.Sin(Time.time * 157), Mathf.Sin(Time.time * 131), 0);
+            turn = Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(33, -9, 0), into) * turn;
         }
 
         /// The heart's top half pushes first, then the bottom, then the pipes swell. A squeeze wrings the lot.

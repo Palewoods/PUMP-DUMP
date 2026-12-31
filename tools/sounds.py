@@ -360,17 +360,56 @@ def city():
     save("Chime", cut(cut(np.tanh(mix((0, bell(659), 1), (0.38, bell(523), 1), (0.76, bell(392), 1.1)) * 2), "high", 400), "low", 3200), 0.55, 1.8, 2.6)
 
 
-def roof():
-    """Somebody very big getting his breath back: in and then out, each a whole breath. Every one's worse than the last in the
-    recording, so the first few are how he starts and the last few are what you've done to him."""
-    for name, breaths in (("Wheeze", ((3.55, 7.4), (7.45, 11.6), (11.85, 16.2))), ("Gasp", ((46.65, 50.3), (50.85, 54.9), (63.45, 67.1)))):
-        for i, (start, end) in enumerate(breaths):
-            x = cut(recording("raw/wheeze-borgory/353663.mp3")[int(start * RATE):int(end * RATE)], "high", 90)
-            # Out's a good deal quieter than in: brought up until you can hear the whistle in it.
-            loud = np.sqrt(np.maximum(cut(x * x, "low", 3, 1), 1e-9))
-            x = x / (loud + 0.12 * loud.max()) ** 0.7
-            x[:2000] *= np.linspace(0, 1, 2000)
-            save(f"{name}{i + 1}", x, 0.7, 1.8)
+def saw():
+    """The saw sword's engine, made from nothing: a two-stroke's a row of bangs down a tin pipe, however fast they come. And what a
+    telephone says when there's nobody there any more."""
+    rng = np.random.default_rng(63)
+    t = time(0.09)
+    pipe = sum(a * np.sin(TAU * f * t + k) * np.exp(-t * d) for k, (f, a, d) in enumerate(((118, 1, 45), (245, 0.9, 60), (530, 0.6, 95), (1130, 0.35, 160), (2300, 0.18, 260))))
+    pipe += rng.normal(size=len(t)) * np.exp(-t * 330) * 0.9
+
+    def bangs(when, n, rough):
+        """Going round and round, so the end runs into the start."""
+        x = np.zeros(n)
+        for at in when:
+            x[int(at * RATE) % n] += 1 + rough * rng.normal()
+        return np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(pipe, n), n)
+
+    def rattle(n, low, high, often, depth):
+        """The chain, and everything that's come loose."""
+        f = np.fft.rfftfreq(n, 1 / RATE)
+        x = np.fft.irfft(np.fft.rfft(rng.normal(size=n)) * ((f > low) & (f < high)), n)
+        return x / x.std() * (1 - depth + depth * np.maximum(0, np.sin(TAU * often * np.arange(n) / RATE)) ** 3)
+
+    long, n = 2.0, 2 * RATE
+    slow = (np.arange(74) + 0.13 * rng.normal(size=74)) / 74 * long  # 37 a second, and it doesn't like it
+    x = np.tanh(bangs(slow, n, 0.3) * 1.3 + rattle(n, 1800, 5200, 37, 0.9) * 0.05)
+    write("SawIdle", x / np.abs(x).max() * 0.6)
+    k = np.arange(264)
+    fast = (k + 1.6 * np.sin(TAU * k / 264 * 3) + 0.05 * rng.normal(size=264)) / 264 * long
+    x = np.tanh(bangs(fast, n, 0.12) * 1.7 + rattle(n, 2600, 9000, 66, 0.6) * 0.22)
+    write("SawRun", x / np.abs(x).max() * 0.6)
+
+    def turning(rates, long):
+        """Bangs as it speeds up or slows down. `rates`: (when, how many a second)."""
+        at, all_ = 0.0, []
+        while at < long:
+            rate = np.interp(at, *zip(*rates))
+            if rate < 4:
+                break
+            all_.append(at)
+            at += 1 / rate * (1 + 0.08 * rng.normal())
+        x = np.zeros(int(long * RATE) + len(pipe))
+        for at in all_:
+            x[int(at * RATE):int(at * RATE) + len(pipe)] += pipe * (1 + 0.25 * rng.normal())
+        return x[:int(long * RATE)]
+    # A yard of rope off a ratchet.
+    t = time(0.22)
+    zip_ = cut(rng.normal(size=len(t)), "band", (900, 4200)) * (0.35 + 0.65 * (np.sin(TAU * (70 + 160 * t) * t) > 0)) * np.minimum(1, t * 60) * np.exp(-t * 7)
+    save("SawStart", mix((0, zip_, 1.6), (0.05, turning(((0, 18), (0.14, 30), (0.4, 125), (0.62, 118), (1.0, 42)), 1.05), 0.8)), 0.7, 2)
+    save("SawStall", mix((0, zip_, 1.6), (0.05, turning(((0, 20), (0.12, 27), (0.3, 16), (0.55, 3)), 0.6), 0.8)), 0.65, 2)
+    t = time(1.5)
+    save("Dial", cut(np.sin(TAU * 350 * t) + np.sin(TAU * 440 * t), "band", (300, 3000)) * np.minimum(1, t * 200), 0.3, 1.6)
 
 
 def lift():
@@ -446,7 +485,7 @@ def lift():
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), roof(), flare(), lift()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), saw(), flare(), lift()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 

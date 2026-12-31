@@ -54,7 +54,7 @@ namespace PumpDump
         public string way = "ExitPad", leave = "THEY'RE ALL DEAD. GET OUT", done = "YOU GOT OUT";
         /// The loudspeakers: how far along each announcement comes, and what it says.
         public (float z, string words)[] calls = { };
-        /// There's a train to catch, and somebody to leave alone: see City and Rooftop.
+        /// There's a train to catch, and somebody to leave alone: see City and Customer.
         public bool city;
         /// It goes up: see Tower.
         public bool tower;

@@ -213,7 +213,7 @@ namespace PumpDump
             }
             health -= amount;
             if (Covered && wound == Wound.Blast) Uncover(direction);
-            flash = 1;
+            flash = wound == Wound.Blade ? Mathf.Clamp01(amount / 40) : 1; // a saw would never stop
             body.flinch = Mathf.Min(body.flinch + amount / 60, 1);
             alerted = true; // shooting one from behind still gets its attention
             noticed = Mathf.Max(noticed, Stare);
@@ -288,6 +288,25 @@ namespace PumpDump
             Leave();
         }
 
+        /// Nobody walks off a saw. Not with a shield in front of them, though.
+        public void Hold()
+        {
+            if (!Alive || Covered) return;
+            held = 0.3f;
+            state.velocity = Vector3.up * state.velocity.y;
+            windup = -1;
+            burst = 0;
+            cooldown = Mathf.Max(cooldown, 0.3f);
+        }
+
+        float held;
+
+        /// Something loud, near enough to come and see about.
+        public void Hear()
+        {
+            if (!Dormant && Alive && !Harmless) alerted = true;
+        }
+
         public void Leave()
         {
             Gone = Dormant = true;
@@ -310,6 +329,7 @@ namespace PumpDump
             }
 
             bowled -= dt;
+            held -= dt;
             if (Covered && bowled <= 0 && player.State.dash != null && Vector3.Distance(player.State.position, state.position) < BowlReach)
             {
                 bowled = Bowled;
@@ -385,6 +405,7 @@ namespace PumpDump
                     // Slower than they run, and not at all while taking aim: that's when to hit them.
                     way *= windup >= 0 ? 0 : StrafeSpeed;
                 }
+                if (held > 0) way = Vector3.zero;
                 // Eyes on you, or on where they're going.
                 var face = (sees && !retreat) || way == Vector3.zero ? to : way;
                 if (face.magnitude > 0.1f)

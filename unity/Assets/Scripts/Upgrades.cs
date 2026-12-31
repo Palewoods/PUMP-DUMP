@@ -59,9 +59,10 @@ namespace PumpDump
             }
         }
 
-        public MeleeTuning Knife(WeaponsTuning t)
+        /// `running`: a tooth of the saw, rather than a swing of whatever it is.
+        public MeleeTuning Knife(WeaponsTuning t, bool running = false)
         {
-            var knife = Odd.Used(WeaponKind.Knife) != null ? t.machete : t.knife;
+            var knife = Odd.Used(WeaponKind.Knife) == null ? t.knife : running ? t.chain : t.complaint;
             if (!Has(WeaponKind.Knife, 1)) return knife;
             knife = knife.Copy();
             knife.damage *= 1.6f;

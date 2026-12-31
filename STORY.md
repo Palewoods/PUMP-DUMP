@@ -71,7 +71,7 @@ you like. Once found it's yours in every run after.
 | Nail gun | Revolver | The Yard, behind the tall stack by the left wall, where the parcels get their lids nailed down | Thirty nails, fired for as long as you hold the trigger, but only close up |
 | Harpoon gun | Shotgun | The Ship, right up in the bow, behind where you come aboard | One shot on a line. Whoever lives through it is hauled over to you. It doesn't pull you anywhere |
 | Flare gun | Shotgun | The City, in lost property | One burning shot that sets people alight |
-| Machete | Ritual knife | The City, in the court up the alley. Inconspicuous Man leaves it for you by the bin | Slow, and it reaches a long way. Whoever hasn't noticed you yet dies in one hit; everybody else takes as many as they would from anything else |
+| The Complaint | Ritual knife | The City, behind the door in the court up the alley. The Loyal Customer has to be done with it first | A sword with a saw's engine for a hilt. You pull its cord every time you bring it out, and it goes through whoever's in front of it for as long as you hold the trigger, but everybody for a long way round can hear it |
 | Homobonus | Revolver | Morrow's Tower, in the drawer by Tom Morrow's bed. His bedroom's behind the bookcase in his office marked NOT A DOOR, and it only opens while nobody's fighting | Thirteen weaker rounds, fired quicker. It leaves your other hand free for your heart, as the revolver does |
 
 ### What they're copied from
@@ -90,7 +90,7 @@ somebody's own.
 | Nail gun | N80 coil nailer | Somebody's pencil taped to it |
 | Homobonus | High Power, a 9 mm of 1935 that armies carried right through to the eighties | Engraved all over, with the patron saint of businessmen on its pearl grips. He's holding the money |
 | Harpoon gun | The 45/70 line-throwing gun every ship had on the bridge | A whaling iron in it, and a score of five kept on the drum of line |
-| Machete | The eighteen-inch one the army was issued in the forties, and everybody else bought afterwards | The price tag's still on |
+| The Complaint | The XL-12, the chainsaw everybody had from 1963 | The bar's been ground to a point and its back handle made into a hilt, and it's labelled PLEASE HOLD |
 | Neighbours | 870 pump guns, and another 311 | Parcel tape; a cuff of shells |
 | Homeowners Association | SP1 | A white parade sling |
 | Loss Prevention | 700 with a scope, M79, 336 lever gun, light harpoon gun | Sacking; a stock sewn up in hide; a stock bound with rope; its own line |
@@ -177,18 +177,20 @@ Night, after the storm: wet streets, steam, lit windows, and one tower visible f
    shoots across. The driver has left. There's a dead man's handle, and you're the man for it. It doesn't stop in time.
 8. **Head Office.** A marble station, up into the plaza, a last stand in front of the tower, and the doors.
 
-**Inconspicuous Man (secret).** A very large man on holiday, and a joke about knock-offs. He's ours from head to foot: the mask is
-a cheap souvenir one, with I WAS HERE across the forehead and the price tag still on.
+**The Loyal Customer (secret).** A very big man in a very big suit of armour, and a joke about devotion. The armour's his own idea:
+cream enamel and oxblood, like the firm's lorries, a tilting helm with a telephone receiver strapped to it, a filing cabinet on his
+back with candles on top, and receipts everywhere a knight would have something holy. He's one stamp off a free one.
 
-- Up an alley behind the theatre there's a court, with a bin in it and a fire escape missing its ladder. You can hear somebody
-  wheezing from the bottom. On the roof he's looking at the view: sun hat, flowered shirt, camera, bum bag, map, sandals and
-  socks, and soaking wet. Nobody ever says there's anything odd about him.
-- Go up to him and he turns round and puts his fists up, so you do too. There's nothing in your hands. His health bar never
-  moves. He doesn't flinch, he only wheezes, and the more you hit him the worse it gets. So do you: every punch is slower than the last.
-- After twenty-two, or if you stand there like a lemon, he holds his breath, winds up very slowly, and hits you once. You go off
-  the roof backwards.
-- You come round in the bin. He's leaning over the edge, a long way up, waving. You blink, and he's gone. There's a machete, and a
-  note on the wall: GOOD EFFORT.
+- Up an alley behind the theatre there's a court with a door in the end of it: CUSTOMER SERVICE. You can hear the hold music from
+  outside. Behind it is a waiting room somebody's turned into a chapel, with pews, candles, and a counter with an arch over it.
+- He's on his knees in front of that, with his back to you, on hold. He's been there since 1961. NOW SERVING 39,999; he's 40,000. The
+  man he's holding for is behind the counter in his chair: the founder, dead for years, still Employee of the Month, with the other
+  end of the line in his lap.
+- Go near him, or hit him, and the cord comes out of the wall. The music stops, the number goes up, and he was next.
+- He's slow, and every blow is slow to come. The big one comes down where you were and sticks in the floor, and while he's hauling it
+  out everything hurts him nearly twice as much. The low one has to be jumped. If you're far off he rushes, or teeth fly off the saw.
+  Every so often it conks out, and he has to stand there and pull the cord. Below half he does it all quicker.
+- He drops the saw. If you've already had it, he's lying where he fell.
 
 **How the train works:** it never moves. The tunnel goes past it, as the sea goes past the Ship, so nobody standing on it has to be carried.
 

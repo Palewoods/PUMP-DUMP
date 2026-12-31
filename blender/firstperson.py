@@ -8,7 +8,7 @@ import json
 from lib import *
 from mathutils import Quaternion
 from hands import TO_BLENDER, bump, open_model, place, span, turn
-from variants import CLIP, DRUM, FLARE_HINGE, IRON, MACHETE, WELL
+from variants import CLIP, COMPLAINT, CORD_ARM, DRUM, FLARE_HINGE, IRON, PULLED_AT, WELL
 from weapons import ACROSS, CRANE, CYLINDER, HINGE, MAG, QUAD_HINGE, RAISED, ROCKET_ARM, SWUNG, TIPPED, WARHEAD_ARM
 
 STEPS = 90  # poses to a reload; the game slides between them
@@ -240,7 +240,7 @@ def found(name):
     for n, o in objs.items():
         tag = o.data.attributes.get("hand")
         hands = {i for i, d in enumerate(tag.data) if d.value > 0.5} if tag else set()
-        if n.endswith("Hand") or n in ("Loader", "Shells") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
+        if n.endswith("Hand") or n in ("Loader", "Shells", "Line", "Chain1", "Chain2") or n.startswith("Spent") or len(hands) == len(o.data.vertices):
             continue
         edit(o, lambda bm: bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.index in hands], context="VERTS"))
         keep.append(o)
@@ -400,16 +400,30 @@ def knife(name="Knife"):
     look(name, objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (3, 6, 8, 10, 12, 14, 17))])
 
 
-def machete():
-    """All arm: hauled back over the shoulder, held there a moment, then right through whatever it is and a long way past."""
-    objs = load("Machete")
-    base = bladed(*MACHETE)
-    keys = [(0, base), (0.14, bladed((8.8, -2.2, 12), (0.24, 0.93, 0.28), (-0.5, -0.1, 0.85))), (0.27, bladed((9.8, 1.0, 9.5), (0.36, 0.88, -0.3), (-0.3, 0.3, 0.85))), (0.34, bladed((7.4, 1.0, 12.5), (0.42, 0.62, 0.66), (-0.75, -0.1, 0.6))),
-            (0.41, bladed((1.2, -0.8, 16), (-0.05, 0.1, 1), (-0.97, -0.28, -0.02))), (0.49, bladed((-6.5, -4.2, 14.5), (-0.84, -0.18, 0.5), (-0.48, -0.36, -0.8))), (0.62, bladed((-12, -8, 10.5), (-0.95, -0.42, -0.05), (0.05, -0.4, -0.9))),
+def complaint():
+    """Heavy: hauled up over the shoulder and dropped through whatever it is. And its cord: across you, braced, and ripped."""
+    objs = load("Complaint")
+    base, over = bladed(*COMPLAINT), bladed(*PULLED_AT)
+    keys = [(0, base), (0.14, bladed((8.6, -3.0, 12), (0.24, 0.93, 0.28), (-0.5, -0.1, 0.85))), (0.27, bladed((9.6, 0.2, 9.5), (0.36, 0.88, -0.3), (-0.3, 0.3, 0.85))), (0.34, bladed((7.2, 0.2, 12.5), (0.42, 0.62, 0.66), (-0.75, -0.1, 0.6))),
+            (0.41, bladed((1.2, -1.6, 15), (-0.05, 0.1, 1), (-0.97, -0.28, -0.02))), (0.49, bladed((-6.5, -4.8, 14), (-0.84, -0.18, 0.5), (-0.48, -0.36, -0.8))), (0.62, bladed((-12, -8.5, 10.5), (-0.95, -0.42, -0.05), (0.05, -0.4, -0.9))),
             (1, bladed((-13, -17, 8), (-0.8, -0.6, 0), (0, -0.4, -0.9)))]
     swing = [flow(keys, k / 40) for k in range(41)]
-    write("Machete", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=[], reload=[], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing])
-    look("Machete", objs, [(base, {}, ()), *((swing[k], {}, ()) for k in (5, 10, 13, 15, 17, 20, 25))])
+    out = (over.to_3x3().transposed() @ CORD_ARM).normalized()  # which way the cord goes, from the sword
+    grab, rip = 0.4, 0.5
+    # Shoved away from the hand that's pulling, so the two of them come apart like a chest expander.
+    path = [(0, bladed((4.5, -9, 12), (0.1, 0.5, 0.86), (-0.2, -0.7, 0.6))), (0.3, over), (grab, bladed((0.6, -5.0, 15.2), (0.42, 0.64, 0.64), (0.1, -0.7, 0.65))), (rip, bladed((5.4, -2.6, 15.0), (0.32, 0.82, 0.48), (0.05, -0.5, 0.85))),
+            (0.62, bladed((6.0, -4.4, 14.2), (0.12, 0.74, 0.66), (-0.3, -0.5, 0.8))), (0.8, bladed((5.2, -6.8, 13.0), (-0.12, 0.6, 0.79), (-0.42, -0.5, 0.75))), (1, base)]
+
+    def start(t):
+        come, pulled, back, leave = 1 - span(t, 0.06, 0.32), whip(t, grab, rip, 0.05), whip(t, 0.54, 0.62, 0.1), span(t, 0.52, 0.8)
+        hand = place(out * (22 * come + 13.5 * pulled + 14 * leave) + V(0, -3 * bump(come, 0, 1), 0))
+        gone = [n for n, seen in (("PullHand", 0.05 < t < 0.8), ("Line", 13.5 * (pulled - back) > 8.0)) if not seen]
+        return flow(path, t), {"Handle": place(out * 13.5 * (pulled - back)), "Line": place(out * 13.5 * (pulled - back)), "PullHand": hand}, gone
+    frames = [start(k / 40) for k in range(41)]
+    write("Complaint", idle=flat(base), scale=1, muzzle=[0, 0, 0], kick=[0, 0, 0], flash=0, hidden=["PullHand", "Line"], hits=[], swing=[{"whole": flat(m), "pieces": []} for m in swing],
+          reload=[{"whole": flat(m), "pieces": [{"name": n, "at": flat(pieces.get(n, Matrix.Identity(4))), "gone": n in gone} for n in objs if not n.startswith("Chain")]} for m, pieces, gone in frames])
+    rest = ("PullHand", "Line", "Chain1", "Chain2")
+    look("Complaint", objs, [(base, {}, rest), *((m, pieces, (*gone, "Chain1", "Chain2")) for m, pieces, gone in (frames[k] for k in (6, 12, 16, 18, 20, 24))), *((swing[k], {}, rest) for k in (10, 15, 17, 20))])
 
 
 def harpoon():
@@ -520,7 +534,7 @@ def heart():
 
 
 ALL = {
-    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Machete", "Harpoon", "NailGun", "FlareGun", "Homobonus", "Heart")},
+    **{"v_found_" + n.lower(): (lambda n=n: found(n)) for n in ("Revolver", "Shotgun", "Rifle", "Launcher", "Complaint", "Harpoon", "NailGun", "FlareGun", "Homobonus", "Heart")},
     "v_shotgun": shotgun, "v_shotgun_quad": lambda: shotgun("ShotgunQuad"), "v_revolver": revolver, "v_rifle": rifle, "v_rifle_big": lambda: rifle("RifleBig"),
-    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_machete": machete, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun, "v_homobonus": homobonus,
+    "v_launcher": launcher, "v_launcher_quad": flash, "v_knife": knife, "v_knife_grand": lambda: knife("KnifeGrand"), "v_heart": heart, "v_complaint": complaint, "v_harpoon": harpoon, "v_nail_gun": nail_gun, "v_flare_gun": flare_gun, "v_homobonus": homobonus,
 }

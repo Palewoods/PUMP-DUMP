@@ -58,7 +58,7 @@ namespace PumpDump
                     case "retry": game.Retry(); break;
                     case "city": game.City.Skip((City.Stage)(int)N(1)); break;
                     case "floor": game.Tower.Skip((int)N(1)); break;
-                    case "roof": game.Roof.Visit((int)N(1)); break; // how many times you've hit him, or 0 to go up there
+                    case "customer": game.Customer.Skip(N(1) == 1); break; // to the fight, or 1 for the end of it
                     case "press": GameInput.Press(Which()); break;
                     case "hold":
                         GameInput.Press(Which());

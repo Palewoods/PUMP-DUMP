@@ -70,7 +70,8 @@ namespace PumpDump
         public Portal Doorway(Vector3 middle, Vector3 out_, float wide, float high) =>
             PumpDump.Portal.Put(root, Moved(middle), turned * Quaternion.LookRotation(out_, Mathf.Abs(out_.y) > 0.5f ? Vector3.forward : Vector3.up), new Vector2(wide, high) * times);
 
-        public void Light(Vector3 at) => lamps.Add((Moved(at), times));
+        /// `size`: candles light less than a lamp does.
+        public void Light(Vector3 at, float size = 1) => lamps.Add((Moved(at), times * size));
 
         // ---- boxes ----
 

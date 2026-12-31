@@ -80,7 +80,7 @@ namespace PumpDump
         static bool Fighting(Game game)
         {
             if (game.Weapons.sinceShot < 1 || game.Health.sinceHurt < 1 && !game.Heart.Flatlined) return true;
-            foreach (var target in Target.All) if (target is Hunter { Angry: true }) return true;
+            foreach (var target in Target.All) if (target is Hunter { Angry: true } or Customer { Now: Customer.Part.Fighting }) return true;
             return false;
         }
 

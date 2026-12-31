@@ -250,7 +250,7 @@ namespace PumpDump
             }
             float t = Time.time * 23, much = shake * shake * 3.2f * Settings.Shake.Value;
             view.transform.localRotation = Quaternion.Euler((Mathf.PerlinNoise(t, 0) - 0.5f) * 2 * much - kick * 1.6f * Settings.Shake.Value, (Mathf.PerlinNoise(0, t) - 0.5f) * 2 * much, (Mathf.PerlinNoise(t, 9) - 0.5f) * 2 * much);
-            view.fieldOfView = ritual ? Ritual.Lens : Game.I.Roof && Game.I.Roof.Lens is { } lens ? lens : Settings.Lens + (wide + dash * DashView) * Settings.Stretch.Value;
+            view.fieldOfView = ritual ? Ritual.Lens : Settings.Lens + (wide + dash * DashView) * Settings.Stretch.Value;
 
             body.transform.SetPositionAndRotation(feet, Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0));
             body.speed = speed;
