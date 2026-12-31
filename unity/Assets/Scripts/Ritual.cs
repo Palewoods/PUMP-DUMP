@@ -229,8 +229,8 @@ namespace PumpDump
                 }
             }
             if (Now == Part.Pull && Mathf.Repeat(Time.time, 0.8f) < 0.55f)
-                Paint.Text(gripped < 0 ? "[CLICK] TAKE HOLD OF IT" : "[CLICK] PULL", middle, Mathf.Round(tall / 2) + 30, "Body", new Color(1, 0.72f, 0.3f), 0.5f, new Color32(14, 9, 10, 230));
-            if (Now == Part.Dark && time > 1 || Now == Part.Look) Paint.Text("[SPACE] SKIP", wide - 8, tall - 14, "Small", new Color(0.55f, 0.5f, 0.45f, 0.8f), 1);
+                Paint.Text(gripped < 0 ? $"[{GameInput.Name(Act.Fire)}] TAKE HOLD OF IT" : $"[{GameInput.Name(Act.Fire)}] PULL", middle, Mathf.Round(tall / 2) + 30, "Body", new Color(1, 0.72f, 0.3f), 0.5f, new Color32(14, 9, 10, 230));
+            if (Now == Part.Dark && time > 1 || Now == Part.Look) Paint.Text($"[{GameInput.Name(Act.Jump)}] SKIP", wide - 8, tall - 14, "Small", new Color(0.55f, 0.5f, 0.45f, 0.8f), 1);
         }
     }
 }

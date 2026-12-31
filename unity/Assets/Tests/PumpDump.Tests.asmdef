@@ -1,6 +1,6 @@
 {
   "name": "PumpDump.Tests",
-  "references": ["PumpDump", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
+  "references": ["PumpDump", "Unity.InputSystem", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
   "includePlatforms": ["Editor"],
   "overrideReferences": true,
   "precompiledReferences": ["nunit.framework.dll"],

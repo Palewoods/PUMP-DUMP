@@ -24,7 +24,11 @@ namespace PumpDump
     [CreateAssetMenu(menuName = "PUMP&DUMP/Heart tuning")]
     public class HeartTuning : ScriptableObject
     {
-        [Tooltip("How much of the heart one squeeze refills")] public float squeeze = 0.25f;
+        [Tooltip("How much of the heart one squeeze refills")] public float squeeze = 0.15f;
+        [Tooltip("Seconds before it can be squeezed again")] public float squeezeGap = 0.4f;
+        [Tooltip("How many times as much a squeeze on the beat does")] public float onBeat = 2;
+        [Tooltip("How near the beat that has to be, in seconds, and at most what share of the time between two")] public float beatSlack = 0.12f, beatShare = 0.2f;
+        [Tooltip("The same as the first two, for a squeeze without putting your gun away")] public float quickSqueeze = 0.07f, quickGap = 1.5f;
         [Tooltip("Health lost per second while flatlining")] public float flatlineDamage = 10;
         public float warnBelow = 0.3f;
         [Tooltip("With less blood than this the boosts fade, to nothing on an empty heart")] public float fullPowerAbove = 0.5f;
@@ -40,6 +44,12 @@ namespace PumpDump
         [Header("Hyper: once a run, for as long as you can keep it pumped")]
         [Tooltip("Your health stays as it was")] public Tier hyper = new() { name = "HYPER", bpm = 300, lasts = 3.5f, damage = 1.75f, spread = 0.6f, health = 200, speed = 1.35f, attack = 2.5f, reload = 0.35f, assist = 4.5f };
         [Tooltip("How much worse everything hurts meanwhile")] public float hyperHurt = 2.5f;
+
+        [Header("Second wind: once between checkpoints, a last chance to start it again")]
+        [Tooltip("Seconds you get")] public float windTime = 2;
+        [Tooltip("Squeezes it takes, and the least time between them")] public int windPumps = 5;
+        public float windGap = 0.15f;
+        [Tooltip("Health you get up with, and seconds nothing can hurt you after")] public float windHealth = 20, windSafe = 1.2f;
 
         [Header("Perks")]
         [Tooltip("Health back per kill")] public float bloodlustHeal = 20;

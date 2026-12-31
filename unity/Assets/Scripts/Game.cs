@@ -76,20 +76,22 @@ namespace PumpDump
         public bool Playing => Menu.Current == Menu.Screen.None;
 
         /// How things stood when you got to a checkpoint: where it is, who was dead, and what you'd got.
-        class Stop
+        [System.Serializable]
+        public class Stop
         {
             public Vector3 at;
             public int next, kills, heard;
             public float clock;
             public bool blocked;
             public List<int> dead;
-            public HashSet<Vector3> taken;
-            public Weapons weapons;
+            public List<Vector3> taken;
+            public Weapons.Kept weapons;
         }
         Stop saved;
         /// Whether there's one to go back to, and when you got to the last.
         public bool Saved => saved != null;
         public float Stopped { get; private set; }
+        public Vector3? NextStop => stop < Level.stops.Length ? Level.stops[stop] : null;
         /// What's been picked up in this level, by place.
         public HashSet<Vector3> Taken { get; private set; } = new();
 
@@ -120,6 +122,17 @@ namespace PumpDump
         Scene scene;
         int revives, levels, heard, stop;
         float untilBeat, hearing;
+        /// Seconds left to start your heart again, how many squeezes that's had, and whether you've had your chance since the
+        /// last checkpoint. Then how long nothing can hurt you.
+        float dying, safe;
+        int pumps;
+        bool winded;
+        public bool Dying => dying > 0;
+        /// How much of that time's left, 0..1, and how many more squeezes it needs.
+        public float DyingLeft => dying / Kit.I.heart.windTime;
+        public int PumpsLeft => Kit.I.heart.windPumps - pumps;
+        /// When you last got away with it.
+        public float Risen { get; private set; } = -99;
         AudioSource air;
         ColorAdjustments brightness;
 
@@ -167,6 +180,7 @@ namespace PumpDump
         /// From the last checkpoint, if you've got to one.
         public void Retry()
         {
+            Keep(LevelIndex);
             Weapons = saved != null ? new Weapons(saved.weapons) : new Weapons(LevelIndex);
             Heart = new HeartRules { bpm = Tier.bpm };
             Boosts = Boosts.Of(Tier, 1);
@@ -174,13 +188,47 @@ namespace PumpDump
             Health.Reset(most, most);
             Health.flash = 0;
             revives = 0;
-            untilBeat = 0;
+            untilBeat = dying = safe = 0;
+            winded = squeezing = false;
+            Risen = -99;
             Load();
             Menu.Show(Menu.Screen.None);
             Carry();
             if (LevelIndex != Levels.Forest || Woken) return;
             Woken = true;
             Ritual = Ritual.Begin();
+        }
+
+        /// The run as it stands, for another day: from the last checkpoint, or the start of `level`. After the last level
+        /// there's nothing to keep, and training was never part of it.
+        public void Keep(int level)
+        {
+            if (LevelIndex == Levels.Training) return;
+            if (level == 0)
+            {
+                Run.Drop();
+                return;
+            }
+            var run = new Run { level = level, tier = TierIndex, perk = Perk, woken = Woken, hyped = Hyped, upgrades = Upgrades, stopped = saved != null && level == LevelIndex };
+            if (run.stopped) run.stop = saved;
+            foreach (var (where, at) in Secrets)
+            {
+                run.secretLevels.Add(where);
+                run.secrets.Add(at);
+            }
+            Run.Keep(run);
+        }
+
+        /// Where you left off, if that's still there.
+        public bool Continue()
+        {
+            if (Run.Read() is not { } run) return false;
+            (LevelIndex, TierIndex, Perk, Woken, Hyped, Upgrades) = (run.level, run.tier, run.perk, run.woken, run.hyped, run.upgrades);
+            Secrets.Clear();
+            for (var i = 0; i < run.secrets.Count; i++) Secrets.Add((run.secretLevels[i], run.secrets[i]));
+            saved = run.stopped ? run.stop : null;
+            Retry();
+            return true;
         }
 
         /// On your feet, with everybody looking at you.
@@ -276,8 +324,10 @@ namespace PumpDump
                 if (Player.State.position.z < at.z || (City && City.Here != City.Where(at))) continue;
                 stop = i + 1;
                 Stopped = Clock;
-                saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = new Weapons(Weapons) };
+                saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = Weapons.Keep() };
                 for (var k = 0; k < hunters.Count; k++) if (!hunters[k].Alive) saved.dead.Add(k);
+                winded = false;
+                Keep(LevelIndex);
                 Sfx.Play("Heartbeat", 1.4f);
                 return;
             }
@@ -390,7 +440,8 @@ namespace PumpDump
             if (untilBeat > 0) return;
             untilBeat = Mathf.Max(untilBeat + 60f / Heart.bpm, 0);
             Heart.sinceBeat = 0;
-            Sfx.Play("Heartbeat", Heart.held ? 1 : 0.6f, 0.02f);
+            Sfx.Play("Heartbeat", Heart.held ? Mathf.Lerp(0.4f, 1, Heart.pull) : 0.6f, 0.02f);
+            if (Heart.held) Player.Kick(0.35f * Mathf.InverseLerp(0.5f, 1, Heart.pull));
         }
 
         void OnApplicationFocus(bool focused)
@@ -419,8 +470,9 @@ namespace PumpDump
             else
             {
                 TickHeart(dt);
-                Weapons.Tick(dt);
+                if (!Dying) Weapons.Tick(dt);
             }
+            safe -= dt;
             foreach (var hunter in hunters) hunter.Tick(dt);
             Health.Tick(dt);
             GameInput.Clear();
@@ -439,6 +491,7 @@ namespace PumpDump
                 Hunter.Shout(Level.calls[heard++].words, true);
             }
             if (Health.current > 0 && !Unarmed) Mark();
+            if (Dying) return;
             if (Health.current <= 0) Die();
             else if (ExitOpen && Level.exit is { } exit)
             {
@@ -448,22 +501,30 @@ namespace PumpDump
         }
 
         /// The heart in one hand and the revolver in the other.
-        public bool Both => Heart.held && Weapons.OneHanded(Weapons.current);
+        public bool Both => Heart.held && !Dying && Weapons.OneHanded(Weapons.current);
         /// Asked to squeeze it, and not done yet.
         bool squeezing;
 
         public void TickHeart(float dt)
         {
             var tuning = Kit.I.heart;
+            Heart.sinceSqueeze += dt;
+            Heart.heldFor += dt;
+            if (Dying)
+            {
+                Struggle(dt);
+                return;
+            }
             // Q pulls the heart out or puts it back. Picking a weapon puts it back too, unless it's one you can hold with it.
             var toggle = GameInput.Pressed(Act.Heart);
             var switching = GameInput.Pressed(Act.Next) || GameInput.Pressed(Act.Previous);
             for (var act = Act.Weapon1; act <= Act.Weapon5; act++) switching |= GameInput.Pressed(act);
-            Heart.heldFor += dt;
             if (toggle || (switching && Heart.held && !Weapons.OneHanded(Weapons.Wanted())))
             {
                 Heart.held = toggle && !Heart.held;
                 Heart.heldFor = 0;
+                Heart.sinceQuick = 99;
+                Heart.hasty = false;
                 if (!Weapons.OneHanded(Weapons.current)) Weapons.drawnFor = 0;
                 Sfx.Play("Rip");
             }
@@ -472,19 +533,25 @@ namespace PumpDump
             if (GameInput.Pressed(Act.Hyper) && Heart.held && !Hyped && !Heart.hyper && !Ritual) Hyper(true);
             Heart.Drain(dt, Rate.lasts);
             if (Heart.hyper && Heart.Flatlined) Hyper(false);
-            Heart.sinceSqueeze += dt;
             Heart.sincePulse += dt;
             Heart.sinceTended += dt;
+            Heart.sincePerfect += dt;
+            Heart.sinceQuick += dt;
+            Heart.pull = Heart.held && !Ritual ? Onward.Pull(this) : HeartRules.Unsure;
+            var quick = GameInput.Pressed(Act.Quick);
+            if (quick && !Heart.held && Heart.sinceQuick < tuning.quickGap) (Heart.hasty, quick) = (true, false);
             // Remembered while that hand's busy with the revolver.
-            squeezing = Heart.held && (squeezing || GameInput.Pressed(Both ? Act.Hang : Act.Fire));
-            if (squeezing && Heart.heldFor > 0.15f && !(Both && Weapons.Loading))
+            squeezing = Heart.held && (squeezing || ((quick || GameInput.Pressed(Both ? Act.Hang : Act.Fire)) && Heart.Try(tuning)));
+            if (squeezing && Heart.Ready(tuning) && Heart.heldFor > 0.15f && !(Both && Weapons.Loading))
             {
                 squeezing = false;
-                var needed = Heart.Squeeze(tuning.squeeze);
-                Sfx.Play("Squelch");
-                Player.Kick(0.35f);
-                // Pulse: only for a beat the heart needed, so there's no spamming a full one.
-                if (Perk == Perk.Pulse && needed && !Ritual && Heart.sincePulse >= Upgrades.PulseCooldown(tuning)) Pulse();
+                Squeeze(tuning.squeeze);
+            }
+            else if (quick && !Heart.held && !Ritual && !Weapons.Swinging && Heart.Ready(tuning))
+            {
+                Heart.sinceQuick = 0;
+                Heart.beside = Weapons.OneHanded(Weapons.current) && !Weapons.Loading;
+                Squeeze(tuning.quickSqueeze);
             }
             // A heart running low saps your boosts.
             Boosts = Boosts.Of(Rate, Power);
@@ -493,6 +560,52 @@ namespace PumpDump
                 Health.Bleed(tuning.flatlineDamage * dt);
                 Cause = "HEART STOPPED";
             }
+        }
+
+        void Squeeze(float amount)
+        {
+            var needed = Heart.Squeeze(amount, Kit.I.heart);
+            Sfx.Play("Squelch");
+            Player.Kick(0.35f);
+            if (Heart.sincePerfect == 0)
+            {
+                Sfx.Play("Heartbeat", 1, 0.02f);
+                Player.Kick(0.35f);
+            }
+            // Pulse: only for a beat the heart needed, so there's no spamming a full one.
+            if (Perk == Perk.Pulse && needed && !Ritual && Heart.sincePulse >= Upgrades.PulseCooldown(Kit.I.heart)) Pulse();
+        }
+
+        /// Dead, all but. Out with it, and squeeze it as fast as you can.
+        void Struggle(float dt)
+        {
+            var tuning = Kit.I.heart;
+            dying = Mathf.Max(dying - dt, 0);
+            if (GameInput.Pressed(Act.Heart) && !Heart.held)
+            {
+                (Heart.held, Heart.heldFor) = (true, 0);
+                Sfx.Play("Rip");
+            }
+            var squeeze = GameInput.Pressed(Act.Fire) || GameInput.Pressed(Act.Hang) || GameInput.Pressed(Act.Quick);
+            if (Heart.held && squeeze && Heart.sinceSqueeze >= tuning.windGap)
+            {
+                pumps++;
+                Heart.sinceSqueeze = 0;
+                Sfx.Play("Squelch");
+                Player.Shake(0.3f);
+            }
+            // A rocket that was still on its way can do it too, if killing's good for you.
+            if (pumps < tuning.windPumps && Health.current <= 0) return;
+            dying = 0;
+            safe = tuning.windSafe;
+            Risen = Clock;
+            Health.current = Mathf.Max(Health.current, tuning.windHealth);
+            Heart.held = false;
+            Heart.blood = Mathf.Min(0.5f, Heart.room);
+            Weapons.drawnFor = untilBeat = 0;
+            Player.Shake(0.8f);
+            Player.Kick(1.2f);
+            Sfx.Play("Thud");
         }
 
         /// Off it goes, full, and back in your chest; or that was that.
@@ -546,7 +659,7 @@ namespace PumpDump
 
         public void HurtPlayer(float damage, string cause = "GUNSHOT")
         {
-            if (!Playing || Dev.Safe || Cheats.God || Unarmed) return;
+            if (!Playing || Dev.Safe || Cheats.God || Unarmed || Dying || safe > 0) return;
             Health.Hit(damage * (Heart.hyper ? Kit.I.heart.hyperHurt : 1));
             Cause = cause;
             Player.Shake(0.45f);
@@ -555,6 +668,17 @@ namespace PumpDump
 
         void Die()
         {
+            if (!winded)
+            {
+                if (Heart.hyper) Hyper(false);
+                Heart.sinceQuick = 99;
+                (winded, dying, pumps, squeezing) = (true, Kit.I.heart.windTime, 0, false);
+                (Health.current, Heart.blood) = (0, 0);
+                Health.flash = 1;
+                Player.Shake(1);
+                Sfx.Play("Splat");
+                return;
+            }
             if (Perk == Perk.SecondHeart && revives < Upgrades.Revives)
             {
                 revives++;
@@ -576,7 +700,10 @@ namespace PumpDump
             Hold();
             Sfx.Play("Exit");
             // An upgrade, if there's a next level to use it in.
-            Menu.Show(Levels.Next(LevelIndex) != 0 && Offers.Count > 0 ? Menu.Screen.Upgrade : Menu.Screen.Cleared);
+            var next = Levels.Next(LevelIndex);
+            var upgrade = next != 0 && Offers.Count > 0;
+            if (!upgrade) Keep(next);
+            Menu.Show(upgrade ? Menu.Screen.Upgrade : Menu.Screen.Cleared);
         }
     }
 

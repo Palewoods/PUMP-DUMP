@@ -102,11 +102,22 @@ namespace PumpDump
         }
 
         /// What somebody had, to have it again.
-        public Weapons(Weapons other)
+        [System.Serializable]
+        public class Kept
         {
-            current = other.current;
-            other.owned.CopyTo(owned, 0);
-            for (var i = 0; i < guns.Length; i++) (guns[i].loaded, guns[i].spare) = (other.guns[i].loaded, other.guns[i].spare);
+            public WeaponKind current;
+            public bool[] owned;
+            public int[] loaded, spare;
+        }
+
+        public Kept Keep() => new() { current = current, owned = (bool[])owned.Clone(), loaded = System.Array.ConvertAll(guns, g => g.loaded), spare = System.Array.ConvertAll(guns, g => g.spare) };
+
+        public Weapons(Kept had)
+        {
+            current = had.current;
+            had.owned.CopyTo(owned, 0);
+            // There may be more to have than there was then.
+            for (var i = 0; i < Mathf.Min(guns.Length, had.loaded.Length); i++) (guns[i].loaded, guns[i].spare) = (had.loaded[i], had.spare[i]);
         }
 
         Gun Tube => guns[(int)WeaponKind.Launcher];
@@ -242,9 +253,10 @@ namespace PumpDump
                 return;
             }
 
-            var ready = drawnFor >= DrawTime;
+            // Or one of them, for a moment.
+            var ready = drawnFor >= DrawTime && !(game.Heart.Quick && !game.Heart.beside);
             var pressed = GameInput.Pressed(Act.Fire);
-            if ((GameInput.Pressed(Act.Melee) || (current == WeaponKind.Knife && !Sawing && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
+            if (((GameInput.Pressed(Act.Melee) && !game.Heart.Quick) || (current == WeaponKind.Knife && !Sawing && pressed && ready)) && meleeCooldown <= 0 && !Swinging) Slash();
             if (!struck && sinceSwing >= Blade.lands) Strike();
             Saw(ready && !Swinging && GameInput.Held(Act.Fire), dt);
             if (current == WeaponKind.Knife) return;

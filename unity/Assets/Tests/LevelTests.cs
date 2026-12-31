@@ -247,7 +247,7 @@ namespace PumpDump
             Assert.IsTrue(mine.Restock(100));
             Assert.AreEqual(Weapons.MostRockets, mine.Rockets);
             Assert.IsFalse(mine.Restock(1), "carrying more than you can");
-            Assert.AreEqual(Weapons.MostRockets, new Weapons(mine).Rockets, "lost at a checkpoint");
+            Assert.AreEqual(Weapons.MostRockets, new Weapons(mine.Keep()).Rockets, "lost at a checkpoint");
         }
 
         [Test]
@@ -762,10 +762,169 @@ namespace PumpDump
             Assert.AreEqual(0.75f, heart.blood);
             heart.Clamp(5);
             Assert.AreEqual(0.5f, heart.room, "however many doctors, you've half a heart");
-            Assert.IsFalse(heart.Squeeze(1), "it's already as full as it goes");
+            Assert.IsFalse(heart.Squeeze(1, Kit.I.heart), "it's already as full as it goes");
             heart.Clamp(0);
-            Assert.IsTrue(heart.Squeeze(1));
+            Assert.IsTrue(heart.Squeeze(1, Kit.I.heart));
             Assert.AreEqual(1, heart.blood);
+        }
+
+        /// Hammering at it has to cost you something at every rate, and timing it has to be worth the trouble.
+        [Test]
+        public void Squeezing_on_the_beat_beats_squeezing_fast([Values(0, 1, 2, 3, 4, 5)] int rate)
+        {
+            var t = Kit.I.heart;
+            var tier = rate < t.tiers.Length ? t.tiers[rate] : t.hyper;
+            // How much blood a second you gain by trying eight times a second, or only on the beat.
+            float Gain(bool timed)
+            {
+                const float Dt = 1 / 60f;
+                var heart = new HeartRules { bpm = tier.bpm, blood = 0.01f, sinceBeat = 0 };
+                var got = 0f;
+                var wants = false;
+                for (var i = 0; i < 60 * 60; i++)
+                {
+                    heart.sinceSqueeze += Dt;
+                    if ((heart.sinceBeat += Dt) >= 60f / tier.bpm) heart.sinceBeat -= 60f / tier.bpm;
+                    wants |= (timed ? heart.OnBeat(t) && heart.Ready(t) : i % 8 == 0) && heart.Try(t);
+                    if (!wants || !heart.Ready(t)) continue;
+                    wants = false;
+                    heart.blood = 0.01f;
+                    heart.Squeeze(t.squeeze, t);
+                    got += heart.blood - 0.01f;
+                }
+                return got / 60;
+            }
+            float drain = 1 / tier.lasts, mashed = Gain(false);
+            Assert.Greater(mashed, drain, "it can't be kept going at all");
+            Assert.Greater(1 / (mashed - drain), 1.8f, "filled before anybody can do anything about it");
+            if (tier.bpm >= 90) Assert.Greater(Gain(true), mashed, "no use waiting for the beat");
+            Assert.Less(t.quickSqueeze / t.quickGap, 1 / t.tiers[2].lasts, "you'd never need to take it out");
+        }
+
+        [Test]
+        public void A_run_comes_back_as_it_was()
+        {
+            var had = PlayerPrefs.GetString("Run");
+            try
+            {
+                var city = System.Array.FindIndex(Levels.All, l => l.city);
+                var guns = new Weapons(city);
+                guns.Restock(3);
+                var upgrades = new Upgrades();
+                upgrades.Take(new Upgrades.Offer { weapon = WeaponKind.Rifle });
+                upgrades.Take(new Upgrades.Offer { perk = Perk.Pulse });
+                var hearts = Levels.All[city].hearts;
+                var at = Levels.All[city].stops[3];
+                var run = new Run { level = city, tier = 4, perk = Perk.Pulse, hyped = true, upgrades = upgrades, stopped = true, stop = new() { at = at, next = 4, kills = 7, clock = 81.3f, blocked = true, dead = new() { 0, 5 }, taken = hearts.ToList(), weapons = guns.Keep() } };
+                run.secrets.Add(hearts[1]);
+                run.secretLevels.Add(city);
+                Run.Keep(run);
+                var back = Run.Read();
+                Assert.IsNotNull(back);
+                Assert.AreEqual((city, 4, Perk.Pulse, true, false), (back.level, back.tier, back.perk, back.hyped, back.woken));
+                Assert.AreEqual((1, 0, 1), (back.upgrades.Level(WeaponKind.Rifle), back.upgrades.Level(WeaponKind.Knife), back.upgrades.Level(Perk.Pulse)));
+                // To the last digit: that's how they're looked up.
+                Assert.IsTrue(hearts.All(new System.Collections.Generic.HashSet<Vector3>(back.stop.taken).Contains) && back.secrets[0].Equals(hearts[1]) && back.stop.at.Equals(at));
+                CollectionAssert.AreEqual(new[] { 0, 5 }, back.stop.dead);
+                Assert.AreEqual((4, 7, 81.3f, true, guns.Rockets), (back.stop.next, back.stop.kills, back.stop.clock, back.stop.blocked, new Weapons(back.stop.weapons).Rockets));
+                run.stopped = false;
+                run.stop = null;
+                Run.Keep(run);
+                Assert.IsFalse(Run.Read().stopped, "sent to a checkpoint that never was");
+                foreach (var bad in new[] { 0, Levels.All.Length })
+                {
+                    run.level = bad;
+                    Run.Keep(run);
+                    Assert.IsNull(Run.Read(), $"level {bad}");
+                }
+                Assert.IsNull(Run.Kept);
+            }
+            finally
+            {
+                PlayerPrefs.SetString("Run", had);
+            }
+        }
+
+        [Test]
+        public void Any_key_can_be_changed_and_none_does_two_things()
+        {
+            var had = PlayerPrefs.GetString("keys");
+            try
+            {
+                GameInput.Unbind();
+                Assert.AreEqual("LEFT CTRL OR C", GameInput.Name(Act.Slide, true));
+                CollectionAssert.AllItemsAreUnique(GameInput.Acts.SelectMany(a => a.usual));
+                CollectionAssert.AreEquivalent(System.Enum.GetValues(typeof(Act)).Cast<Act>().Where(a => a != Act.Count), GameInput.Acts.Select(a => a.act), "something can't be changed");
+                GameInput.Bind(Act.Quick, (int)UnityEngine.InputSystem.Key.C);
+                GameInput.Bind(Act.Jump, (int)UnityEngine.InputSystem.Key.W);
+                GameInput.Bind(Act.Dash, 1010);
+                GameInput.Reread(); // the next session
+                Assert.AreEqual("LEFT CTRL", GameInput.Name(Act.Slide, true));
+                Assert.AreEqual("WHEEL UP", GameInput.Name(Act.Dash));
+                CollectionAssert.AreEqual(new[] { (int)UnityEngine.InputSystem.Key.W }, GameInput.Of(Act.Jump));
+                Assert.AreEqual("NOTHING", GameInput.Name(Act.Forward), "one key for two things");
+                PlayerPrefs.SetString("keys", "Jump:9999,-3,x;Nonsense:5;Dash");
+                GameInput.Reread();
+                Assert.AreEqual("NOTHING", GameInput.Name(Act.Jump));
+                Assert.AreEqual("LEFT SHIFT", GameInput.Name(Act.Dash));
+                GameInput.Unbind();
+                Assert.AreEqual("SPACE", GameInput.Name(Act.Jump));
+
+                // And from the keys themselves.
+                var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+                try
+                {
+                    void Down(params UnityEngine.InputSystem.Key[] keys)
+                    {
+                        UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(keys));
+                        UnityEngine.InputSystem.InputSystem.Update();
+                    }
+                    Down(UnityEngine.InputSystem.Key.K);
+                    Assert.IsFalse(GameInput.Held(Act.Forward));
+                    GameInput.Bind(Act.Forward, (int)UnityEngine.InputSystem.Key.K);
+                    Assert.IsTrue(GameInput.Held(Act.Forward));
+                    Assert.AreEqual(Vector2.up, GameInput.Move());
+                    Down(UnityEngine.InputSystem.Key.W);
+                    Assert.AreEqual(Vector2.zero, GameInput.Move(), "the old one still works");
+                }
+                finally
+                {
+                    UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+                }
+            }
+            finally
+            {
+                PlayerPrefs.SetString("keys", had);
+                GameInput.Reread();
+            }
+        }
+
+        /// Going where it says, a bit at a time, gets you from every place you come back to to the next one.
+        [Test]
+        public void Your_heart_knows_the_way_from_every_checkpoint([Values(1, 2, 3, 4, 5)] int index)
+        {
+            Build(index);
+            Routes.Lay(root.transform);
+            var level = Levels.All[index];
+            var from = level.spawn;
+            var lost = "";
+            foreach (var to in level.stops)
+            {
+                var at = from;
+                // Not from one part of the City to the next: there's a train to catch in between.
+                for (var i = 0; i < 60 && (at - to).magnitude > 90 && (!level.city || City.Where(from) == City.Where(to)); i++)
+                {
+                    var next = Onward.First(at, to);
+                    // Up on to the roof of the train there's only jumping.
+                    if (next == to && to.y < at.y + 100 && !Routes.Open(at, to - at)) lost += $"through a wall from {at} to {to}\n";
+                    if (next == to || (next - at).magnitude < 1) break;
+                    at = next;
+                }
+                from = to;
+            }
+            Assert.IsEmpty(lost);
+            Assert.AreEqual((1f, 1f, 0f), (Onward.Pull(0), Onward.Pull(-10), Onward.Pull(180)));
+            Assert.That(Onward.Pull(50), Is.InRange(0.3f, 0.7f));
         }
 
         [Test]

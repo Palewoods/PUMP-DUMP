@@ -116,7 +116,9 @@ namespace PumpDump
         public Storey Now => storeys[here];
         public int Here => here;
         public bool Riding => riding >= 0;
-        bool Open => Now.Done || Cheats.Free;
+        /// The lift out, unless there's nowhere further up.
+        public Vector3? Lift => here < storeys.Count - 1 ? Now.At(0, 0, Now.plan.end) : null;
+        public bool Open => Now.Done || Cheats.Free;
         public string Prompt => Riding ? Now.plan.name : Open && here < storeys.Count - 1 && Now.Prompt == null ? "THE LIFT'S HERE" : Now.Prompt;
 
         public static Tower Begin(LevelBuilder built)

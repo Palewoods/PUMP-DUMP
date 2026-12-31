@@ -195,11 +195,13 @@ namespace PumpDump
             var state = game.Weapons;
             // A slash takes over from whatever's out, and the heart from everything but the revolver.
             var swinging = state.Swinging;
-            var alone = game.Heart.held && !game.Both;
+            // Without a hand free for it, a quick squeeze takes over for a moment too.
+            var quick = game.Heart.Quick;
+            var alone = (game.Heart.held && !game.Both) || (quick && !game.Heart.beside);
             var name = alone ? "Heart" : Weapons.Model(swinging ? WeaponKind.Knife : state.current, game.Upgrades);
-            var shown = game.Playing && (game.Ritual ? game.Heart.held : !game.Player.SeesSelf && !game.Unarmed);
+            var shown = game.Playing && (game.Ritual || game.Dying ? game.Heart.held : !game.Player.SeesSelf && !game.Unarmed);
             // The hand it's in is wanted for reloading.
-            lowered = alone ? 0 : !Weapons.OneHanded(state.current) ? 1 : Mathf.MoveTowards(lowered, game.Both && !state.Loading ? 0 : 1, Time.deltaTime * 5);
+            lowered = alone ? quick ? 1 : 0 : !Weapons.OneHanded(state.current) ? 1 : Mathf.MoveTowards(lowered, (game.Both || quick) && !state.Loading ? 0 : 1, Time.deltaTime * (quick ? 9 : 5));
             var beside = shown && !alone && lowered < 1;
             Hum(state, shown && state.Running && !alone);
             foreach (var (other, w) in weapons) w.root.gameObject.SetActive(shown && (other == name || (beside && other == "Heart")));
@@ -281,7 +283,8 @@ namespace PumpDump
             }
             if (centred && !alone) at += new Vector3(-idle.x, -0.6f, 0);
             // Snatched up from below when it's brought out, or put back in your hands after a slash.
-            var up = swinging ? 0 : Spring(alone ? game.Heart.heldFor : Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime), 12, 13);
+            var up = alone && quick ? 1 - Mathf.Clamp01(1.7f * Mathf.Sin(Mathf.PI * game.Heart.sinceQuick / HeartRules.QuickTime))
+                : swinging && !alone ? 0 : Spring(alone ? game.Heart.heldFor : Mathf.Min(state.drawnFor, state.sinceSwing - state.SwingTime, game.Heart.beside ? 99 : game.Heart.sinceQuick - HeartRules.QuickTime), 12, 13);
             at += new Vector3(1.5f, -10, -2) * up;
             weapon.root.localPosition = at;
             weapon.root.localRotation = Quaternion.Euler(up * 38, 0, up * (alone ? 24 : -24)) * turn;
@@ -402,7 +405,7 @@ namespace PumpDump
         /// where it swings back out.
         static void Wring(HeartRules heart, ref Vector3 at, ref Quaternion turn)
         {
-            var jump = heart.Flatlined ? 0 : Mathf.Sin(Mathf.PI * Mathf.Clamp01((heart.sinceBeat * heart.bpm / 60 - 0.12f) / 0.45f));
+            var jump = heart.Flatlined ? 0 : Mathf.Lerp(0.4f, 2.4f, heart.pull) * Mathf.Sin(Mathf.PI * Mathf.Clamp01((heart.sinceBeat * heart.bpm / 60 - 0.12f) / 0.45f));
             var t = heart.sinceSqueeze;
             var haul = Mathf.SmoothStep(0, 1, t / 0.09f) * (t < 0.16f ? 1 : Spring(t - 0.16f, 7, 11));
             at += new Vector3(0.12f, 0.3f, -0.15f) * jump + new Vector3(2.6f, 1.3f, -1.6f) * haul;

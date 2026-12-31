@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 06a451dfb6d366b44be2160cb68c618d, type: 3}
   m_Name: Heart
   m_EditorClassIdentifier: PumpDump::PumpDump.HeartTuning
-  squeeze: 0.25
+  squeeze: 0.15
   flatlineDamage: 10
   warnBelow: 0.3
   fullPowerAbove: 0.5

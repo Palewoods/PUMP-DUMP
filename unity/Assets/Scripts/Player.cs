@@ -8,7 +8,7 @@ namespace PumpDump
     public class Player : MonoBehaviour
     {
         const float SpeedView = 14, DashView = 12;
-        const float KillHeight = -2000, SlideDrop = 28, WallLean = 8, Ease = 12;
+        const float KillHeight = -2000, SlideDrop = 28, DyingDrop = 40, WallLean = 8, Ease = 12;
         /// The third-person camera, from the eyes: over the right shoulder, so the body isn't on the crosshair.
         static readonly Vector3 Behind = new(30, 16, -130);
 
@@ -101,7 +101,7 @@ namespace PumpDump
         public void Tick(float dt)
         {
             Quicken(Game.I.Boosts.speed);
-            var input = new MoveInput
+            var input = Game.I.Dying ? new MoveInput { yaw = yaw, pitch = pitch } : new MoveInput
             {
                 wish = GameInput.Move(), yaw = yaw, pitch = pitch,
                 jump = GameInput.Pressed(Act.Jump), dash = GameInput.Pressed(Act.Dash), slam = GameInput.Pressed(Act.Slide),
@@ -218,6 +218,7 @@ namespace PumpDump
             step -= step * ease;
             var right = new Vector3(Mathf.Cos(yaw), 0, -Mathf.Sin(yaw));
             var lean = state.wall is { kind: WallKind.Run } wall ? -Vector3.Dot(wall.plane.normal, right) * WallLean * Mathf.Clamp01(3 * (1 - wall.time / tuning.wallRunMaxTime)) : 0; // upright again as you slip
+            if (Game.I.Dying) lean = 14; // down, and going over
             roll += (lean - roll) * ease;
             tilt *= Mathf.Exp(-4.5f * dt);
             var speed = Movement.Flat(state.velocity).magnitude;
@@ -230,7 +231,7 @@ namespace PumpDump
             }
             var fast = Mathf.Sqrt(Mathf.Clamp01((speed - tuning.walkSpeed) / (tuning.maxSpeed - tuning.walkSpeed)));
             wide += (fast * SpeedView - wide) * ease;
-            drop += ((state.sliding ? SlideDrop : 0) - drop) * ease;
+            drop += ((Game.I.Dying ? DyingDrop : state.sliding ? SlideDrop : 0) - drop) * ease;
             dash = state.dash != null ? 1 : dash * Mathf.Exp(-7 * dt);
             Rush = state.dash != null ? 1 : Rush * Mathf.Exp(-6 * dt);
             shake = Mathf.MoveTowards(shake, 0, dt * 2.4f);

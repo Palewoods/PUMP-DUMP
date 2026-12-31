@@ -5,6 +5,7 @@ namespace PumpDump
 {
     /// Clear a level and you pick one: the next level (of two) of a weapon or of your perk. They last
     /// for the run and start again from the title screen.
+    [System.Serializable]
     public class Upgrades
     {
         public const int MaxLevel = 2;
@@ -14,10 +15,12 @@ namespace PumpDump
         public const float HomingCone = 70, HomingTurn = 4;
         public const float FrenzyBlood = 0.2f;
 
-        readonly int[] weapons = new int[5];
-        Perk perk;
-        int perkLevel;
+        [SerializeField] int[] weapons = new int[5];
+        [SerializeField] Perk perk;
+        [SerializeField] int perkLevel;
 
+        /// Not something half read from a save.
+        public bool Whole => weapons is { Length: 5 };
         public int Level(WeaponKind kind) => weapons[(int)kind];
         public bool Has(WeaponKind kind, int level) => Level(kind) >= level;
         public int Level(Perk p) => p != Perk.None && p == perk ? perkLevel : 0;

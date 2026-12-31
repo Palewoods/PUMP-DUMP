@@ -15,6 +15,17 @@ namespace PumpDump
         public bool held;
         public float heldFor;
         public float sinceSqueeze = 10, sincePulse = 10, sinceBeat = 10;
+        /// Since a squeeze landed on the beat, and how many have in all.
+        public float sincePerfect = 10;
+        public int perfects;
+        /// Since you gave it a squeeze without putting your gun away; and whether there was a hand free to do that beside it.
+        public float sinceQuick = 99;
+        public bool beside;
+        /// How nearly you're facing the way on, 0..1, while it's held. It beats harder for it.
+        public float pull = Unsure;
+        public const float Unsure = 0.3f, QuickTime = 0.4f;
+        /// Out for a moment, for one of those.
+        public bool Quick => !held && sinceQuick < QuickTime;
         public int bpm = 30;
         /// Going far too fast. And since that began or ended.
         public bool hyper;
@@ -35,12 +46,40 @@ namespace PumpDump
             Add(0);
         }
 
-        /// Returns whether it did any good (the heart wasn't already full).
-        public bool Squeeze(float amount)
+        /// Whether it's had time to fill since the last squeeze.
+        public bool Ready(HeartTuning t) => sinceSqueeze >= t.squeezeGap;
+
+        /// Somebody wants to squeeze it. A touch early still counts, once it's ready; any earlier doesn't, and spoils the
+        /// next one's timing, or hammering at it would hit the beat by luck as often as not.
+        public bool Try(HeartTuning t)
+        {
+            var fair = sinceSqueeze >= t.squeezeGap - Early;
+            hasty |= !fair;
+            return fair;
+        }
+        const float Early = 0.1f;
+        public bool hasty;
+
+        /// Whether a squeeze right now would be on the beat: just before one, or just after.
+        public bool OnBeat(HeartTuning t)
+        {
+            var between = 60f / bpm;
+            return !Flatlined && Mathf.Min(sinceBeat, Mathf.Abs(between - sinceBeat)) <= Mathf.Min(t.beatSlack, t.beatShare * between);
+        }
+
+        /// On the beat it does more. Returns whether it did any good (the heart wasn't already full).
+        public bool Squeeze(float amount, HeartTuning t)
         {
             var was = blood;
+            if (OnBeat(t) && !hasty)
+            {
+                amount *= t.onBeat;
+                sincePerfect = 0;
+                perfects++;
+            }
             Add(amount);
             sinceSqueeze = 0;
+            hasty = false;
             return blood > was;
         }
 

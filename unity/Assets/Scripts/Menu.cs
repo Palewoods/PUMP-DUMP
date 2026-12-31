@@ -14,13 +14,6 @@ namespace PumpDump
         static readonly Color Plain = new Color32(44, 30, 24, 255), Bone = new Color32(214, 200, 178, 255), Dark = new Color32(20, 14, 14, 255);
         static readonly Color Lit = new(0.95f, 0.35f, 0.28f), Dim = new Color32(186, 170, 148, 255);
 
-        static readonly (string key, string what)[] Keys =
-        {
-            ("W A S D", "RUN"), ("SPACE", "JUMP, IN THE AIR OR OFF A WALL TOO"), ("SHIFT", "DASH: NOTHING CAN TOUCH YOU"), ("CTRL OR C", "SLIDE, OR SLAM DOWN FROM THE AIR"),
-            ("RIGHT MOUSE", "HANG, OR SQUEEZE WITH THE PYTHON OUT"), ("LEFT MOUSE", "SHOOT, OR SQUEEZE YOUR HEART"), ("Q", "HEART OUT, HEART AWAY"), ("H, HEART OUT", "HYPER: 300 BPM, ONCE A RUN"),
-            ("F", "KNIFE"), ("1 TO 5, WHEEL", "WEAPONS"), ("X", "SWAP FOR THE ODD ONE YOU FOUND"), ("R", "RELOAD, EVEN WITH ROUNDS LEFT"), ("V", "SEE YOURSELF"), ("BACKSPACE", "BACK TO THE START"), ("ESC", "PAUSE"),
-        };
-
         public Screen Current { get; private set; } = Screen.Title;
         public int Selected { get; set; }
         /// Where settings and controls go back to.
@@ -28,6 +21,10 @@ namespace PumpDump
         string got;
         Vector2 mouse;
         int dragging = -1;
+        /// Waiting for a key for the one that's chosen, on the controls screen.
+        bool asking;
+        /// Picking a heart for a run that hasn't begun, which will be the end of the one that's kept.
+        bool fresh;
         /// Of the settings. On that screen the first thing is the row of pages, then the page's settings, then two tags.
         public int Page { get; set; }
         static Setting[] On(int page) => Settings.Pages[page].all;
@@ -38,6 +35,7 @@ namespace PumpDump
             Current = screen;
             Selected = screen == Screen.HeartRate ? Game.I.TierIndex : 0;
             dragging = -1;
+            asking = false;
         }
 
         public void Pause()
@@ -53,13 +51,13 @@ namespace PumpDump
             var next = Levels.Next(Game.I.LevelIndex);
             return Current switch
             {
+                Screen.Title when Run.Kept != null => new() { "CONTINUE", "NEW RUN", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
                 Screen.Title => new() { "PLAY", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
                 Screen.Paused => new() { "RESUME", "RESTART LEVEL", "CONTROLS", "SETTINGS", "MAIN MENU" },
                 Screen.Died when Game.I.Saved => new() { "RETRY", "RESTART LEVEL", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Died => new() { "RETRY", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
-                Screen.Controls => new() { "BACK" },
                 Screen.Cheats => new() { "GOD MODE: " + (Cheats.God ? "ON" : "OFF"), "OPEN EXITS: " + (Cheats.Free ? "ON" : "OFF"), "KILL EVERYONE", "BACK TO IT" },
                 _ => new(),
             };
@@ -68,7 +66,7 @@ namespace PumpDump
         int Count => Current switch
         {
             Screen.Levels => Levels.All.Length - 1, Screen.HeartRate => Kit.I.heart.tiers.Length, Screen.Perk => 3,
-            Screen.Upgrade => Game.I.Offers.Count, Screen.Settings => On(Page).Length + 3, _ => Tags().Count,
+            Screen.Upgrade => Game.I.Offers.Count, Screen.Settings => On(Page).Length + 3, Screen.Controls => GameInput.Acts.Length + 2, _ => Tags().Count,
         };
 
         // ---- where things are, 640 x 360 ----
@@ -81,11 +79,11 @@ namespace PumpDump
             if (Cards) return new Rect(Mathf.Round(320 - (Step * (Count - 1) + 122) / 2 + i * Step), 60 - (i == Selected ? 9 : 0), 122, 190);
             return Current switch
             {
-                Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * 29, 184, 33),
+                Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * (Count > 6 ? 28 : 29) - (Count > 6 ? 4 : 0), 184, 33),
                 Screen.Settings when i == 0 => new Rect(120, 42, 4 * TabWidth, 22),
                 Screen.Settings when Row(i) != null => new Rect(120, 74 + (i - 1) * 30, 400, 30),
-                Screen.Settings => new Rect(i == Count - 1 ? 326 : 130, 298, 184, 33),
-                Screen.Controls => new Rect(228, 316, 184, 33),
+                Screen.Controls when i < Count - 2 => new Rect(36 + i / Rows * 308, 44 + i % Rows * 20, 260, 20),
+                Screen.Settings or Screen.Controls => new Rect(i == Count - 1 ? 326 : 130, 298, 184, 33),
                 Screen.Paused or Screen.Cheats => new Rect(228 + (i == Selected ? 8 : 0), 136 + i * 29, 184, 33),
                 _ => new Rect(228 + (i == Selected ? 8 : 0), 204 + i * 28, 184, 33),
             };
@@ -93,6 +91,8 @@ namespace PumpDump
 
         static readonly Rect Take = new(228, 278, 184, 33);
         const int TabWidth = 100;
+        /// How many keys are listed in each of the two columns.
+        static int Rows => (GameInput.Acts.Length + 1) / 2;
         /// Where a setting's syringe or choice is.
         const int Control = 316;
 
@@ -102,6 +102,17 @@ namespace PumpDump
         {
             var k = Keyboard.current;
             var g = Gamepad.current;
+            if (asking)
+            {
+                if (k?.escapeKey.wasPressedThisFrame == true || g?.startButton.wasPressedThisFrame == true) asking = false;
+                else if (GameInput.Any() is { } key)
+                {
+                    GameInput.Bind(GameInput.Acts[Selected].act, key);
+                    asking = false;
+                    Sfx.Play("Click");
+                }
+                return;
+            }
             bool On(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
             var back = On(k?.escapeKey) || On(g?.startButton) || (Current != Screen.None && On(g?.buttonEast));
             if (On(k?.backquoteKey) && Current is Screen.None or Screen.Paused or Screen.Cheats)
@@ -133,10 +144,12 @@ namespace PumpDump
                 Sfx.Play("Click", 0.4f);
             }
             else if (along != 0 && Current == Screen.Settings && Selected == 0) Leaf((Page + along + 4) % 4);
+            // Two columns, and the two tags under them.
+            else if (along != 0 && Current == Screen.Controls) Select(Selected >= count - 2 ? count - 1 + count - 2 - Selected : (Selected + Rows) % (count - 2));
             else if (along + down != 0) Select((Selected + (along + down > 0 ? 1 : count - 1)) % count);
 
             if (Mouse.current is { } m && !Dev.Running) Point(m);
-            for (var i = 0; i < Mathf.Min(count, 9) && Current != Screen.Settings; i++)
+            for (var i = 0; i < Mathf.Min(count, 9) && Current is not (Screen.Settings or Screen.Controls); i++)
                 if (On(k?[Key.Digit1 + i]))
                 {
                     Pick(i);
@@ -228,6 +241,7 @@ namespace PumpDump
             Game.I.Forget();
             Game.I.Woken = Game.I.Hyped = false;
             Game.I.LevelIndex = level;
+            fresh = level != Levels.Training;
             Show(Screen.HeartRate);
         }
 
@@ -235,6 +249,11 @@ namespace PumpDump
         {
             var game = Game.I;
             Sfx.Play("Click");
+            if (Current == Screen.Title && Run.Kept != null && i-- == 0)
+            {
+                game.Continue();
+                return;
+            }
             switch (Current)
             {
                 case Screen.Title when i == 0: Fresh(1); break;
@@ -255,6 +274,8 @@ namespace PumpDump
                     game.Perk = (Perk)(i + 1);
                     game.Retry();
                     break;
+                case Screen.Controls when i < Count - 2: asking = true; break;
+                case Screen.Controls when i == Count - 2: GameInput.Unbind(); break;
                 case Screen.Controls: Back(); break;
                 case Screen.Settings when i == 0: Leaf((Page + 1) % 4); break;
                 case Screen.Settings when Row(i) is { } row:
@@ -274,11 +295,15 @@ namespace PumpDump
                 case Screen.Paused when i == 3: Open(Screen.Settings); break;
                 case Screen.Died when i == 0: game.Retry(); break;
                 case Screen.Died when i == 1 && game.Saved: game.Play(); break;
-                case Screen.Died when i == Count - 2: Show(Screen.HeartRate); break;
+                case Screen.Died when i == Count - 2:
+                    fresh = false;
+                    Show(Screen.HeartRate);
+                    break;
                 case Screen.Upgrade:
                     var offer = game.Offers[i];
                     game.Upgrades.Take(offer);
                     got = offer.name;
+                    game.Keep(Levels.Next(game.LevelIndex));
                     Show(Screen.Cleared);
                     break;
                 case Screen.Cleared when Levels.Next(game.LevelIndex) is var next && next != 0 && i == 0:
@@ -323,6 +348,7 @@ namespace PumpDump
                     var tier = Kit.I.heart.tiers[Selected];
                     Paint.Text(tier.assist > 0 ? $"RELOADS {(1 - tier.reload) * 100:0}% FASTER.  SHOTS {(1 - tier.spread) * 100:0}% TIGHTER.  AIM HELP {tier.assist:0.0}" : "NO HELP AT ALL, AND PLENTY OF TIME BETWEEN BEATS", 320, 258, "Small", Bone, 0.5f, Dark);
                     TakeIt(Selected == Count - 1 ? "PICK A PERK" : "TAKE IT");
+                    if (fresh && Run.Kept is { } kept) Paint.Text($"THIS ENDS THE RUN YOU LEFT IN {Levels.All[kept.level].name}. ESC TO GO BACK", 320, 324, "Small", Lit, 0.5f, Dark);
                     break;
                 case Screen.Perk:
                     Table("A HEART THIS FAST DOES MORE");
@@ -338,15 +364,22 @@ namespace PumpDump
                     TakeIt("TAKE IT");
                     break;
                 case Screen.Controls:
-                    Table("");
-                    Paint.Art("Clipboard", 148, 36);
-                    Paint.Text("CONTROLS", 320, 70, "Head", Red, 0.5f);
-                    for (var i = 0; i < Keys.Length; i++)
+                    if (from == Screen.Paused) Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.75f));
+                    else Table("");
+                    Paint.Text("CONTROLS", 320, 14, "Head", Bone, 0.5f, Dark);
+                    for (var i = 0; i < Count - 2; i++)
                     {
-                        Paint.Text(Keys[i].key, 184, 90 + i * 11, "Small", Red);
-                        Paint.Text(Keys[i].what, 262, 90 + i * 11, "Small", Ink);
+                        var (act, what, _) = GameInput.Acts[i];
+                        var at = Place(i);
+                        var chosen = i == Selected;
+                        if (chosen) Paint.Fill(at.x - 6, at.y, at.width + 12, 19, new Color(0, 0, 0, 0.35f));
+                        Paint.Text(what, at.x, at.y + 4, "Body", chosen ? Lit : Bone, 0, Dark);
+                        var none = GameInput.Of(act).Length == 0;
+                        Paint.Text(chosen && asking ? Mathf.Repeat(Time.unscaledTime, 0.6f) < 0.4f ? "PRESS SOMETHING" : "" : GameInput.Name(act, true), at.xMax, at.y + 4, "Body", chosen || none ? Lit : Dim, 1, Dark);
                     }
-                    Labels();
+                    Label("PUT IT BACK", Place(Count - 2), Selected == Count - 2);
+                    Label("DONE", Place(Count - 1), Selected == Count - 1);
+                    Paint.Text(asking ? "ESC TO LEAVE IT AS IT WAS" : "ESC PAUSES. HYPER ONLY WORKS WITH YOUR HEART OUT. A GAMEPAD WORKS AS WELL", 320, 338, "Small", Dim, 0.5f, Dark);
                     break;
                 case Screen.Settings:
                     // From a pause you can see what you're changing.

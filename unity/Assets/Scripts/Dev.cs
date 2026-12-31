@@ -55,11 +55,23 @@ namespace PumpDump
                         game.Play();
                         break;
                     case "at": game.Player.Place(new Vector3(N(1), N(2), N(3)), N(4) * Mathf.Deg2Rad, N(5) * Mathf.Deg2Rad); break;
+                    case "continue": Debug.Log($"DEV continue: {game.Continue()}"); break;
+                    case "onbeat": // squeezes just as the next beat lands
+                        while (game.Heart.sinceBeat > 0.03f) yield return null;
+                        GameInput.Press(Which());
+                        break;
                     case "retry": game.Retry(); break;
                     case "city": game.City.Skip((City.Stage)(int)N(1)); break;
                     case "floor": game.Tower.Skip((int)N(1)); break;
                     case "customer": game.Customer.Skip(N(1) == 1); break; // to the fight, or 1 for the end of it
                     case "press": GameInput.Press(Which()); break;
+                    case "type": // a real key, for the screen that asks for one
+                        var board = UnityEngine.InputSystem.Keyboard.current ?? UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+                        UnityEngine.InputSystem.InputSystem.QueueStateEvent(board, new UnityEngine.InputSystem.LowLevel.KeyboardState((UnityEngine.InputSystem.Key)Enum.Parse(typeof(UnityEngine.InputSystem.Key), words[1])));
+                        yield return null;
+                        UnityEngine.InputSystem.InputSystem.QueueStateEvent(board, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                        yield return null;
+                        break;
                     case "hold":
                         GameInput.Press(Which());
                         GameInput.Script[(int)Which()] = true;
@@ -89,7 +101,7 @@ namespace PumpDump
                     case "who": foreach (var t in Target.All) if (t is Hunter h && h.Alive) Debug.Log($"DEV who {h.name}: at {h.Feet} angry {h.Angry} from you {Vector3.Distance(h.Feet, game.Player.State.position):0}"); break;
                     case "say":
                         var s = game.Player.State;
-                        Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} holding {Weapons.Name(game.Weapons.current)} asked {game.Prompt} screen {game.Menu.Current} music {game.Music.Now}");
+                        Debug.Log($"DEV {line.Trim()}: at {s.position} going {s.velocity} ground {s.onGround} wall {s.wall?.kind} health {game.Health.current:0} blood {game.Heart.blood:0.00} left {game.Left} kills {game.Kills} loaded {game.Weapons.Gun.loaded} fps {1 / Time.smoothDeltaTime:0} holding {Weapons.Name(game.Weapons.current)} pull {game.Heart.pull:0.00} dying {game.Dying} perfects {game.Heart.perfects} level {game.LevelIndex} asked {game.Prompt} screen {game.Menu.Current} music {game.Music.Now}");
                         break;
                     case "shot":
                         yield return new WaitForEndOfFrame();

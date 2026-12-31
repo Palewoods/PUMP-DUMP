@@ -9,6 +9,9 @@ namespace PumpDump
         static readonly Color Lcd = new Color32(110, 235, 140, 255), LcdRed = new Color32(235, 70, 60, 255);
         static readonly Color Blood = new Color32(120, 14, 14, 255), Bone = new Color32(228, 214, 190, 255), Dark = new Color32(14, 9, 10, 230);
         const float HitTime = 0.12f, KillTime = 0.28f, IntroTime = 2.6f, FoundTime = 4;
+        /// How many squeezes on the beat it takes to know about them, and how long without hitting anybody means you're lost.
+        const int Learned = 3;
+        const float Lost = 10;
         /// Seconds the monitor takes to draw across.
         const float SweepTime = 2.4f;
 
@@ -47,10 +50,18 @@ namespace PumpDump
             {
                 game.Ritual.Draw();
                 if (game.Ritual.Now >= Ritual.Part.Heart) Monitor(game, low);
+                if (game.Ritual.Now == Ritual.Part.Heart) Beat(game);
                 Words(game, low && game.Ritual.Now == Ritual.Part.Heart);
                 return;
             }
+            if (game.Dying)
+            {
+                Monitor(game, low);
+                LastChance(game);
+                return;
+            }
             Crosshair(game);
+            Beat(game);
             Monitor(game, low);
             if (game.Weapons.current != WeaponKind.Knife) Rounds(game);
             Left(game);
@@ -65,6 +76,36 @@ namespace PumpDump
             if (!Settings.Marks.On) return;
             if (game.Weapons.sinceKill < KillTime) Paint.Cut("Crosshair", x, y, new RectInt(66, 0, 33, 33));
             else if (game.Weapons.sinceHit < HitTime) Paint.Cut("Crosshair", x, y, new RectInt(33, 0, 33, 33));
+        }
+
+        /// Two marks that close on the middle as the next beat comes: squeeze as they meet. Grey until it's had time to
+        /// fill, and the redder, the nearer you're facing the way on.
+        static void Beat(Game game)
+        {
+            var heart = game.Heart;
+            if (!heart.held || heart.Flatlined) return;
+            float x = Mathf.Round(Paint.Width / 2), y = Mathf.Round(Paint.Height / 2) + 18;
+            var hit = heart.sincePerfect < 0.25f;
+            var off = hit ? 3 : 3 + Mathf.Round(26 * Mathf.Clamp01(1 - heart.sinceBeat * heart.bpm / 60));
+            var ink = hit ? Lcd : !heart.Ready(Kit.I.heart) ? new Color(0.45f, 0.42f, 0.4f, 0.8f) : Color.Lerp(Bone, new Color(1, 0.16f, 0.1f), Mathf.InverseLerp(0.5f, 1, heart.pull));
+            foreach (var side in new[] { -1, 1 })
+            {
+                Paint.Fill(x + side * off - (side < 0 ? 2 : 0), y - 1, 4, 10, Dark);
+                Paint.Fill(x + side * off - (side < 0 ? 1 : -1), y, 2, 8, ink);
+            }
+        }
+
+        /// All there is to say while your heart's stopped for good, unless.
+        static void LastChance(Game game)
+        {
+            float middle = Mathf.Round(Paint.Width / 2), y = Mathf.Round(Paint.Height / 2);
+            var red = new Color(0.95f, 0.2f, 0.16f);
+            Paint.Text(game.Heart.held ? $"[{GameInput.Name(Act.Fire)}] PUMP IT" : $"[{GameInput.Name(Act.Heart)}] RIP IT OUT", middle, y - 8, "Head", red, 0.5f, Dark);
+            Paint.Fill(middle - 61, y + 18, 122, 6, Dark);
+            Paint.Fill(middle - 60, y + 19, Mathf.Round(120 * game.DyingLeft), 4, red);
+            // One for each squeeze it still wants.
+            var all = Kit.I.heart.windPumps;
+            for (var i = 0; i < all; i++) Paint.Fill(middle - all * 6 + i * 12 + 2, y + 30, 8, 8, i < all - game.PumpsLeft ? Lcd : Dark);
         }
 
         static void Monitor(Game game, bool low)
@@ -98,6 +139,7 @@ namespace PumpDump
                 else if (charge > 0) Paint.Glow(bx + 0.5f, by + 0.5f, 14, new Color(0.8f, 0.25f, 0.06f, charge * 0.5f));
             }
             var tall = Mathf.RoundToInt(47 * heart.blood);
+            if (heart.sincePerfect < 0.3f) Paint.Glow(x + 172, foot - 17 - tall, 40 * (1 - heart.sincePerfect / 0.3f), new Color(1, 0.3f, 0.2f, 0.9f));
             if (tall > 0) Paint.Cut("VialBlood", x + 166, foot - 17 - tall, new RectInt(0, 0, 13, tall));
             Paint.Art("VialGlass", x + 166, foot - 65);
             if (heart.room < 1) // clamped shut above here
@@ -151,10 +193,10 @@ namespace PumpDump
             if (game.Clock - Found.when < FoundTime && game.Clock >= Found.when)
             {
                 var gun = Found.latest;
-                Say(Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{(int)kind + 1}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                Say(Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{GameInput.Name(Act.Weapon1 + (int)kind)}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 if (Found.secret) Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", Mathf.Round(Paint.Height / 2) + 30, new Color(0.95f, 0.2f, 0.16f));
                 Say(Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
-                if (gun is { } odd && Odd.Used(odd) != null) Say("[X] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
+                if (gun is { } odd && Odd.Used(odd) != null) Say($"[{GameInput.Name(Act.Swap)}] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
             if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)
@@ -173,12 +215,25 @@ namespace PumpDump
                 if (!well) Say("KILL THE DOCTOR TO BE DISCHARGED", 86, Bone);
             }
             if (game.Heart.sinceHyper < FoundTime) Say(game.Heart.hyper ? $"{game.Heart.bpm} BPM. KEEP IT PUMPED OR IT'S OVER" : "THAT'S ALL IT HAD IN IT", Mathf.Round(Paint.Height / 2) + 58, new Color(1, 0.72f, 0.3f));
-            else if (game.Heart.held && !game.Hyped && !game.Heart.hyper && game.Heart.heldFor < FoundTime) Say("[H] HYPER. IT'LL ONLY TAKE IT ONCE", Mathf.Round(Paint.Height / 2) + 58, Bone);
+            else if (game.Heart.held && game.Heart.heldFor < FoundTime)
+            {
+                var y = Mathf.Round(Paint.Height / 2) + 58;
+                void Next(string text)
+                {
+                    Say(text, y, Bone);
+                    y += 14;
+                }
+                if (game.Both && !low) Next($"[{GameInput.Name(Act.Hang)}] SQUEEZE");
+                if (game.Heart.perfects < Learned) Next("SQUEEZE ON THE BEAT. IT DOES TWICE AS MUCH");
+                else if (!game.Ritual && game.Weapons.sinceHit > Lost) Next("LOST? IT BEATS HARDER WHEN YOU FACE THE WAY ON");
+                if (!low && !game.Hyped && !game.Heart.hyper && !game.Ritual) Next($"[{GameInput.Name(Act.Hyper)}] HYPER. IT'LL ONLY TAKE IT ONCE");
+            }
+            if (game.Clock - game.Risen is >= 0 and < FoundTime) Say("NOT YET. NO MORE OF THOSE UNTIL THE NEXT CHECKPOINT", 86, Bone);
             if (game.Clock - game.Stopped is >= 0 and < IntroTime) Say("CHECKPOINT. DIE HERE AS OFTEN AS YOU LIKE", 104, Bone);
             if (game.Weapons.current == WeaponKind.Launcher && !game.Heart.held && game.Weapons.Rockets == 0) Say("OUT OF ROCKETS. LOOK FOR A CRATE", Mathf.Round(Paint.Height / 2) + 40, new Color(1, 0.72f, 0.3f));
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
-            if (game.Both && !low && game.Heart.heldFor < FoundTime) Say("[RIGHT MOUSE] SQUEEZE", Mathf.Round(Paint.Height / 2) + 72, Bone);
-            if (low && blink) Say(game.Both ? "[RIGHT MOUSE] SQUEEZE" : game.Heart.held ? "SQUEEZE" : game.Heart.Flatlined ? "[Q] YOUR HEART STOPPED" : "[Q] YOUR HEART'S FADING", Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
+            if (low && !game.Heart.held && !game.Ritual) Say($"[{GameInput.Name(Act.Quick)}] FOR A QUICK SQUEEZE", Mathf.Round(Paint.Height / 2) + 40, Bone);
+            if (low && blink) Say(game.Both ? $"[{GameInput.Name(Act.Hang)}] SQUEEZE" : game.Heart.held ? "SQUEEZE" : $"[{GameInput.Name(Act.Heart)}] " + (game.Heart.Flatlined ? "YOUR HEART STOPPED" : "YOUR HEART'S FADING"), Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }
 
         /// Which way something is, and how far: "LEFT 42 M, UP".
