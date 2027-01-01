@@ -95,57 +95,7 @@ namespace PumpDump
             Woods.Level(),
             Heights.Level(),
             Freight.Level(),
-            new()
-            {
-                stops = new[] { V(8, 1, -100), V(165, 1, -1090), V(237, 1, -1790), V(660, 1, -2490), V(425, 1, -3890), V(53, 1, -5290), V(0, 1, -6100), V(-282, -419, -7390), V(-90, -419, -8250), V(-112, 1, -9300), V(-67, 1, -10190), V(0, 1, -10700) },
-                name = "THE SHIP", air = "Storm", toll = "CREW KILLED", blurb = "The Good Morrow, bound for wherever Tom Morrow is going. You're not on the manifest. Fight your way to the wheel.",
-                spawn = V(0, 1, 1010), exit = V(Helm.x, Helm.y, Helm.z - Aft), way = "Helm", leave = "NOBODY'S STEERING. TAKE THE WHEEL", done = "THE SHIP IS YOURS", storm = true,
-                hunters = new[]
-                {
-                    V(-330, 0, 330), V(260, 0, 250), V(60, 0, -60), V(-600, 204, -330), V(200, 204, -400), V(-250, 0, -640), V(690, 0, -640), V(820, 0, -1100), V(-120, 0, -1000), V(300, 0, -1240), V(-150, 0, -1600), V(60, 0, -1950),
-                    V(-120, -360, -2730), V(300, -360, -2730), V(-300, 0, -2850), V(-380, -360, -3080), V(300, -360, -3400),
-                    V(-200, 0, -3780), V(300, 0, -4200), V(-150, 0, -4500), V(-300, 102, -4560), V(-100, 8, -4960), V(30, 0, -5200), V(-820, 0, -5000),
-                    // The crew's quarters, right aft.
-                    V(-200, 0, -10800), V(200, 0, -11300), V(250, 180, -10800), V(-200, 180, -10760), V(-250, 360, -11250), V(-300, 360, -10800), V(300, 360, -10700),
-                    // The deck cargo, then down among the engine, where the doctor and two colleagues look after it.
-                    V(0, 0, -5600), V(620, 0, -5900), V(0, 0, -6180), V(-260, -420, -7330), V(300, -420, -7760), V(-60, -420, -7900), V(-630, -199, -7450), V(630, -199, -7700), V(430, -420, -7000), V(-430, -420, -8150),
-                    V(-200, 0, -8790), V(0, 0, -9500), V(-620, 0, -9450), V(250, 0, -10250), V(-300, 0, -10250),
-                },
-                looks = new[] { 11, 10, 22, 10, 10, 11, 10, 10, 22, 11, 10, 22, 11, 10, 10, 22, 11, 22, 10, 11, 10, 22, 11, 10, 22, 10, 11, 10, 10, 22, 10, 11, 10, 22, 12, 12, 12, 11, 10, 22, 11, 10, 22, 10, 12, 11 },
-                guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
-                secrets = new[] { ("Harpoon", V(0, 0, 1290)) },
-                // One at the bottom of the hold; one on the gallery over the engine, where the doctor left it.
-                locks = new Lock[]
-                {
-                    new()
-                    {
-                        piece = Piece.Hand, whose = "THE FIRST MATE", hint = "HE WENT DOWN INTO THE HOLD TO COUNT THEM. HE WAS COUNTED", at = V(560, -360, -3060), gate = V(50, 0, -5357), wide = 150, high = 130,
-                        ambush = new[] { (22, V(60, -360, -2950)), (10, V(-200, 0, -2850)), (10, V(460, 0, -2850)), (11, V(-430, -360, -2900)), (22, V(100, -360, -3580)), (10, V(740, 0, -3500)) },
-                    },
-                    new()
-                    {
-                        piece = Piece.Eye, whose = "THE HELMSMAN", hint = "THE DOCTOR HAS IT. ENGINE ROOM, UP ON THE GALLERY", at = V(-630, -199, -7960), gate = V(0, 0, -10507), wide = 120, high = 118,
-                        ambush = new[] { (22, V(-630, -199, -7200)), (10, V(300, -199, -7910)), (11, V(-200, -420, -8200)), (10, V(180, -420, -7850)), (22, V(-200, 0, -8790)), (10, V(620, 0, -9450)), (12, V(250, 0, -9500)) },
-                    },
-                },
-                hearts = new[] { V(790, -420, -8350) },
-                calls = new[]
-                {
-                    (0f, "GOOD EVENING, CREW. TOM MORROW HERE. WE SEEM TO HAVE BROUGHT HIM WITH US"),
-                    (1500f, "A REMINDER THAT CARGO IS NOT TO BE ENGAGED IN CONVERSATION"),
-                    (2900f, "IF YOU ARE IN THE HOLD, PLEASE DON'T COUNT THEM. WE'VE HAD COMPLAINTS"),
-                    (4200f, "OVERTIME IS NOT PAID FOR DYING. IT'S IN THE HANDBOOK"),
-                    (6350f, "ENGINE ROOM STAFF ARE REMINDED THAT SHE CAN HEAR YOU"),
-                    (7900f, "ANYBODY FEELING WELL SHOULD REPORT TO THE DOCTOR AT ONCE"),
-                    (10450f, "THERE IS ONE LIFEBOAT. THERE WAS ONE LIFEBOAT. GOODNIGHT, EVERYBODY"),
-                },
-                mood = new Mood
-                {
-                    fog = new(0.13f, 0.16f, 0.19f), top = new(0.025f, 0.032f, 0.045f), cloud = new(0.17f, 0.2f, 0.25f), sun = new(0.62f, 0.74f, 0.92f), sunPower = 1.7f, sunWay = V(-0.4f, -1, -0.5f),
-                    sky = new(0.42f, 0.49f, 0.58f), ground = new(0.17f, 0.185f, 0.2f), lamp = new(1, 0.78f, 0.52f), lampPower = 6.5f, hands = new(0.85f, 0.9f, 1), wet = 1,
-                },
-                build = BuildShip,
-            },
+            Passage.Level(),
             City(),
             MorrowsTower(),
         }, Manned);
@@ -216,7 +166,7 @@ namespace PumpDump
 
         /// The Good Morrow, bow to stern: the foredeck, stacks of containers, down through an open hold and up again, under
         /// her crane, more stacks, down again to the engine that drives her, and up through the crew's quarters to the wheel.
-        static void BuildShip(LevelBuilder b)
+        internal static void BuildShip(LevelBuilder b)
         {
             const float side = 640;
             b.Sea(V(-7000, -420, 5200), V(7000, -420, -16500), 1, 330, new Vector4(Beam, -Shoulder, Prow, -Stern));
@@ -284,7 +234,7 @@ namespace PumpDump
             foreach (var (x, y, z, size) in new[]
             {
                 (-300, 0, -200, 64), (-300, 0, -262, 48), (60, 0, -480, 64), (-690, 0, -640, 64), (110, 0, -1090, 64), (110, 0, -1026, 48), (-120, 0, -760, 64), (470, 0, -1230, 64), (-250, 0, -1880, 80), (-170, 0, -1890, 64), (610, 0, -1920, 64),
-                (-560, -360, -2830, 64), (-200, -360, -2170, 64), (-196, -296, -2170, 48), (160, -360, -2860, 80), (580, -360, -2790, 64), (-640, 0, -3790, 64), (560, 0, -3800, 80), (-100, 0, -4180, 64), (-560, 0, -4640, 48), (-290, 0, -4960, 64), (120, 0, -5240, 64), (700, 0, -5160, 64),
+                (-560, -360, -2830, 64), (160, -360, -2860, 80), (580, -360, -2790, 64), (-640, 0, -3790, 64), (560, 0, -3800, 80), (-100, 0, -4180, 64), (-560, 0, -4640, 48), (-290, 0, -4960, 64), (120, 0, -5240, 64), (700, 0, -5160, 64),
             }) b.Crate(x, y, z, size);
             void Cargo(float x, float y, float z, float yaw) => b.Thing("Cargo", V(x, y, z), new(50, 84, 48), yaw);
             Cargo(330, 0, -1880, 170);
@@ -299,6 +249,7 @@ namespace PumpDump
             foreach (var z in new[] { HoldFrom + 7, HoldTo - 7 }) b.Trim(V(-side - 14, 0, z + 7), V(side + 14, 9, z - 7), Surface.Hazard, Surface.Hazard);
             foreach (var s in new[] { -1, 1 }) b.Trim(V(s * side, 0, HoldFrom), V(s * (side + 14), 9, HoldTo), Surface.Hazard, Surface.Hazard);
             b.Slope(V(-430, -Deep, HoldFrom - 700), V(-430, 0, HoldFrom), 220, Surface.Deck);
+            b.Light(V(-430, -Deep + 90, -2190), 0.5f); // under it, where you're unpacked
             b.Slope(V(430, -Deep, HoldTo + 700), V(430, 0, HoldTo), 220, Surface.Deck);
             b.Box(V(-side, -18, -2790), V(side, 0, -2910), Surface.Plates, Surface.Grating, false);
             foreach (var s in new[] { -1, 1 })
@@ -310,7 +261,9 @@ namespace PumpDump
                 b.Hang(V(s * 330, -22, -2850));
             }
             foreach (var (x, z, count) in new[] { (-60, -2420, 2), (40, -2420, 3), (140, -2420, 1), (330, -2420, 3), (570, -2420, 2), (-570, -3290, 3), (-470, -3290, 1), (-270, -3290, 2), (0, -3290, 3), (100, -3290, 2) }) b.Containers(x, z, count, Mathf.Abs(x / 10 + count) % 4, false, -Deep);
-            foreach (var (x, z, yaw) in new[] { (230, -2290, 180), (236, -2360, 172), (224, -2440, 187), (232, -2520, 180), (460, -2300, 200), (466, -2420, 175), (-160, -3150, 180), (-150, -3230, 168), (-166, -3320, 184), (-80, -3420, 180), (-370, -3200, 192), (-376, -3300, 180), (200, -3480, 178), (-240, -2700, 150) }) Cargo(x, -Deep, z, yaw);
+            foreach (var (x, z, yaw) in new[] { (-215, -2310, 180), (-150, -2420, 176), (230, -2290, 180), (236, -2360, 172), (224, -2440, 187), (232, -2520, 180), (460, -2300, 200), (466, -2420, 175), (-160, -3150, 180), (-150, -3230, 168), (-166, -3320, 184), (-80, -3420, 180), (-370, -3200, 192), (-376, -3300, 180), (200, -3480, 178), (-240, -2700, 150) }) Cargo(x, -Deep, z, yaw);
+            // Where you were put, and not where you stayed.
+            b.Thing("CrateOne", V(Passage.Crate.x, -Deep, -Passage.Crate.z), new(84, 128, 84));
             foreach (var s in new[] { -1, 1 }) b.Pillar(s * 130, 0, HoldFrom + 40, 200);
             b.Trim(V(-140, 200, HoldFrom + 46), V(140, 212, HoldFrom + 34), Surface.Plates, Surface.Plates);
             b.Model("SignHold", V(0, 200, HoldFrom + 40), 180, 1.2f);
@@ -524,7 +477,7 @@ namespace PumpDump
                 b.Box(V(-wide, bridge + low, front), V(wide, bridge + high, front - wall), Surface.Cabin, Surface.Hull, false);
                 foreach (var s in new[] { -1, 1 }) b.Box(V(s * wide, bridge + low, front), V(s * (wide - wall), bridge + high, bridgeEnd), Surface.Cabin, Surface.Hull, false);
             }
-            for (var x = -wide; x <= wide - 20; x += 122) b.Box(V(x, bridge + 42, front), V(x + 10, bridge + 128, front - wall), Surface.Cabin, Surface.Cabin, false);
+            for (var x = -wide; x <= wide - 10; x += 111) b.Box(V(x, bridge + 42, front), V(x + 10, bridge + 128, front - wall), Surface.Cabin, Surface.Cabin, false);
             foreach (var s in new[] { -1, 1 })
                 for (var z = front; z > bridgeEnd; z -= 112) b.Box(V(s * wide, bridge + 42, z), V(s * (wide - wall), bridge + 128, z - 10), Surface.Cabin, Surface.Cabin, false);
             Wall(bridgeEnd, bridge, 156, (-440, -340), (-60, 60), (340, 440));
@@ -532,12 +485,12 @@ namespace PumpDump
             b.Trim(V(-wide - 44, bridge + 150, front + 44), V(wide + 44, bridge + 160, front + 38), Surface.Hull, Surface.Hull);
             b.Thing("Console", V(0, bridge, front - 44), new(300, 46, 32));
             foreach (var s in new[] { -1, 1 }) b.Thing("Aerial", V(s * 420, bridge + 170, -5760), new(20, 130, 20), 30);
-            b.Solid(V(-22, bridge, Helm.z + 24), V(22, bridge + 70, Helm.z - 24));
+            b.Solid(V(-22, bridge, Helm.z + 24), V(22, bridge + 60, Helm.z - 24));
 
             // The deck behind it, with one lifeboat too few.
             b.Model("Funnel", V(170, bridge, -6330), 180);
             b.Solid(V(75, bridge, -6210), V(265, bridge + 300, -6450), true);
-            b.Model("Lifeboat", V(wide + 6, bridge, -6240));
+            // The last of her lifeboats is Passage's business.
             b.Model("Davits", V(-wide - 6, bridge, -6240), 180);
             foreach (var s in new[] { -1, 1 })
             {

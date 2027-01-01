@@ -57,6 +57,9 @@ namespace PumpDump
         float untilFlash = 5, sinceFlash = 9, untilThunder = -1, owed, untilWave, rumble;
         /// How far she's been knocked over, and how fast.
         float knock, knocking;
+        /// How far over she's being steered, and how far over she is altogether.
+        public float Heel { get; set; }
+        public float Lean { get; private set; }
 
         public static void Begin(Mood mood)
         {
@@ -179,7 +182,8 @@ namespace PumpDump
             knocking += (-10 * knock - 2.4f * knocking) * dt;
             knock += knocking * dt;
             var t = Time.time;
-            var lean = 1.5f * Mathf.Sin(t * 0.62f) + 0.6f * Mathf.Sin(t * 1.07f + 1) + knock;
+            var lean = 1.5f * Mathf.Sin(t * 0.62f) + 0.6f * Mathf.Sin(t * 1.07f + 1) + knock + Heel;
+            Lean = lean;
             sea.rotation = Quaternion.Euler(0.5f * Mathf.Sin(t * 0.5f), 0, lean);
             // Leaning is measured across the ship, so looking along her it tips you and looking over the side it doesn't.
             Game.I.Player.Sway = lean * 0.8f * Mathf.Cos(Game.I.Player.Yaw) * Settings.Shake.Value;

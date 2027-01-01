@@ -9,7 +9,7 @@ namespace PumpDump
     public class Run
     {
         /// Goes up when a level's laid out afresh, and where you'd got to in the old one is nowhere any more.
-        const int Now = 4;
+        const int Now = 5;
         public int version = Now;
         public int level, tier;
         public Perk perk;

@@ -802,6 +802,29 @@ namespace PumpDump
             Assert.LessOrEqual(Levels.All[3].stops.Length * 2, 31, "they're kept as bits, twice over");
         }
 
+        /// You're unpacked with room to stand, everything there is to read can be got near, and the wheel goes round smoothly with a hand on it.
+        [Test]
+        public void The_ship_can_be_read_woken_and_turned_round()
+        {
+            var level = Levels.All[4];
+            Build(4);
+            Physics.SyncTransforms();
+            var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            Holes(new() { level.spawn }, new Portal[0], been);
+            foreach (var clue in Passage.Words) Assert.IsTrue(been.Keys.Any(c => Vector3.Distance(new(c.x * Across, c.y * Up + 60, c.z * Across), clue.at) < 110), clue.title);
+            Assert.IsTrue(been.Keys.Any(c => c.y * Up < -380 && Movement.Flat(new Vector3(c.x * Across, 0, c.z * Across) - Passage.Heart).magnitude < 300), "no getting near her");
+            foreach (var prop in new[] { "CrateOne", "CrateLid", "Helm", "HelmWheel", "HelmHand", "Lifeboat", "Launch", "Davits", "Dangling" }) Assert.IsTrue(Kit.I.Prop(prop), prop);
+            Assert.AreEqual(Passage.Last.to, level.locks[0].first, "the ones she wakes are the last before the ambushes");
+            Assert.LessOrEqual(level.stops.Length * 2, 31, "they're kept as bits, twice over");
+            for (var t = 0f; t < 15; t += 0.02f)
+            {
+                Assert.LessOrEqual(Passage.Spun(t), Passage.Spun(t + 0.02f) + 1e-3f, $"the wheel goes back at {t}");
+                var hands = new[] { Passage.Hold(0, t), Passage.Hold(1, t) };
+                if (t > 1) Assert.Less(Mathf.Min(hands[0].off, hands[1].off), 0.05f, $"nobody has the wheel at {t}");
+                for (var i = 0; i < 2; i++) Assert.Less(Mathf.Abs(Passage.Hold(i, t + 0.02f).round - hands[i].round), 14, $"hand {i} jumps at {t}");
+            }
+        }
+
         /// From behind you can get right up to them; in front you can't.
         [Test]
         public void They_see_what_is_in_front_of_them()

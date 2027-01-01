@@ -109,8 +109,8 @@ def rod_(points, size, mat):
     return tube([r[1:] for r in rows], [size] * len(rows), mat, up=(0, 0, 1), exact=10)
 
 
-def lifeboat():
-    """260 long (z) on two arms, 170 high, slung out over +x. Seats forty. Forty what, it doesn't say."""
+def boat():
+    """260 long (z), as it hangs on its arms: see lifeboat()."""
     n, rings = 18, []
     for k in range(15):
         u = k / 14 * 2 - 1
@@ -124,9 +124,22 @@ def lifeboat():
     for s in (-1, 1):  # a rubbing strake, and the line to hang on to
         parts.append(panel(tube([(62 + s * (34 * (1 - abs(u) ** 2.6) ** 0.7 + 1.6), 72 + 9 * u * u, u * 128) for u in np.linspace(-0.99, 0.99, 24)], [(1.8, 2.6)] * 24, "wood", exact=8), 60))
         parts.append(cable([(62 + s * (34 * (1 - abs(u) ** 2.6) ** 0.7 + 1.5), 64 + 9 * u * u - (5 if k % 2 else 0), u * 128) for k, u in enumerate(np.linspace(-0.92, 0.92, 15))], 0.8, "rope", 0.34, 5))
-    parts += [q for z in (-88, 88) for q in davit(z)] + [rod((62, 142, z), (62, 92, z), 0.9, "steel", 6) for z in (-88, 88)] + [disc((60, 96, z), (64, 96, z), [(0, 6), (4, 6)], "darksteel", 12) for z in (-88, 88)]
-    parts += [rod((0, 24, -88), (0, 24, 88), 2, "enamel", 8)]
-    finish(parts, "Lifeboat", 1024, 0.9, 10, (1, 0.35, 0.6), [right(lines(text("GOOD MORROW", 30), text("40 PERSONS OR 60 RETURNS", 20), gap=0.5), (100, 52, 0), 84, INK, depth=16, worn=0), drip((-4, 60, 88), 40, 2), drip((4, 50, -88), 40, 2)], 1.4)
+    return parts + [disc((60, 96, z), (64, 96, z), [(0, 6), (4, 6)], "darksteel", 12) for z in (-88, 88)]
+
+
+def launch():
+    """The boat and nothing else, for when somebody goes in it."""
+    afloat(boat(), "Launch")
+
+
+def lifeboat():
+    """On two arms, 170 high, slung out over +x. Seats forty. Forty what, it doesn't say."""
+    parts = boat() + [q for z in (-88, 88) for q in davit(z)] + [rod((62, 142, z), (62, 92, z), 0.9, "steel", 6) for z in (-88, 88)]
+    afloat(parts + [rod((0, 24, -88), (0, 24, 88), 2, "enamel", 8)], "Lifeboat")
+
+
+def afloat(parts, name):
+    finish(parts, name, 1024, 0.9, 10, (1, 0.35, 0.6), [right(lines(text("GOOD MORROW", 30), text("40 PERSONS OR 60 RETURNS", 20), gap=0.5), (100, 52, 0), 84, INK, depth=16, worn=0), drip((-4, 60, 88), 40, 2), drip((4, 50, -88), 40, 2)], 1.4)
 
 
 def davits():
@@ -154,17 +167,31 @@ def wheel(at, r):
     return parts
 
 
+def smaller(parts, by=0.8):
+    """You have to be able to see over it."""
+    for o in parts:
+        for v in o.data.vertices:
+            v.co *= by
+    return parts
+
+
 def helm():
-    """The steering wheel, 62 across, on its stand, with the compass beside it. The hand that was on it is still on it."""
+    """What the steering wheel stands on, with the compass. Its axle's at 40, and sticks out at the front."""
     parts = [box((0, 1.5, 0), (52, 3, 46), "wood", edge=0.8), hull([(x * w, y, z * d - 4) for x in (-1, 1) for z in (-1, 1) for y, w, d in ((3, 15, 13), (10, 11, 10), (44, 9, 8), (52, 11, 10))], "wood", 1), box((0, 53, -4), (26, 3, 24), "brass", edge=0.6), hull([(x * w, y, z * 7 - 5) for x in (-1, 1) for z in (-1, 1) for y, w in ((54, 9), (64, 6))], "wood", 0.8)]
-    parts += [rod((0, 50, -4), (0, 50, 16), 2.6, "brass", 12), *wheel((0, 50, 15), 25)]
+    parts += [rod((0, 50, -4), (0, 50, 12), 2.6, "brass", 12)]
     parts += [disc((0, 64, -5), (0, 73, -5), [(0, 7), (2, 9), (6, 9.4), (9, 8.6)], "brass", 22, (0, 0, 1)), disc((0, 72.8, -5), (0, 74, -5), [(0, 8.2), (1.2, 7)], "glass", 22, (0, 0, 1))]
     parts += [blob((s * 14, 66, -5), 4.6, "paint_red" if s < 0 else "paint_green", 14) for s in (-1, 1)] + [rod((-14, 66, -5), (14, 66, -5), 1.3, "brass", 8)]
-    # Cut through at the wrist, neatly. It would not let go.
-    at = V(-18.2, 68.2, 16)
-    parts += limp_hand(at + V(-1.6, 3.4, 3.6), (0.35, -0.75, -0.42), (0.3, 0.1, -1), 0.9, 1.0, "living")
-    parts += [seep((-1, 62, 3.1), 20, 1.6, (0, 0, 1), 5)]
-    finish(parts, "Helm", 1024, 0.6, 7, (0.5, 0.3, 1), [front(text("GOOD MORROW", 24, 0.4), (0, 53, 8.2), 19, INK, depth=1.4, worn=0)], 0.8)
+    finish(smaller(parts), "Helm", 1024, 0.6, 7, (0.5, 0.3, 1), [front(text("GOOD MORROW", 24, 0.4), (0, 42.4, 6.6), 15, INK, depth=1.4, worn=0)], 0.8)
+
+
+def helm_wheel():
+    """The wheel itself, about its own middle, so it can be turned."""
+    finish(smaller(wheel((0, 0, 0), 25)), "HelmWheel", 1024, 0.6, 7, (0.5, 0.3, 1), [], 0.8)
+
+
+def helm_hand():
+    """Cut through at the wrist, neatly. It would not let go. Where it was on the wheel, about the wheel's middle."""
+    finish(smaller(limp_hand(V(-19.8, 21.6, 4.6), (0.35, -0.75, -0.42), (0.3, 0.1, -1), 0.9, 1.0, "living")), "HelmHand", 512, 0.6, 7, (0.5, 0.3, 1), [], 0.8)
 
 
 def console():
@@ -243,6 +270,6 @@ def nameplate():
 
 
 ALL = {
-    "windlass": windlass, "bitts": bitts, "cowl": cowl, "foremast": foremast, "lifeboat": lifeboat, "davits": davits, "helm": helm, "console": console, "funnel": funnel, "gangway": gangway,
+    "windlass": windlass, "bitts": bitts, "cowl": cowl, "foremast": foremast, "lifeboat": lifeboat, "launch": launch, "davits": davits, "helm": helm, "helm_wheel": helm_wheel, "helm_hand": helm_hand, "console": console, "funnel": funnel, "gangway": gangway,
     "lifebuoy": lifebuoy, "nameplate": nameplate, **{f"sign_{w.split()[0].lower()}": (lambda w=w: hanging(w, "Sign" + w.split()[0].title())) for w in ("BRIDGE", "HOLD")},
 }

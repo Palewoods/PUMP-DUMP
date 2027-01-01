@@ -131,7 +131,7 @@ The demo was six places. The full game has the same six, each of them because of
 | City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
 | Tower | To finish it | As it is | The helicopter |
 
-Built so far: the Forest, the Suburbs and the Yard. The other chapters below are still as the demo has them.
+Built so far: the Forest, the Suburbs, the Yard and the Ship. The other chapters below are still as the demo has them.
 
 ## Level 1: The Forest
 
@@ -203,22 +203,26 @@ it. They're on shift.
 
 ## Level 4: The Ship
 
-The *Good Morrow, Out of Reach*: Morrow Freight's container ship, in the worst storm of the year, with you on it and not on
-the manifest. You start at the bow and the wheel is at the other end. Between the two: stacks of containers with lanes
-through them, an open hold with dozens of people strapped upright in it that the crew have been told not to count, the
-ship's crane, the engine room, and the crew's quarters. The crew are sailors and deckhands, wet, underpaid and only just told what the cargo is.
+The *Good Morrow, Out of Reach*: Morrow Freight's container ship, in the worst storm of the year. Lester's been put at the
+bottom of the hold with forty people strapped upright, and he makes forty-one, which the first mate has noticed. He kicks the
+lid off. Tom Morrow's at the top of the ship, so it's up through her to him.
 
-The deck is shut off amidships, so the way aft is down a hatch and through the engine room. The engine is a heart, thirty
-feet high, clamped into a cradle and plumbed in. It's the first one that took. The crew are told not to excite it.
+The way aft is shut and wants the mate's hand. He'd counted twice and gone forward to the bow for some air. With that it's
+back past the hold, under the crane, and down a hatch, because the deck's shut off amidships. The engine is a heart, thirty feet
+high, clamped into a cradle and plumbed in. It's the first one that took. She keeps time with whoever's nearest, so the crew
+are told to stay calm round her. **The ship's doctor** and colleagues look after her, with patients under canvas on the
+tables. They're the company's medical staff: kind, brisk, and entirely sincere. Get stuck with one of their needles and
+something's left clamped round your heart, so it only fills to three quarters, and with a second doctor's, to half. Killing
+the doctor who did it is how you're discharged. One of them has the helmsman's eye, which opens the crew's house.
 
-**The ship's doctor** and three colleagues look after it, with patients under canvas on the tables. They're the company's
-medical staff: kind, brisk, and entirely sincere. Get stuck with one of their needles and something's left clamped
-round your heart, so it only fills to three quarters, and with a second doctor's, to half. Killing the doctor who did it is how you're discharged.
+Tom's on the top deck of it, in the last lifeboat. There's only the one seat; he did look. He's going back to the office, and
+that's in the city. So the ship's going back to the city. But she's only idling, and won't come round, so it's down to the
+engine room again, to stand beside her and squeeze your own heart until hers is going as fast, with everybody who can hear it
+coming to stop you. Then the wheel. Somebody's hand is still on it. Round she comes, with the whole city swinging into the
+windows, and Tom's on the loudspeaker from the pier, asking why he can see his ship.
 
 Lightning first, then the thunder, and with every clap the ship is knocked sideways: everybody aboard is thrown, you
-included, and nobody shoots straight. Tom Morrow is on the loudspeakers throughout, reading out reminders. There is one
-lifeboat. There was one lifeboat: the other's hooks are empty, under a sign that says RESERVED FOR MR T. MORROW.
-Nobody is at the wheel when you get there, though somebody's hand still is.
+included, and nobody shoots straight.
 
 ## Level 5: The City
 
