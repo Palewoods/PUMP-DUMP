@@ -1,6 +1,7 @@
 """The picture on the front: his hand coming up out of a grave with his heart in it, and a headstone that says whose he is.
 The arm and the trees are the game's own models; the stone and the ground are made here.
-blender -b -P blender/cover.py -- <out.png> [share of full size, 1]
+blender -b -P blender/cover.py -- <out.png> [share of full size, 1] [page]
+With `page` it's the graveyard without him, wide, to go behind the text of the page.
 Then tools/cover.py puts the name on it."""
 import math
 import os
@@ -19,6 +20,7 @@ from glyphs import glyph  # noqa: E402
 MODELS = os.path.join(ROOT, "unity", "Assets", "Models")
 args = sys.argv[sys.argv.index("--") + 1:]
 OUT, SHARE = args[0], float(args[1]) if len(args) > 1 else 1
+PAGE = "page" in args
 FOG = (0.012, 0.045, 0.055)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -154,7 +156,7 @@ for text, unit, weight, top, gap in (("PROPERTY OF", 1.75, 0.45, 5.6, 1), ("MORR
         y = int(top * FINE)
         words[y:y + l.shape[0], at:at + l.shape[1]] = np.maximum(words[y:y + l.shape[0], at:at + l.shape[1]], l)
         at += l.shape[1] + gap
-words = words[::-1] > 0.5
+words = words[::-1] > (2 if PAGE else 0.5)
 
 
 def stone(i, j):
@@ -193,7 +195,7 @@ def headstone(place, skin):
 def hill(x, y):
     """How high the ground is: turned earth all over the grave, heaped up round the hole."""
     r = math.hypot(x - HOLE.x, (y - HOLE.y) * 1.1)
-    heap = 2.9 * math.exp(-((r - 4.3) / 2.1) ** 2) - 5 * math.exp(-(r / 2.1) ** 4)
+    heap = 0 if PAGE else 2.9 * math.exp(-((r - 4.3) / 2.1) ** 2) - 5 * math.exp(-(r / 2.1) ** 4)
     return heap + 0.9 * rough(x, y, 9) + 0.55 * rough(x, y, 2.6, 1) * (1 + 1.6 * math.exp(-(r / 8) ** 2))
 
 
@@ -204,7 +206,7 @@ def earth(i, j):
     x, y = (i / GROUND - 0.5) * SPAN, (j / GROUND - 0.2) * SPAN
     r = math.hypot(x - HOLE.x + 1.5, (y - HOLE.y) * 0.75) + 4 * rough(x, y, 3, 5)
     k = 0.75 + 0.5 * rough(x, y, 1.1, 6) + 0.35 * rough(x, y, 5, 7) + rng.choice((-0.34, -0.1, 0, 0, 0.1, 0.4))
-    return np.array((0.2, 0.125, 0.075) if r < 11 else (0.1, 0.16, 0.085)) * k
+    return np.array((0.2, 0.125, 0.075) if r < 11 and not PAGE else (0.1, 0.16, 0.085)) * k
 
 
 paint("Earth", GROUND, GROUND, earth)
@@ -231,11 +233,11 @@ def clod(at, size):
 
 
 rng.seed(int(num("SEED", "3")[0]))
-for _ in range(75):  # the earth he's shoved out of the way, biggest nearest the hole
+for _ in range(0 if PAGE else 75):  # the earth he's shoved out of the way, biggest nearest the hole
     r, t = 2.6 + abs(rng.gauss(0, 3.2)), rng.uniform(0, math.tau)
     x, y = HOLE.x + r * math.cos(t), HOLE.y + r * math.sin(t)
     clod((x, y, hill(x, y) + 0.1), max(0.22, rng.uniform(0.5, 1.5) * (1.15 - r / 11)))
-for _ in range(16):  # and some that hasn't landed
+for _ in range(0 if PAGE else 16):  # and some that hasn't landed
     t, up = rng.uniform(0, math.tau), rng.uniform(4, 11)
     r = 2 + up * rng.uniform(0.2, 0.75)
     clod((max(HOLE.x + r * math.cos(t), 3 + up * 0.15), HOLE.y + r * math.sin(t) * 0.6, up), rng.uniform(0.14, 0.5))
@@ -243,7 +245,7 @@ for _ in range(16):  # and some that hasn't landed
 bm = bmesh.new()  # grass, in tufts, and none where it's been dug
 for _ in range(900):
     x, y = rng.uniform(-45, 50), rng.uniform(-24, 50)
-    if math.hypot(x - HOLE.x + 1.5, (y - HOLE.y) * 0.75) < 10.5 or rough(x, y, 6, 9) < -0.05:
+    if not PAGE and math.hypot(x - HOLE.x + 1.5, (y - HOLE.y) * 0.75) < 10.5 or rough(x, y, 6, 9) < -0.05:
         continue
     for _ in range(4):
         t, tall, wide = rng.uniform(0, math.tau), rng.uniform(0.8, 2.4), rng.uniform(0.12, 0.24)
@@ -252,12 +254,17 @@ for _ in range(900):
         bm.faces.new([bm.verts.new(p) for p in (base - side, base + side, base + lean)])
 shaped("Grass", bm, painted("Earth", fog=(45, 130), tint=(1.5, 1.7, 1.3)), lambda p, n: (0.06 + p.x / SPAN * 0.1, 0.8 + p.y / SPAN * 0.1))
 
-headstone(move(-7.5, 9, 0.2) @ turn("Z", 17) @ turn("Y", -5) @ turn("X", 4), painted("Stone", fog=(60, 400)))
-# Everybody else they own, in rows, like stock.
 paint("Blank", 16, 16, lambda i, j: np.array((0.4, 0.44, 0.42)) * rng.uniform(0.8, 1.1))
-blank = painted("Blank", fog=(38, 105))
+if PAGE:  # near ones, either side of the words
+    near = painted("Stone", fog=(20, 100))
+    for x, y, lean in ((-27, 11, -6), (29, 16, 5), (-44, 30, 4), (47, 32, -7)):
+        headstone(move(x, y, hill(x, y)) @ turn("Z", -x * 0.5) @ turn("Y", lean) @ Matrix.Scale(0.85, 4), near)
+else:
+    headstone(move(-7.5, 9, 0.2) @ turn("Z", 17) @ turn("Y", -5) @ turn("X", 4), painted("Stone", fog=(60, 400)))
+# Everybody else they own, in rows, like stock.
+blank = painted("Stone" if PAGE else "Blank", fog=(38, 105))
 for row in range(3):
-    for i in range(-3, 4):
+    for i in range(-5, 6) if PAGE else range(-3, 4):
         x = i * 24 + 8 + row * 5
         headstone(move(x, 40 + row * 17, hill(x, 40 + row * 17)) @ turn("Z", 17 + rng.uniform(-6, 6)) @ turn("Y", rng.uniform(-7, 7)) @ Matrix.Scale(0.85, 4), blank)
 for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (91, 98, 0.62), (20, 124, 0.4), (-80, 104, 0.6), (92, 100, 0.55)):
@@ -266,12 +273,14 @@ for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (91, 98, 0
     for o in tree.values():
         o.matrix_world = move(x, y, -2) @ turn("Z", rng.uniform(0, 360)) @ size @ o.matrix_world
 
-heart = held("Heart", "HeartHand", None, num("ELBOW", "10,-7.5,-6.5"), num("HAND", "7.6,-10.5,13.5"), *num("HROLL", "125"))
-beating = heart["Heart"]
-beating.data.materials[0] = painted("Heart", tint=(1.7, 0.66, 0.6), fog=(60, 400))
-skin = next(n for n in beating.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-skin.inputs["Emission Color"].default_value, skin.inputs["Emission Strength"].default_value = (1, 0.03, 0.02, 1), 0.05
-AT = beating.matrix_world.translation
+AT = Vector((8, -11, 14))
+if not PAGE:
+    heart = held("Heart", "HeartHand", None, num("ELBOW", "10,-7.5,-6.5"), num("HAND", "7.6,-10.5,13.5"), *num("HROLL", "125"))
+    beating = heart["Heart"]
+    beating.data.materials[0] = painted("Heart", tint=(1.7, 0.66, 0.6), fog=(60, 400))
+    skin = next(n for n in beating.data.materials[0].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    skin.inputs["Emission Color"].default_value, skin.inputs["Emission Strength"].default_value = (1, 0.03, 0.02, 1), 0.05
+    AT = beating.matrix_world.translation
 
 # The moon, painted in squares like everything else.
 size = 64
@@ -304,7 +313,8 @@ next(n for n in world.node_tree.nodes if n.type == "BACKGROUND").inputs[0].defau
 light("AREA", (-26, -30, 26), 15000, (1, 0.72, 0.42), 7, (-5, 6, 10))  # somebody's lantern, for the stone
 light("AREA", (30, 34, 40), 42000, (0.62, 0.95, 0.85), 14, (4, 0, 8))  # the moon, from behind
 light("AREA", (16, -30, 22), 9000, (0.75, 0.95, 0.9), 9, tuple(AT))  # enough from in front to see the hand
-light("POINT", (AT.x - 3.5, AT.y - 2.5, AT.z - 1), 260, (1, 0.12, 0.06), 1)  # and his heart
+if not PAGE:
+    light("POINT", (AT.x - 3.5, AT.y - 2.5, AT.z - 1), 260, (1, 0.12, 0.06), 1)  # and his heart
 
 eye = bpy.data.objects.new("Eye", bpy.data.cameras.new("Eye"))
 scene.collection.objects.link(eye)
@@ -319,5 +329,9 @@ scene.cycles.filter_width, scene.cycles.sample_clamp_indirect = 0.6, 2
 scene.render.threads_mode, scene.render.threads = "FIXED", max(2, (os.cpu_count() or 8) // 2)
 scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 630, 500, int(100 * SHARE)
 scene.view_settings.view_transform = "Standard"
+if PAGE:
+    scene.render.resolution_x, scene.render.resolution_y, eye.data.lens = 640, 360, 24
+    bpy.data.objects["Circle"].location = (455, 900, 290)
+    bpy.data.objects["Circle"].scale = (0.62,) * 3
 scene.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
