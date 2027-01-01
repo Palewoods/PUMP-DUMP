@@ -50,7 +50,7 @@ def painted(name, glow=None, fog=(70, 620), tint=(1, 1, 1)):
     if name == "Earth":  # dry, or the moon washes it out
         skin.inputs["Roughness"].default_value, skin.inputs["Specular IOR Level"].default_value = 1, 0
     air.inputs[0].default_value = (*FOG, 1)
-    along.inputs["From Min"].default_value, along.inputs["From Max"].default_value = fog
+    along.inputs["From Min"].default_value, along.inputs["From Max"].default_value = [d + 36 * PAGE for d in fog]  # it's seen from further off
     links.new(far.outputs["View Distance"], along.inputs["Value"])
     links.new(along.outputs[0], mix.inputs[0])
     links.new(skin.outputs[0], mix.inputs[1])
@@ -212,8 +212,8 @@ def earth(i, j):
 paint("Earth", GROUND, GROUND, earth)
 bm = bmesh.new()
 # Close squares near him, wide ones behind.
-across = [x for x in np.concatenate([np.linspace(-65, -14, 18, endpoint=False), np.linspace(-14, 24, 48, endpoint=False), np.linspace(24, 65, 14)])]
-deep = [y for y in np.concatenate([np.linspace(-26, 12, 48, endpoint=False), np.linspace(12, 104, 30)])]
+across = np.linspace(-210, 210, 150) if PAGE else [x for x in np.concatenate([np.linspace(-65, -14, 18, endpoint=False), np.linspace(-14, 24, 48, endpoint=False), np.linspace(24, 65, 14)])]
+deep = np.linspace(-64, 110, 110) if PAGE else [y for y in np.concatenate([np.linspace(-26, 12, 48, endpoint=False), np.linspace(12, 104, 30)])]
 grid = [[bm.verts.new((x + rng.uniform(-0.2, 0.2), y + rng.uniform(-0.2, 0.2), hill(x, y))) for x in across] for y in deep]
 for j in range(len(deep) - 1):
     for i in range(len(across) - 1):
@@ -243,8 +243,8 @@ for _ in range(0 if PAGE else 16):  # and some that hasn't landed
     clod((max(HOLE.x + r * math.cos(t), 3 + up * 0.15), HOLE.y + r * math.sin(t) * 0.6, up), rng.uniform(0.14, 0.5))
 
 bm = bmesh.new()  # grass, in tufts, and none where it's been dug
-for _ in range(900):
-    x, y = rng.uniform(-45, 50), rng.uniform(-24, 50)
+for _ in range(5200 if PAGE else 900):
+    x, y = (rng.uniform(-120, 120), rng.uniform(-50, 50)) if PAGE else (rng.uniform(-45, 50), rng.uniform(-24, 50))
     if not PAGE and math.hypot(x - HOLE.x + 1.5, (y - HOLE.y) * 0.75) < 10.5 or rough(x, y, 6, 9) < -0.05:
         continue
     for _ in range(4):
@@ -257,17 +257,17 @@ shaped("Grass", bm, painted("Earth", fog=(45, 130), tint=(1.5, 1.7, 1.3)), lambd
 paint("Blank", 16, 16, lambda i, j: np.array((0.4, 0.44, 0.42)) * rng.uniform(0.8, 1.1))
 if PAGE:  # near ones, either side of the words
     near = painted("Stone", fog=(20, 100))
-    for x, y, lean in ((-27, 11, -6), (29, 16, 5), (-44, 30, 4), (47, 32, -7)):
-        headstone(move(x, y, hill(x, y)) @ turn("Z", -x * 0.5) @ turn("Y", lean) @ Matrix.Scale(0.85, 4), near)
+    for x, y, lean in ((-27, 11, -6), (29, 16, 5), (-44, 30, 4), (47, 32, -7), (-58, 13, 5), (63, 10, -4), (-82, 26, -5), (86, 28, 6)):
+        headstone(move(x, y, hill(x, y)) @ turn("Z", -x * 0.35) @ turn("Y", lean) @ Matrix.Scale(0.85, 4), near)
 else:
     headstone(move(-7.5, 9, 0.2) @ turn("Z", 17) @ turn("Y", -5) @ turn("X", 4), painted("Stone", fog=(60, 400)))
 # Everybody else they own, in rows, like stock.
 blank = painted("Stone" if PAGE else "Blank", fog=(38, 105))
 for row in range(3):
-    for i in range(-5, 6) if PAGE else range(-3, 4):
+    for i in range(-8, 9) if PAGE else range(-3, 4):
         x = i * 24 + 8 + row * 5
         headstone(move(x, 40 + row * 17, hill(x, 40 + row * 17)) @ turn("Z", 17 + rng.uniform(-6, 6)) @ turn("Y", rng.uniform(-7, 7)) @ Matrix.Scale(0.85, 4), blank)
-for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (91, 98, 0.62), (20, 124, 0.4), (-80, 104, 0.6), (92, 100, 0.55)):
+for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (91, 98, 0.62), (20, 124, 0.4), (-80, 104, 0.6), (92, 100, 0.55), *(((-128, 100, 0.6), (-106, 112, 0.5), (-150, 106, 0.66), (122, 106, 0.64), (144, 100, 0.5), (108, 116, 0.45)) if PAGE else ())):
     tree = bring("Pine", fog=(30, 118))
     size = Matrix.Scale(tall * 62 / max(o.dimensions.z for o in tree.values()), 4)
     for o in tree.values():
@@ -329,9 +329,11 @@ scene.cycles.filter_width, scene.cycles.sample_clamp_indirect = 0.6, 2
 scene.render.threads_mode, scene.render.threads = "FIXED", max(2, (os.cpu_count() or 8) // 2)
 scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 630, 500, int(100 * SHARE)
 scene.view_settings.view_transform = "Standard"
-if PAGE:
-    scene.render.resolution_x, scene.render.resolution_y, eye.data.lens = 640, 360, 24
-    bpy.data.objects["Circle"].location = (455, 900, 290)
-    bpy.data.objects["Circle"].scale = (0.62,) * 3
+if PAGE:  # the middle of it's for a screen 1920 wide, and the rest for wider ones
+    scene.render.resolution_x, scene.render.resolution_y = 1280, 720
+    eye.location, eye.rotation_euler, eye.data.lens, eye.data.shift_y = (0, -70, 6.5), (math.pi / 2, 0, 0), 21.6, -70 / 1280
+    bpy.data.objects["Circle"].location, bpy.data.objects["Circle"].scale = (262, 900, 222), (0.335,) * 3
+    for x in (-72, 72):
+        light("AREA", (x, -40, 30), 22000, (1, 0.78, 0.5) if x < 0 else (0.7, 0.95, 0.9), 9, (x, 15, 8))
 scene.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
