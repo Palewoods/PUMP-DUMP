@@ -9,15 +9,15 @@ WIDE, TALL, PIXEL = 630, 500, 2
 
 art = Image.open(sys.argv[1]).convert("RGB").resize((WIDE // PIXEL, TALL // PIXEL), Image.BOX)
 shade = Image.new("L", art.size)
-shade.putdata([int(255 * min(1, max(0, (y / art.height - 0.55) / 0.4)) ** 1.2 * 0.85) for y in range(art.height) for _ in range(art.width)])
-art.paste((9, 2, 4), mask=shade)
+shade.putdata([int(255 * min(1, max(0, (0.42 - y / art.height) / 0.42)) * 0.8) for y in range(art.height) for _ in range(art.width)])
+art.paste((2, 6, 9), mask=shade)
 art = art.resize((WIDE, TALL), Image.NEAREST).convert("RGBA")
 
 logo = Image.open(os.path.join(ROOT, "unity", "Assets", "Interface", "Logo.png")).convert("RGBA")
 logo = logo.crop(logo.getbbox())
 tall = round(logo.height * 596 / logo.width)
 logo = logo.resize((logo.width * 4, logo.height * 4), Image.NEAREST).resize((596, tall), Image.LANCZOS)
-at = ((WIDE - 596) // 2, TALL - tall - 8)
+at = ((WIDE - 596) // 2, 8)
 under = Image.new("RGBA", art.size)
 under.paste((0, 0, 0, 255), (at[0], at[1] + 4), logo.getchannel("A"))
 for blur in (12, 4):
