@@ -515,12 +515,14 @@ def soaked(seed, size=(150, 110), spots=()):
 
 # Where each gun points, and ends unless it's a short or a long one. Hunter.cs has the real ends, printed below as MUZZLE:
 # the slug and its light start there.
-MUZZLE = {"robe": (0.5, 56, 38), "grill": (3.5, 47, 36), "nightie": (0.5, 53, 38), "hoa": (0.5, 56, 42), "butcher": (3.5, 48, 38), "soldier": (0.5, 56, 42), "docker": (0.5, 58, 41), "fisher": (0.5, 55, 42)}
+MUZZLE = {"robe": (0.5, 56, 38), "grill": (3.5, 47, 36), "nightie": (0.5, 53, 38), "hoa": (0.5, 56, 42), "butcher": (3.5, 48, 38), "soldier": (0.5, 56, 42), "docker": (0.5, 58, 41), "fisher": (0.5, 55, 42), "fork": (2.5, 52, 42), "gaff": (2.5, 53, 40)}
 
 
 # How long the ones are that end short of that, and where on each his right hand goes, if not at the usual place.
 LONG = {"butcher": 30.5}
-GRIP = {"hoa": (10.9, -3.4), "nightie": (10.6, -2.0)}
+GRIP = {"hoa": (10.9, -3.4), "nightie": (10.6, -2.0), "fork": (10.6, -1.9), "gaff": (10.6, -1.9)}
+# The sights of whoever brings the gun up to his eye, and doesn't fold himself down to it. The old couple do.
+RAISED = {"soldier": 2.15, "docker": 1.5, "fisher": 1.5, "hoa": 2.7}
 
 
 def gunstock(mat="wood", comb=0.9, toe=-4.6, plate="rubber"):
@@ -530,10 +532,10 @@ def gunstock(mat="wood", comb=0.9, toe=-4.6, plate="rubber"):
             flat([(1.8, comb + 0.05, 0.3), (0.9, comb + 0.05, 0.3), (0.9, toe - 0.05, 0.3), (1.8, toe - 0.05, 0.3)], -0.94, 0.94, plate, 0.2)]
 
 
-def firearm(kind, butt):
-    """Each hunter's own gun, from his shoulder to its muzzle. All of them are real ones from between 1950 and 1980, each
+def firearm(kind, butt, rise=0.0):
+    """Each hunter's own gun, from his shoulder (`rise` higher than it's usually held) to its muzzle. All of them are real ones from between 1950 and 1980, each
     with one thing done to it by whoever owns it."""
-    a, b = V(*butt), V(*MUZZLE[kind])
+    a, b = V(*butt) + V(0, rise, 0), V(*MUZZLE[kind]) + V(0, rise, 0)
     along = (b - a).normalized()
     side, up = frame(along)
     p = lambda z, y=0.0, x=0.0: a + along * z + up * y + side * x
@@ -544,6 +546,16 @@ def firearm(kind, butt):
     bow = lambda z0, z1, low, mat="blued": panel(tube([(0, -1.3, z0), (0, low + 0.5, z0 + 0.15), (0, low, z0 + 0.9), (0, low, z1 - 0.9), (0, low + 0.5, z1 - 0.1), (0, -1.3, z1)], [(0.34, 0.13)] * 6, mat, up=(1, 0, 0), exact=6), 60)
     finger = trigger(-1.3, 14.4, 1.1, "blued")
     post = lambda z, h, mat="blued": flat([(z - 0.5, y), (z - 0.2, h, 0.05), (z + 0.2, h, 0.05), (z + 0.3, y)], -0.12, 0.12, mat, 0.03)
+    if kind in ("fork", "gaff"):
+        # No gun at all: a pole with something on the end, for whoever does their work up close.
+        pole = lambda z0, z1, r: turned((0, -1.5, z0), (0, -1.5, z1), [(0, r * 0.8), (0.3, r), (z1 - z0 - 0.3, r), (z1 - z0, r * 0.8)], "wood", 12)
+        if kind == "fork":  # what the barbecue came with, for turning a whole pig
+            parts = [pole(1, 27, 0.72), turned((0, -1.5, 26), (0, -1.5, 30), [(0, 0.95), (0.3, 1.0), (3.6, 0.8), (4, 0.5)], "steel", 12), box((0, -1.5, 30.2), (5.6, 0.9, 0.9), "steel", edge=0.15)]
+            parts += [panel(tube([(x, -1.5, 30), (x, -1.4, 37), (x * 0.9, -1.2, 44)], [0.48, 0.42, 0.1], "chrome", exact=6), 50) for x in (-2.5, 2.5)]
+        else:  # for dragging sacks, and whoever's in them
+            parts = [pole(1, 30, 0.8), turned((0, -1.5, 28.5), (0, -1.5, 33), [(0, 1.0), (0.3, 1.1), (4, 0.9), (4.5, 0.6)], "steel", 12)]
+            parts += [panel(tube([(0, -1.5, 32), (0, -1.4, 37), (0, -2.6, 41), (0, -5.6, 42.4), (0, -8.2, 40.4), (0, -8.6, 37.4)], [0.72, 0.7, 0.68, 0.6, 0.46, 0.1], "chrome", up=(1, 0, 0), exact=6), 50)]
+        return [put(o) for o in parts], p, along, side, up, 0
     if kind in ("robe", "grill"):
         # An 870, the pump gun in every hall cupboard. His is held together with parcel tape; the cook's has a cuff of shells.
         parts = gunstock() + [flat([(12.8, 0.7, 0.5), (14.2, 1.3, 0.8), (21.4, 1.3, 0.2), (21.4, -1.45, 0.2), (13.4, -1.45, 0.4), (12.8, -0.9, 0.3)], -0.84, 0.84, "blued", 0.22), flat([(17.0, 0.75, 0.2), (20.4, 0.75, 0.2), (20.4, -0.1, 0.2), (17.0, -0.1, 0.2)], 0.78, 0.9, "steel", 0.04),
@@ -639,27 +651,27 @@ KIND = {
     # The neighbours: dressing gown, apron, nightdress. Then the association's own.
     "robe": dict(stand=(0.35, 3), shape=dict(legs=0.96, torso=1.0, hips=1.02, wide=0.96, lean=14, turn=18, head=1.04, nod=8, tilt=6), top="robe", legs=("pyjama", "slipper", 0.95, "loose"), look=DAD, arm=(3.3, 12.0, 11.5), shoulder=10.4,
                  body=((37.5, 9.2, 7.2, 5.8), (41, 9.6, 8.6, 6.0), (46, 9.9, 8.2, 6.8), (51, 10.2, 6.6, 7.2), (54.5, 10.0, 5.4, 7.0, -0.2), (57, 7.8, 4.4, 6.0, -0.4), (59.5, 5.0, 3.8, 4.8, -0.5))),
-    "grill": dict(stand=(0.4, 5), shape=dict(legs=1.0, torso=1.02, hips=1.0, wide=1.02, lean=7, turn=20, head=1.0, nod=6, tilt=-6), top="polo", legs=("chinos", "boot", 1.04, "loose"), look=COOK, arm=(3.4, 12.0, 11.5), shoulder=11.0,
+    "grill": dict(stand=(0.4, 5), shape=dict(legs=1.0, torso=1.02, hips=1.0, wide=1.02, lean=3, turn=20, head=1.0, nod=3, tilt=-6), top="polo", legs=("chinos", "boot", 1.04, "loose"), look=COOK, arm=(3.4, 12.0, 11.5), shoulder=11.0,
                   body=((37.5, 9.6, 7.2, 6.0), (41, 10.2, 9.2, 6.3), (46, 10.8, 9.2, 7.0), (51, 11.2, 7.4, 7.5), (54.5, 10.8, 6.0, 7.3, -0.2), (57, 8.2, 4.8, 6.2, -0.4), (59.5, 5.2, 4.0, 5, -0.5))),
     "nightie": dict(stand=(0.7, 1), shape=dict(legs=0.92, torso=0.95, hips=0.94, wide=0.86, lean=16, turn=20, head=0.98, nod=8, tilt=8), top="nightie", legs=("nightie", "slipper", 0.78, "loose"), look=MUM, arm=(2.4, 11.6, 11.4), shoulder=9.0,
                     body=((37.5, 8.6, 6.2, 6.0), (41, 7.4, 5.2, 5.0), (46, 7.6, 5.6, 5.4), (50.5, 8.6, 7.2, 6.0), (54.5, 8.8, 5.0, 6.2), (57, 6.8, 4.0, 5.4), (59.5, 4.4, 3.4, 4.2))),
-    "hoa": dict(stand=(0.9, 2), shape=dict(legs=1.04, torso=1.0, hips=0.94, wide=1.0, lean=14, turn=24, head=0.98, nod=10, tilt=10), top="polowhite", legs=("chinos", "boot", 0.94, "tuck"), look=CHAIR, arm=(3.0, 12.6, 12.2), shoulder=10.4,
+    "hoa": dict(stand=(0.6, 2), shape=dict(legs=1.04, torso=1.0, hips=0.94, wide=1.0, lean=4, turn=28, head=0.98, nod=3, tilt=8), top="polowhite", legs=("chinos", "boot", 0.94, "tuck"), look=CHAIR, arm=(3.0, 12.6, 12.2), shoulder=10.4,
                 body=((35.4, 9.3, 6.5, 6.9), (39, 8.4, 5.8, 6.2), (44, 8.6, 5.8, 6.2), (49, 10.2, 6.6, 7.0), (53.5, 10.9, 6.0, 7.0), (56.4, 9.0, 4.8, 6.2), (59, 5.2, 4.0, 4.8))),
     # A barrel on short legs; a wire; a wedge; a question mark.
-    "butcher": dict(stand=(0.5, 6), shape=dict(legs=0.9, torso=1.0, hips=1.06, wide=1.04, lean=9, turn=20, head=1.06, nod=8, tilt=-7), top="moss", legs=("slacks", "boot", 1.16, "loose"), look=BUTCHER, arm=(3.9, 11.5, 11.0), shoulder=11.4,
+    "butcher": dict(stand=(0.45, 6), shape=dict(legs=0.94, torso=1.02, hips=1.06, wide=1.04, lean=3, turn=20, head=1.04, nod=3, tilt=-7), top="moss", legs=("slacks", "boot", 1.16, "loose"), look=BUTCHER, arm=(3.9, 11.5, 11.0), shoulder=11.4,
                     body=((37.5, 11.0, 8.6, 6.2), (41, 12.2, 11.4, 6.6), (46, 12.6, 11.4, 7.4), (51, 12.2, 8.4, 7.8), (54.5, 11.4, 6.4, 7.6, -0.2), (57, 8.4, 5.0, 6.4, -0.4), (59.5, 5.4, 4.2, 5, -0.5))),
-    "soldier": dict(stand=(1.25, 0), shape=dict(legs=0.97, torso=0.93, hips=0.84, wide=0.9, lean=20, turn=26, head=0.96, nod=14, tilt=12), top="khaki", legs=("khaki", "boot", 0.8, "tuck"), look=SOLDIER, arm=(2.55, 12.0, 12.0), shoulder=9.2,
+    "soldier": dict(stand=(0.65, 0), shape=dict(legs=1.02, torso=0.99, hips=0.84, wide=0.92, lean=5, turn=28, head=0.98, nod=4, tilt=9), top="khaki", legs=("khaki", "boot", 0.8, "tuck"), look=SOLDIER, arm=(2.55, 12.0, 12.0), shoulder=9.2,
                     body=((34, 8.4, 5.2, 5.4), (39, 7.0, 4.4, 4.8), (44, 7.4, 4.8, 5.4), (49, 8.8, 5.4, 6.0), (53.5, 9.6, 5.0, 6.2), (56.4, 7.8, 4.2, 5.6), (59, 4.6, 3.5, 4.2))),
-    "docker": dict(stand=(0.85, 2), shape=dict(legs=1.09, torso=1.05, hips=0.98, wide=1.1, lean=11, turn=24, head=1.0, nod=6, tilt=10), top="peacoat", legs=("slacks", "boot", 0.98, "roll"), look=DOCKER, arm=(3.6, 13.0, 12.5), shoulder=11.4,
+    "docker": dict(stand=(0.6, 2), shape=dict(legs=1.06, torso=1.04, hips=0.98, wide=1.1, lean=4, turn=28, head=1.0, nod=3, tilt=8), top="peacoat", legs=("slacks", "boot", 0.98, "roll"), look=DOCKER, arm=(3.6, 13.0, 12.5), shoulder=11.4,
                    body=((34, 9.0, 5.9, 6.0), (39, 8.2, 5.4, 5.8), (44, 9.2, 6.2, 6.8), (49, 11.2, 7.2, 7.6), (53.5, 12.2, 6.6, 7.6), (56.4, 10.0, 5.2, 6.6), (59, 5.6, 4.2, 5))),
-    "fisher": dict(stand=(0.8, 0), shape=dict(legs=1.0, torso=1.02, hips=0.92, wide=0.92, lean=34, turn=18, head=0.98, nod=12, tilt=10), top="slicker", legs=("peacoat", "rubber", 0.84, "tall"), look=FISHER, arm=(3.0, 12.5, 12.0), shoulder=9.4,
+    "fisher": dict(stand=(0.55, 0), shape=dict(legs=1.02, torso=1.02, hips=0.92, wide=0.94, lean=6, turn=26, head=0.98, nod=4, tilt=8), top="slicker", legs=("peacoat", "rubber", 0.84, "tall"), look=FISHER, arm=(3.0, 12.5, 12.0), shoulder=9.4,
                    body=((37.5, 7.8, 5.4, 5.4), (41, 7.6, 5.4, 5.4), (46, 8.4, 5.2, 6.4), (51, 9.2, 4.8, 7.4), (54.5, 9.4, 4.4, 7.4), (57, 7.4, 4.0, 6.2), (59.5, 4.8, 3.6, 4.8))),
 }
 
 
-def hunter(name, kind, skin, hair):
-    """`kind`: butcher, soldier, docker or fisher. Four builds, four guns, one skeleton."""
-    k = KIND[kind]
+def hunter(name, kind, skin, hair, tool=None, top=None):
+    """`kind`: one of KIND. `tool`: what he has in place of a gun, and `top` what he wears in place of the usual."""
+    k = KIND[kind] if not top else {**KIND[kind], "top": top}
     shape, top = Shape(**k["shape"]), k["top"]
     mat, boots, wide, hem = k["legs"]
     parts = legs(mat, boots, wide, hem=hem)
@@ -668,12 +680,16 @@ def hunter(name, kind, skin, hair):
     parts.append(bind(body, torso_weights))
 
     # The gun goes in the hollow of the shoulder, then his eye goes behind it, then the arms reach for it.
-    hip = kind in ("butcher", "grill")  # he can't be bothered to aim
+    hip = tool or kind in ("butcher", "grill")  # he can't be bothered to aim
     pocket = shape.torso((11.5, 45.5, -1.0) if hip else (4.4, 55.2, 4.0))
-    gun, p, along, side, up, sight = firearm(kind, pocket)
+    rise = 0
+    if kind in RAISED and not tool:
+        natural = shape.neck + shape.face @ (V(1.9, 5.0, 4.4) * shape.big)
+        rise = 0.75 * max(0, natural.y - pocket.y - RAISED[kind])
+    gun, p, along, side, up, sight = firearm(tool or kind, pocket, rise)
     if not hip:
         shape.sight(p(5.4, sight + 0.1))
-    grip, fore = p(*GRIP.get(kind, (10.6, -2.9))), p(22.5, -0.6)
+    grip, fore = p(*GRIP.get(tool or kind, (10.6, -2.9))), p(22.5, -1.5 if tool else -0.6)
     rw, lw = grip - along * 2.8 + side * 2.2 - up * 1.2, fore - along * 1.8 - up * 3.6 - side * 1.2
     thick, upper, lower = k["arm"]
     bare = skin if kind in ("butcher", "grill", "nightie", "hoa") else None
@@ -954,7 +970,8 @@ ALL = {
     "hunter_b": lambda: hunter("HunterB", "soldier", "human_b", "hair_dark"),
     "hunter_c": lambda: hunter("HunterC", "docker", "human_c", "hair_dark"),
     "hunter_d": lambda: hunter("HunterD", "fisher", "human_a", "hair_blond"),
-    "neighbour_a": lambda: hunter("HunterE", "robe", "human_a", "hair_grey"), "neighbour_b": lambda: hunter("HunterF", "grill", "human_a", "hair_brown"),
+    "neighbour_a": lambda: hunter("HunterE", "robe", "human_a", "hair_grey"), "neighbour_b": lambda: hunter("HunterF", "grill", "human_a", "hair_brown", "fork"),
     "neighbour_c": lambda: hunter("HunterG", "nightie", "human_b", "hair_dark"), "association": lambda: hunter("HunterH", "hoa", "human_a", "hair_blond"),
+    "handler": lambda: hunter("Handler", "docker", "human_a", "hair_brown", "gaff", "kapok"),
     "dummy": dummy, "gibs": gibs,
 }

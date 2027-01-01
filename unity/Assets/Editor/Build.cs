@@ -289,7 +289,7 @@ namespace PumpDump.EditorTools
             kit.look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Data + "Look.asset");
             kit.sounds = All<AudioClip>("Assets/Audio", "*.wav");
             kit.music = All<AudioClip>("Assets/Music", "*.ogg");
-            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH"), Model("DevoutA"), Model("DevoutB"), Model("Sailor"), Model("Deckhand"), Model("Medic"), Model("Constable"), Model("Riot"), Model("Inspector"), Model("CommuterA"), Model("CommuterB"), Model("Guard"), Model("Auditor"), Model("Manager") };
+            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH"), Model("DevoutA"), Model("DevoutB"), Model("Sailor"), Model("Deckhand"), Model("Medic"), Model("Constable"), Model("Riot"), Model("Inspector"), Model("CommuterA"), Model("CommuterB"), Model("Guard"), Model("Auditor"), Model("Manager"), Model("Handler"), Model("Stoker") };
             kit.morrow = Model("Morrow");
             kit.thrasher = Model("Thrasher");
             kit.zombie = Model("Zombie");
@@ -297,7 +297,7 @@ namespace PumpDump.EditorTools
             kit.gibs = Model("Gibs");
             kit.rocket = Model("RocketShot");
             kit.bits = Model("Bits");
-            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "HunterE", "HunterF", "HunterG", "HunterH", "DevoutA", "DevoutB", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "Inspector", "CommuterA", "CommuterB", "Guard", "Auditor", "Manager", "Thrasher", "Morrow", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
+            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "HunterE", "HunterF", "HunterG", "HunterH", "DevoutA", "DevoutB", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "Inspector", "CommuterA", "CommuterB", "Guard", "Auditor", "Manager", "Handler", "Stoker", "Thrasher", "Morrow", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
             // A model with poses written beside it is one you hold.
             kit.held = All<TextAsset>("Assets/Models", "*.json").Select(poses => new Kit.HeldAsset { name = poses.name, model = Model(poses.name), poses = poses }).ToArray();
             kit.props = All<GameObject>("Assets/Models", "*.fbx").Where(m => !people.Contains(m.name) && !kit.held.Any(h => h.name == m.name)).ToArray();

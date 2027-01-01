@@ -236,6 +236,8 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: fba9c2639b4b0fb47bfc244a0b354cf9, type: 3}
   - {fileID: 919132149155446097, guid: 1c03f33a3e73e5942a15d7f9581910d0, type: 3}
   - {fileID: 919132149155446097, guid: 0e1caabf970578c4ebe16e8a9f962f26, type: 3}
+  - {fileID: 919132149155446097, guid: 89bd01ad7c946354fa61a2b73c2341cf, type: 3}
+  - {fileID: 919132149155446097, guid: 632eb3e654594524a80fba101d93dbab, type: 3}
   zombie: {fileID: 919132149155446097, guid: f72d59db61408b84d8af323dbb4c4377, type: 3}
   dummy: {fileID: 919132149155446097, guid: 33b25e57410db944eba16f93177bc43e, type: 3}
   gibs: {fileID: 919132149155446097, guid: 6cfd5d366866faf4a943ec7641bb9e0e, type: 3}

@@ -112,7 +112,7 @@ namespace PumpDump
                     new()
                     {
                         piece = Piece.Hand, whose = "THE CATERER", hint = "HE HAS A CABIN BY THE CAMP. YOU CAN SMELL IT", at = V(1040, 0, -5350), gate = V(Trail(-6150), 0, -6157), wide = 190, high = 130,
-                        ambush = new[] { (8, V(740, 0, -5130)), (8, V(740, 0, -5570)), (8, V(660, 0, -5350)), (8, V(980, 0, -5080)), (8, V(980, 0, -5630)), (8, V(480, 0, -5460)) },
+                        ambush = new[] { (8, V(740, 0, -5130)), (8, V(740, 0, -5570)), (8, V(660, 0, -5350)), (9, V(980, 0, -5080)), (8, V(980, 0, -5630)), (8, V(480, 0, -5460)) },
                     },
                 },
                 mood = new Mood
@@ -146,7 +146,7 @@ namespace PumpDump
                     new()
                     {
                         piece = Piece.Eye, whose = "THE TREASURER", hint = "HE'S HAVING A BARBECUE. SOMETHING'S BURNING BEHIND ONE OF THE HOUSES", at = V(1230, 0, Lot(5)), gate = V(0, 0, -7947), wide = 330, high = 150,
-                        ambush = new[] { (7, V(1040, 0, Lot(5) + 340)), (7, V(1040, 0, Lot(5) - 340)), (7, V(420, 0, Lot(5) + 330)), (7, V(420, 0, Lot(5) - 330)), (7, V(-110, 0, Lot(6) + 200)), (7, V(110, 0, Lot(6) - 200)) },
+                        ambush = new[] { (7, V(1040, 0, Lot(5) + 340)), (7, V(1040, 0, Lot(5) - 340)), (5, V(420, 0, Lot(5) + 330)), (5, V(420, 0, Lot(5) - 330)), (7, V(-110, 0, Lot(6) + 200)), (7, V(110, 0, Lot(6) - 200)) },
                     },
                 },
                 mood = new Mood
@@ -172,7 +172,7 @@ namespace PumpDump
                     // Round the basin, some of them fishing.
                     V(-400, 0, -8000), V(700, 0, -8200), V(60, 0, -8750), V(-800, 0, -9300), V(500, 0, -9560), V(1100, 0, -9250), V(900, 0, -9800),
                 },
-                looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2, 2, 3, 2, 2, 3, 2, 3, 2, 3, 2, 2, 3, 2, 2, 3 },
+                looks = new[] { 2, 3, 21, 2, 3, 3, 21, 2, 21, 2, 3, 21, 3, 2, 3, 21, 2, 21, 3, 2, 21, 3, 2, 21, 3, 2, 3, 21, 3, 2, 21, 3, 2, 21, 3 },
                 guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
                 secrets = new[] { ("NailGun", V(-1425, 0, -2150)) },
                 // One in the middle of the footbridge, for everybody to see; one up on the catwalks, at the far end.
@@ -181,12 +181,12 @@ namespace PumpDump
                     new()
                     {
                         piece = Piece.Hand, whose = "THE FOREMAN", hint = "HE WATCHED EVERYTHING FROM THE FOOTBRIDGE. SOME OF HIM STILL DOES", at = V(0, 300, -3900), gate = V(0, 0, -5300), wide = 420, high = 292,
-                        ambush = new[] { (2, V(-900, 300, -3900)), (3, V(960, 300, -3900)), (2, V(-225, 0, -4250)), (2, V(225, 0, -3600)), (2, V(-675, 0, -3500)), (3, V(675, 0, -4650)) },
+                        ambush = new[] { (21, V(-900, 300, -3900)), (3, V(960, 300, -3900)), (21, V(-225, 0, -4250)), (2, V(225, 0, -3600)), (2, V(-675, 0, -3500)), (3, V(675, 0, -4650)) },
                     },
                     new()
                     {
                         piece = Piece.Eye, whose = "THE CHECKER", hint = "HE KEPT AN EYE ON THINGS FROM THE CATWALK. IT'S STILL UP THERE", at = V(1390, 198, -7250), gate = V(0, 0, -7500), wide = 420, high = 292,
-                        ambush = new[] { (2, V(1390, 198, -6300)), (3, V(700, 198, -6500)), (2, V(960, 0, -6900)), (2, V(620, 0, -6900)), (3, V(-250, 0, -7250)), (2, V(250, 0, -6650)) },
+                        ambush = new[] { (21, V(1390, 198, -6300)), (3, V(700, 198, -6500)), (21, V(960, 0, -6900)), (2, V(620, 0, -6900)), (3, V(-250, 0, -7250)), (2, V(250, 0, -6650)) },
                     },
                 },
                 hearts = new[] { V(-1050, -140, -9150) },
@@ -213,7 +213,7 @@ namespace PumpDump
                     V(0, 0, -5600), V(620, 0, -5900), V(0, 0, -6180), V(-260, -420, -7330), V(300, -420, -7760), V(-60, -420, -7900), V(-630, -199, -7450), V(630, -199, -7700), V(430, -420, -7000), V(-430, -420, -8150),
                     V(-200, 0, -8790), V(0, 0, -9500), V(-620, 0, -9450), V(250, 0, -10250), V(-300, 0, -10250),
                 },
-                looks = new[] { 11, 10, 11, 10, 10, 11, 10, 10, 11, 11, 10, 11, 11, 10, 10, 11, 11, 11, 10, 11, 10, 11, 11, 10, 11, 10, 11, 10, 10, 11, 10, 11, 10, 11, 12, 12, 12, 11, 10, 11, 11, 10, 11, 10, 12, 11 },
+                looks = new[] { 11, 10, 22, 10, 10, 11, 10, 10, 22, 11, 10, 22, 11, 10, 10, 22, 11, 22, 10, 11, 10, 22, 11, 10, 22, 10, 11, 10, 10, 22, 10, 11, 10, 22, 12, 12, 12, 11, 10, 22, 11, 10, 22, 10, 12, 11 },
                 guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
                 secrets = new[] { ("Harpoon", V(0, 0, 1290)) },
                 // One at the bottom of the hold; one on the gallery over the engine, where the doctor left it.
@@ -222,12 +222,12 @@ namespace PumpDump
                     new()
                     {
                         piece = Piece.Hand, whose = "THE FIRST MATE", hint = "HE WENT DOWN INTO THE HOLD TO COUNT THEM. HE WAS COUNTED", at = V(560, -360, -3060), gate = V(50, 0, -5357), wide = 150, high = 130,
-                        ambush = new[] { (11, V(60, -360, -2950)), (10, V(-200, 0, -2850)), (10, V(460, 0, -2850)), (11, V(-430, -360, -2900)), (11, V(100, -360, -3580)), (10, V(740, 0, -3500)) },
+                        ambush = new[] { (22, V(60, -360, -2950)), (10, V(-200, 0, -2850)), (10, V(460, 0, -2850)), (11, V(-430, -360, -2900)), (22, V(100, -360, -3580)), (10, V(740, 0, -3500)) },
                     },
                     new()
                     {
                         piece = Piece.Eye, whose = "THE HELMSMAN", hint = "THE DOCTOR HAS IT. ENGINE ROOM, UP ON THE GALLERY", at = V(-630, -199, -7960), gate = V(0, 0, -10507), wide = 120, high = 118,
-                        ambush = new[] { (11, V(-630, -199, -7200)), (10, V(300, -199, -7910)), (11, V(-200, -420, -8200)), (10, V(180, -420, -7850)), (11, V(-200, 0, -8790)), (10, V(620, 0, -9450)), (12, V(250, 0, -9500)) },
+                        ambush = new[] { (22, V(-630, -199, -7200)), (10, V(300, -199, -7910)), (11, V(-200, -420, -8200)), (10, V(180, -420, -7850)), (22, V(-200, 0, -8790)), (10, V(620, 0, -9450)), (12, V(250, 0, -9500)) },
                     },
                 },
                 hearts = new[] { V(790, -420, -8350) },

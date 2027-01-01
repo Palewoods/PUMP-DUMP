@@ -47,6 +47,15 @@ def pump():
     return parts + [moved(muzzle(22, 0.52), by=(0, 0.1, 0))], 22.2
 
 
+def shovel():
+    """Out of the boiler room: a pole worn thin in two places, and a scoop that's been in the fire."""
+    parts = [turned((0, -1.35, -19), (0, -1.35, 9), [(0, 0.5), (0.3, 0.72), (11, 0.62), (20, 0.66), (28, 0.7)], "wood", 12), box((0, -1.35, -19.4), (4.6, 1.1, 1.1), "wood", edge=0.2)]
+    parts += [turned((0, -1.35, 7), (0, -1.35, 12.5), [(0, 0.95), (4, 0.85), (5.5, 0.6)], "darksteel", 12)]
+    parts += [panel(hull([(s * w, y, z) for s in (-1, 1) for w, y, z in ((2.6, -1.6, 11.5), (3.9, -1.5, 14), (3.7, -1.9, 22.5), (2.6, -2.2, 11.5), (3.9, -2.2, 14), (3.7, -2.2, 22.5))], "darksteel", 0.06), 50)]
+    parts += [panel(hull([(s * w, y, z) for w, y, z in ((3.5, -2.0, 13), (4.2, -2.0, 13), (3.5, 0.3, 13.5), (4.3, 0.3, 13.5), (3.4, -2.0, 22), (4.0, -2.0, 22), (3.5, -0.9, 21.5), (4.1, -0.9, 21.5))], "darksteel", 0.06), 50) for s in (-1, 1)]
+    return parts, 22
+
+
 def dart(tuft="kapok"):
     """A flying syringe, pointing down z from its tail: a tuft to steady it, a glass barrel between steel ends, a needle."""
     return [turned((0, 0, 0), (0, 0, 1.3), [(0, 0.42), (0.1, 0.5), (0.9, 0.36), (1.3, 0.22)], tuft, 12), turned((0, 0, 1.2), (0, 0, 1.9), [(0, 0.3), (0.08, 0.42), (0.7, 0.42)], "steel", 16), turned((0, 0, 1.8), (0, 0, 4.4), [(0, 0.37), (2.6, 0.37)], "wet", 16), turned((0, 0, 3.2), (0, 0, 4.4), [(0, 0.38), (1.2, 0.38)], "sheet", 16),
@@ -310,6 +319,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
 ALL = {
     "sailor": lambda: crew("Sailor", Shape(legs=1.0, torso=1.0, wide=1.02, lean=13, turn=30, nod=5, tilt=13), 0.3, "peacoat", 31.5, carbine, None, dict(wide=1.02, old=0.6, hair="beard", seed=14), (1.0, 1)),
     "deckhand": lambda: crew("Deckhand", Shape(legs=0.98, torso=1.03, hips=1.05, wide=1.12, lean=9, turn=12, nod=8, tilt=-4), 0.9, "oilskin", 32.5, pump, ((6.6, 44.8, 7.0), (-0.16, 0.05, 1)), dict(wide=1.12, old=0.7, seed=23), (0.6, 4)),
+    "stoker": lambda: crew("Stoker", Shape(legs=0.97, torso=1.03, hips=1.05, wide=1.16, lean=5, turn=18, nod=4, tilt=-4), 0.7, "livery", 31, shovel, ((6.6, 43.0, 5.0), (-0.3, 0.2, 1)), dict(wide=1.14, old=0.55, hair="beard", seed=61), (0.6, 3)),
     "medic": lambda: crew("Medic", Shape(legs=1.04, torso=1.02, wide=0.96, lean=10, turn=16, nod=9, tilt=-7), 0.1, "whitecoat", 27, syringe, ((6.0, 45.6, 6.6), (-0.14, 0.03, 1)), dict(wide=0.94, old=0.9, hair="hair_grey", seed=31), (0.75, 2),
                           [((1, 47, 7), True, 5.5, 2.3), ((-5, 43, 6), True, 4.0, 2.0), ((3, 32, 8), False, 5.5, 1.9), ((-7, 29, 5), False, 4.0, 1.7), ((6, 52, 4), True, 3.0, 1.6), ((0, 34, -8), False, 4.0, 1.4)]),
 }

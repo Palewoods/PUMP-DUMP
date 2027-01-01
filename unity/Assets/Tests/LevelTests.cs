@@ -381,13 +381,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 22)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 24)] int who)
         {
-            root = Object.Instantiate(who < 21 ? Kit.I.hunters[who] : who == 21 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < 23 ? Kit.I.hunters[who] : who == 23 ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who is >= 15 and < 18 or > 20 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who is 5 or >= 15 and < 18 or > 20 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -681,6 +681,34 @@ namespace PumpDump
             Assert.IsTrue(Hunter.Notices(Vector3.forward, new(1000, 0, 10)), "out of the corner of their eye");
             Assert.IsFalse(Hunter.Notices(Vector3.forward, new(0, 0, -600)));
             Assert.IsTrue(Hunter.Notices(Vector3.forward, new(0, 0, -100)), "breathing down their neck");
+        }
+
+        /// Somebody to run at you and somebody to shoot, everywhere. All of one or the other is a crowd.
+        [Test]
+        public void Every_level_has_some_who_rush_you_and_some_who_keep_away([Values(1, 2, 3, 4, 5)] int index)
+        {
+            var kinds = Levels.All[index].looks.Where(look => look is not (16 or 17)).Select(Hunter.KindOf).ToArray();
+            Assert.That(kinds.Count(k => k == Hunter.Kind.Rush) / (float)kinds.Length, Is.InRange(0.1f, 0.7f), "rush");
+            Assert.That(kinds.Count(k => k == Hunter.Kind.Shoot) / (float)kinds.Length, Is.InRange(0.2f, 0.9f), "keep away");
+        }
+
+        /// They come down where they meant to, by the same movement code as everybody's.
+        [Test]
+        public void A_jump_lands_where_it_was_aimed([Values(130, 340)] float far)
+        {
+            root = new GameObject("Floor") { layer = World.Layer };
+            root.AddComponent<BoxCollider>().size = new(4000, 20, 4000);
+            root.transform.position = Vector3.down * 10;
+            Physics.SyncTransforms();
+            var tuning = ScriptableObject.CreateInstance<MovementTuning>();
+            var state = MovementState.At(Vector3.up * 0.1f);
+            for (var i = 0; i < 10; i++) state = Movement.Step(state, default, tuning, 1f / 60);
+            state.velocity = Hunter.Arc(state.position, new(0, 0, far), 0.5f, tuning.gravity);
+            state.onGround = false;
+            var steps = 0;
+            do state = Movement.Step(state, default, tuning, 1f / 60); while (!state.onGround && ++steps < 120);
+            Assert.That(steps / 60f, Is.InRange(0.4f, 0.6f), "seconds");
+            Assert.AreEqual(far, state.position.z, 20);
         }
 
         const int Across = 32, Up = 32, Climb = 320;
@@ -1054,7 +1082,7 @@ namespace PumpDump
         {
             foreach (var body in Resources.Load<Kit>("Kit").hunters)
             {
-                if (body.name.StartsWith("Commuter")) continue;
+                if (body.name.StartsWith("Commuter") || body.name is "HunterF" or "Handler" or "Stoker") continue; // no gun
                 var skins = body.GetComponentsInChildren<SkinnedMeshRenderer>();
                 var skin = System.Array.FindLast(skins, s => s.name != "Shield");
                 Assert.That(skin.sharedMaterials, Has.Some.Matches<Material>(m => m && m.name.Contains("glow_muzzle")), $"{body.name}: {string.Join(", ", System.Array.ConvertAll(skins, k => $"{k.name} [{string.Join(", ", System.Array.ConvertAll(k.sharedMaterials, m => m ? m.name : "none"))}]"))}");

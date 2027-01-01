@@ -5,8 +5,8 @@ namespace PumpDump
 {
     /// A human with a rifle, out to put the zombie down. They move with the player's own movement code,
     /// slowed down and without the tricks. They stand where they were put, looking one way, until they see you or hear a
-    /// shot. Then each kind has its own way of going about it (see Ways): they walk, stop, and fire slow glowing slugs, the
-    /// muzzle glowing brighter just before each. Lose them and they come to where they last saw you, and no further. Hit one
+    /// shot. Then each kind has its own way of going about it (see Ways). Those with guns keep their distance and fire slow
+    /// glowing slugs, the muzzle glowing brighter just before each; those without run at you, a few at a time, and jump. Lose them and they come to where they last saw you, and no further. Hit one
     /// of them with another's slug and they'll have that out first.
     public class Hunter : Target
     {
@@ -27,21 +27,48 @@ namespace PumpDump
         /// How long they're cross with each other for, and what one's slug does to another.
         const float Feud = 7, Cross = 2;
 
-        /// How each of them goes about it, by look: what they can take; how fast they walk; how near they like to get; how far
-        /// they'll leave their post (0: as far as it takes); and how likely a solid hit is to stop them.
-        static readonly (float health, float pace, float near, float leash, float wince)[] Ways =
+        /// The ones with something sharp run at you and jump the last of it. The ones with guns keep away and would rather you
+        /// did. And a few do both: shoot for a while, lose patience, and come and hit you with the thing.
+        public enum Kind { Rush, Shoot, Both }
+
+        /// How each of them goes about it, by look: what they can take; how fast they go; which kind they are; how far off they like
+        /// to be; how far they'll leave their post (0: as far as it takes); and how likely a solid hit is to stop them.
+        static readonly (float health, float pace, Kind kind, float near, float leash, float wince)[] Ways =
         {
-            // Butcher and docker walk straight at you; the soldier and the fisherman have found a good spot.
-            (100, 0.9f, 260, 0, 0.5f), (90, 0.8f, 900, 400, 0.6f), (100, 0.85f, 280, 0, 0.5f), (80, 0.7f, 1500, 260, 0.8f),
-            // The neighbours: two come off the porch and one doesn't. The association holds a line.
-            (Soft, 0.7f, 240, 0, 0.8f), (Soft, 0.8f, 200, 0, 0.8f), (Soft, 0.6f, 500, 300, 0.9f), (110, 0.75f, 800, 700, 0.4f),
-            (Full, 0.95f, 0, 0, 0.4f), (Soft, 0.95f, 0, 0, 1),
-            // The sailor stays by something; the deckhand doesn't; the doctor makes house calls.
-            (80, 0.8f, 1000, 450, 0.7f), (110, 0.85f, 220, 0, 0.45f), (90, 0.75f, 450, 0, 0.6f),
-            (90, 0.85f, 550, 0, 0.6f), (Full, 0.55f, 420, 0, 0.3f), (Full, 0.95f, 0, 0, 0.35f), (Soft, 0.95f, 0, 0, 1), (Soft, 0.95f, 0, 0, 1),
-            // The guard comes, the auditor sends slugs from his desk, and nothing much stops a manager.
-            (90, 0.85f, 500, 0, 0.6f), (80, 0.8f, 1000, 500, 0.7f), (160, 0.6f, 300, 0, 0.15f),
+            // Butcher, soldier, docker, fisherman.
+            (100, 0.8f, Kind.Shoot, 600, 600, 0.5f), (90, 0.8f, Kind.Shoot, 1100, 500, 0.6f), (100, 0.85f, Kind.Both, 650, 0, 0.45f), (80, 0.75f, Kind.Shoot, 1300, 350, 0.8f),
+            // The neighbours: he keeps his lawn between you, the cook has a fork, and she stays on the porch. The association holds a line.
+            (Soft, 0.75f, Kind.Shoot, 600, 500, 0.8f), (80, 1.15f, Kind.Rush, 0, 0, 0.5f), (Soft, 0.6f, Kind.Shoot, 700, 250, 0.9f), (110, 0.8f, Kind.Shoot, 850, 700, 0.4f),
+            // Head office: one with a knife, and one who'd sooner throw something from over there.
+            (Full, 1.3f, Kind.Rush, 0, 0, 0.4f), (Soft, 1.1f, Kind.Shoot, 700, 900, 1),
+            (80, 0.8f, Kind.Shoot, 1100, 450, 0.7f), (110, 0.85f, Kind.Both, 600, 0, 0.4f), (90, 0.85f, Kind.Shoot, 600, 700, 0.6f),
+            (90, 0.85f, Kind.Shoot, 750, 600, 0.6f), (Full, 0.55f, Kind.Shoot, 420, 0, 0.3f), (100, 1.3f, Kind.Rush, 0, 0, 0.35f), (Soft, 0.95f, Kind.Shoot, 0, 0, 1), (Soft, 0.95f, Kind.Shoot, 0, 0, 1),
+            // The guard, the auditor at his desk, and a manager, who'll see you in person.
+            (90, 0.85f, Kind.Shoot, 700, 900, 0.6f), (80, 0.8f, Kind.Shoot, 1100, 500, 0.7f), (160, 0.75f, Kind.Both, 700, 0, 0.15f),
+            // A docker with a hook, and a stoker with his shovel.
+            (90, 1.2f, Kind.Rush, 0, 0, 0.45f), (100, 1.15f, Kind.Rush, 0, 0, 0.35f),
         };
+        public static Kind KindOf(int look) => Ways[look].kind;
+        /// The paces are of this, out of what the movement's tuned to: see Slowed.
+        const float Pace = 310, Flat = 450;
+
+        /// No more than this many come at you at once, and those who do both wait for it to be quieter than that. Everybody else
+        /// with something sharp waits about this far off for a turn.
+        public const int Pack = 3, Quiet = 2;
+        const float Wait = 460;
+        static readonly System.Collections.Generic.HashSet<Hunter> pack = new();
+        /// Anybody left in it who shouldn't be isn't coming.
+        static int Coming { get { pack.RemoveWhere(h => !h || !h.Alive || h.Dormant || !h.alerted); return pack.Count; } }
+        /// When the next of them may take aim. One bang after another, and not a firing squad.
+        static float volley;
+        const float Apart = 0.25f, Elbows = 95;
+
+        /// The jump: from how near and how far, how long they crouch first, how fast they cover the ground, what it does if it lands,
+        /// and how long they're down there getting their breath back.
+        const float LeapFrom = 130, LeapTo = 340, Coil = 0.34f, LeapSpeed = 640, LeapHurt = 15, LeapReach = 52, Winded = 0.6f;
+        /// For those who do both: how long a charge lasts, how much faster it is, how long between them, and what the butt of it does.
+        const float Charge = 3, Charging = 1.45f, Temper = 5, Butt = 18;
+
         /// How much they lead a moving target: 0 where you are, 1 where you'll be.
         const float Lead = 0.5f;
         /// One shot this hard, or any blast that kills, and they come apart.
@@ -50,9 +77,9 @@ namespace PumpDump
         /// Butcher, soldier, docker, fisherman: where his gun ends (the MUZZLE line blender/characters.py prints), and how he stands.
         static readonly (Vector3 muzzle, float crouch, float spread)[] Builds =
         {
-            (new(5.9f, 46.2f, 26), 0.5f, 6), (new(0.5f, 56, 42), 1.25f, 0), (new(0.5f, 58, 41), 0.85f, 2), (new(0.5f, 55, 42), 0.8f, 0),
+            (new(5.8f, 46.7f, 26.6f), 0.45f, 6), (new(0.5f, 61.2f, 42), 0.65f, 0), (new(0.5f, 64, 41), 0.6f, 2), (new(0.5f, 60.9f, 42), 0.55f, 0),
             // Dressing gown, cook, nightdress; the association.
-            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(-0.2f, 53.4f, 43.2f), 0.7f, 1), (new(0.5f, 56, 42), 0.9f, 2),
+            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(-0.2f, 53.4f, 43.2f), 0.7f, 1), (new(0.5f, 60.9f, 42), 0.6f, 2),
             // Head office, in robes: one with a knife, one with a clipboard. No guns: it was a nice evening out.
             (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
             // The ship's crew: a sailor with a carbine, a deckhand with a pump gun.
@@ -63,12 +90,14 @@ namespace PumpDump
             (new(3.5f, 47.9f, 26.9f), 0.9f, 1), (new(8.8f, 49, 21.4f), 0.9f, 2), (new(-2.8f, 54.7f, 22.5f), 0.8f, 2), (new(0, 48, 16), 0.2f, 2), (new(0, 48, 16), 0.25f, 1),
             // Upstairs: the tower's own guard, an auditor, and middle management.
             (new(4.5f, 47.4f, 24), 0.9f, 2), (new(8.5f, 48.5f, 19.7f), 0.7f, 1), (new(1.9f, 60.3f, 40.4f), 0.6f, 1),
+            // The hook, and the shovel.
+            (new(0, 48, 16), 0.6f, 2), (new(0, 48, 16), 0.6f, 3),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Cook = 5, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20, Handler = 21, Stoker = 22;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
@@ -153,15 +182,15 @@ namespace PumpDump
         public bool Unwary => !alerted && Alive && !Dormant && !Harmless;
 
         /// Runs away, and needn't be dealt with.
-        public bool Harmless => look is Clerk or (>= FirstCommuter and < Guard);
+        public bool Harmless => look is >= FirstCommuter and < Guard;
         /// Not here yet: neither seen nor shot at until they're woken.
         public bool Dormant { get; private set; }
         /// Left behind, for good. You needn't go back for them.
         public bool Gone { get; private set; }
-        /// Nobody with a gun: they either come at you with something sharp or run.
-        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard);
+        /// Nobody with a gun: they come at you with something sharp, throw something, or run.
+        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard) or Handler or Stoker;
         /// Bird shot, from close up.
-        bool Pelting => Neighbour || look == Deckhand;
+        bool Pelting => (Neighbour && look != Cook) || look == Deckhand;
         /// Has had a needle in you, and your heart won't be right until they're dead.
         public bool Operated { get; private set; }
         bool Neighbour => look is >= FirstNeighbour and < Association;
@@ -202,7 +231,7 @@ namespace PumpDump
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
-            hunter.shout = look switch { Association => Official, Docker or Fisherman => Shift, Sailor or Deckhand => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
+            hunter.shout = look switch { Association => Official, Docker or Fisherman or Handler => Shift, Sailor or Deckhand or Stoker => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
             hunter.Stand();
             return hunter;
         }
@@ -221,6 +250,10 @@ namespace PumpDump
             alerted = Operated = keen = false;
             lost = spotted = stride = 0;
             foe = null;
+            coil = aloft = -1;
+            charge = 0;
+            temper = Temper * (0.5f + quirk);
+            pack.Remove(this);
             cooldown = AttackCooldown * (0.5f + quirk);
             body.dead = -1;
             body.gameObject.SetActive(true);
@@ -230,7 +263,7 @@ namespace PumpDump
         {
             if (tuning) return tuning;
             tuning = Instantiate(Kit.I.movement);
-            tuning.walkSpeed = tuning.sprintSpeed = 310;
+            tuning.walkSpeed = tuning.sprintSpeed = Flat;
             tuning.groundAccel = tuning.groundFriction = 2500;
             tuning.jumpHeight = 60;
             tuning.airJumps = 0;
@@ -352,7 +385,7 @@ namespace PumpDump
         {
             held = seconds;
             state.velocity = Vector3.up * state.velocity.y;
-            windup = -1;
+            windup = coil = -1;
             burst = 0;
             cooldown = Mathf.Max(cooldown, seconds);
         }
@@ -361,12 +394,18 @@ namespace PumpDump
         public void Crossfire(float amount, Vector3 direction, Hunter by)
         {
             Damage(amount * Cross, direction, Wound.Shot);
-            if (Alive && !Staff && by.Alive) (foe, feud) = (by, Feud);
+            if (Alive && !Staff && Sort != Kind.Rush && by.Alive) (foe, feud) = (by, Feud);
         }
 
         public bool SameAs(Hunter other) => look == other.look;
 
         float held;
+        /// In the crouch before a jump, or -1; in the air; and whether it's caught you yet.
+        float coil = -1, aloft = -1, charge, temper;
+        bool caught;
+        Kind Sort => Ways[look].kind;
+        /// Coming for you by hand, just now.
+        bool Close => Sort == Kind.Rush || charge > 0;
 
         /// Something loud, near enough to come and see about.
         public void Hear(Vector3 from)
@@ -460,17 +499,17 @@ namespace PumpDump
                 var to = Movement.Flat(feet - state.position);
                 var way = Vector3.zero;
                 var retreat = false;
-                if (Staff)
+                if (Staff) noticed = Mathf.Max(noticed, 0) + dt;
+                if (Harmless)
                 {
-                    noticed = Mathf.Max(noticed, 0) + dt;
-                    if (noticed > Gape * (0.4f + quirk) && windup < 0)
-                    {
-                        if (!Harmless) way = to.magnitude > 58 ? Make(known, dt) : way;
-                        else if (retreat = to.magnitude < 1300) way = Away(to);
-                    }
+                    if (noticed > Gape * (0.4f + quirk) && (retreat = to.magnitude < 1300)) way = Away(to);
                 }
+                else if (Staff && noticed <= Gape * (0.4f + quirk)) { } // taking it in
+                else if (coil >= 0 || aloft >= 0) { }
+                else if (Close) way = Rush(feet, to, sees, dt);
                 else if (windup < 0 && burst == 0) way = March(feet, distance, sees, dt); // stood still to take aim: that's when to hit them
-                way *= Ways[look].pace;
+                way *= Ways[look].pace * (charge > 0 ? Charging : 1) * Pace / Flat;
+                way = Room(way);
                 if (held > 0) way = Vector3.zero;
                 // Eyes on you, or on where they're going.
                 var face = sees && !retreat ? to : way == Vector3.zero ? Movement.Flat(known - state.position) : way;
@@ -497,6 +536,7 @@ namespace PumpDump
             else stuck = 0;
 
             previous = state.position;
+            if (aloft >= 0) (wish, jump) = (Vector2.zero, false);
             state = Movement.Step(state, new MoveInput { wish = wish, yaw = yaw, jump = jump }, Slowed(), dt);
             walked = state.onGround ? walked + Actor.Cadence(Movement.Flat(state.velocity).magnitude) * dt : walked;
             if (walked > 1)
@@ -510,9 +550,11 @@ namespace PumpDump
                 previous = post;
             }
 
-            if (Staff)
+            if (Harmless) return;
+            if (Sort == Kind.Both) Lose(dt, sees && !foe, distance);
+            if (Close)
             {
-                if (!Harmless) Stab(dt, player, sees ? distance : 9999);
+                if (!Leap(dt, player, feet, sees)) Stab(dt, player, sees ? distance : 9999);
                 return;
             }
             if (windup >= 0)
@@ -526,36 +568,154 @@ namespace PumpDump
             else if (sees)
             {
                 cooldown -= dt;
-                if (cooldown <= 0 && bowled <= 0 && held <= 0 && (!Pelting || distance < PeltFrom)) windup = 0;
+                if (cooldown <= 0 && bowled <= 0 && held <= 0 && (!Pelting || distance < PeltFrom) && (!Staff || noticed > Gape) && Time.time >= volley)
+                {
+                    windup = 0;
+                    volley = Time.time + Apart;
+                }
             }
         }
 
         /// There, unless they're there.
         Vector3 Make(Vector3 goal, float dt) => Movement.Flat(goal - state.position).magnitude > 60 ? Towards(goal, dt) : Vector3.zero;
 
-        /// A few steps at a time, never quite straight, and nearer until it's near enough. Nobody runs rings round you.
+        /// For the ones with guns: a few steps at a time, never quite straight, to about as far off as they like to be. Come too near
+        /// and they back away from you. Nobody runs rings round you.
         Vector3 March(Vector3 feet, float distance, bool sees, float dt)
         {
-            var (_, _, near, leash, _) = Ways[look];
-            near *= 0.8f + 0.6f * quirk; // or they'd all stop on the same line
+            var (_, _, _, near, leash, _) = Ways[look];
+            near *= 0.8f + 0.5f * quirk; // or they'd all stop on the same line
             var posted = leash > 0 && !keen;
             bool Within(Vector3 at) => !posted || Movement.Flat(at - post).magnitude < leash;
             if (!sees) return Make(Within(known) ? known : post, dt);
+            var to = Movement.Flat(feet - state.position);
+            if (!Covered && !foe && distance < near * 0.6f) return Away(to);
             if ((stride -= dt) <= 0)
             {
                 stride = Random.Range(0.6f, 1.3f);
-                nearer = distance > near && Within(state.position);
+                nearer = distance > near * 1.2f && Within(state.position);
                 veer = Random.Range(-32f, 32f);
                 aside = Covered || Random.value < 0.45f ? 0 : Random.value < 0.5f ? 0.6f : -0.6f;
             }
             if (!nearer || distance < near)
             {
-                var side = Vector3.Cross(Vector3.up, Movement.Flat(feet - state.position)).normalized * aside;
+                var side = Vector3.Cross(Vector3.up, to).normalized * aside;
                 return Routes.Open(state.position, side * 90) ? side : Vector3.zero;
             }
-            var on = Towards(feet, dt);
-            var off = Quaternion.Euler(0, veer, 0) * on;
-            return Routes.Open(state.position, off * 90) ? off : on;
+            return Bent(Towards(feet, dt), veer);
+        }
+
+        /// Off straight by so many degrees, if there's room to be.
+        Vector3 Bent(Vector3 way, float by)
+        {
+            var off = Quaternion.Euler(0, by, 0) * way;
+            return Routes.Open(state.position, off * 90) ? off : way;
+        }
+
+        /// For the ones without: flat out, each from a slightly different side, if it's their turn. Otherwise about a bus's length off,
+        /// waiting for one.
+        Vector3 Rush(Vector3 feet, Vector3 to, bool sees, float dt)
+        {
+            if (lost > 2.5f) pack.Remove(this); // can't find you: somebody else might
+            else if (sees && !pack.Contains(this) && held <= 0 && Coming < Pack) pack.Add(this);
+            var far = to.magnitude;
+            if (pack.Contains(this) || !sees) return far > 58 ? sees && far > LeapTo ? Bent(Towards(feet, dt), strafe * (12 + 26 * quirk)) : Make(known, dt) : Vector3.zero;
+            return far < Wait * 0.8f ? Away(to) : far > Wait * (1.2f + 0.4f * quirk) ? Towards(feet, dt) : Vector3.zero;
+        }
+
+        /// Not through one another, and not all in one place.
+        Vector3 Room(Vector3 way)
+        {
+            var push = Vector3.zero;
+            foreach (var other in Game.I.Crowd)
+            {
+                if (other == this || !other.Alive || other.Dormant) continue;
+                var off = Movement.Flat(state.position - other.state.position);
+                if (off.sqrMagnitude < Elbows * Elbows && off.sqrMagnitude > 0.01f && Mathf.Abs(state.position.y - other.state.position.y) < 60) push += off.normalized * (1 - off.magnitude / Elbows);
+            }
+            var you = Movement.Flat(state.position - Here(Game.I.Player.State.position));
+            if (you.sqrMagnitude is < 48 * 48 and > 0.01f && Mathf.Abs(state.position.y - Here(Game.I.Player.State.position).y) < 76) return you.normalized;
+            if (push == Vector3.zero) return way;
+            push = Vector3.ClampMagnitude(push, 0.6f);
+            return Routes.Open(state.position, push.normalized * 60) ? Vector3.ClampMagnitude(way + push, Mathf.Max(way.magnitude, 0.45f)) : way;
+        }
+
+        /// Patience, for the ones who do both.
+        void Lose(float dt, bool sees, float distance)
+        {
+            if (charge > 0)
+            {
+                if ((charge -= dt) > 0 && Alive) return;
+                Calm();
+            }
+            else if (sees && (temper -= dt) <= 0 && windup < 0 && burst == 0 && distance < 1000 && Coming < Quiet)
+            {
+                charge = Charge;
+                cooldown = 0;
+                pack.Add(this);
+                if (shout != null) Shout(shout[(number + 1) % shout.Length]);
+            }
+        }
+
+        /// That's enough of that.
+        void Calm()
+        {
+            (charge, windup, coil) = (0, -1, -1);
+            temper = Temper * Random.Range(0.8f, 1.5f);
+            cooldown = Mathf.Max(cooldown, 0.8f);
+            pack.Remove(this);
+        }
+
+        /// How to leave the ground to come down `time` later over there.
+        public static Vector3 Arc(Vector3 from, Vector3 to, float time, float gravity) => (to - from) / time + Vector3.up * (gravity * time / 2);
+
+        /// Down, and then at you. Gone to one side by the time they land, and they're yours. False if they're not at it.
+        bool Leap(float dt, Player player, Vector3 feet, bool sees)
+        {
+            var to = Movement.Flat(feet - state.position);
+            if (aloft >= 0)
+            {
+                aloft += dt;
+                if (!caught && !foe && player.State.dash == null && Vector3.Distance(state.position, feet) < LeapReach)
+                {
+                    caught = true;
+                    Game.I.HurtPlayer(LeapHurt, look == Inspector ? "FARE DODGING" : "JUMPED ON");
+                    Sfx.At("Clobber", Middle);
+                }
+                // Off you again, whether it hurt or not. Nobody ends up wearing anybody.
+                if (to.magnitude < 46 && Mathf.Abs(feet.y - state.position.y) < 76) state.velocity = -to.normalized * 260 + Vector3.up * Mathf.Min(state.velocity.y, 60);
+                if (aloft < 0.1f || !state.onGround) return true;
+                aloft = -1;
+                Stop(Winded);
+                Turn();
+                return true;
+            }
+            if (coil >= 0)
+            {
+                if ((coil += dt) < Coil) return true;
+                coil = -1;
+                var time = Mathf.Clamp(to.magnitude / LeapSpeed, 0.3f, 0.6f);
+                // Where you will be, near enough, and no further than they can jump.
+                var goal = state.position + Vector3.ClampMagnitude(to + Movement.Flat(going) * (time * Lead), LeapTo * 1.15f) - to.normalized * 36 + Vector3.up * Mathf.Clamp(feet.y - state.position.y, -200, 110);
+                state.velocity = Arc(state.position, goal, time, Slowed().gravity);
+                state.onGround = false;
+                (aloft, caught) = (0, false);
+                body.kick = -1.2f;
+                Sfx.At("Swish", Middle);
+                return true;
+            }
+            if (Sort != Kind.Rush || !sees || !pack.Contains(this) || !state.onGround || held > 0 || cooldown > 0 || windup >= 0 || Time.time < turn || (Staff && noticed <= Gape)
+                || to.magnitude is < LeapFrom or > LeapTo || Mathf.Abs(feet.y - state.position.y) > 150) return false;
+            coil = 0;
+            turn = Time.time + StabTurn;
+            return true;
+        }
+
+        /// Had a go. Somebody else's.
+        void Turn()
+        {
+            pack.Remove(this);
+            cooldown = Mathf.Max(cooldown, 0.9f + 0.5f * quirk);
         }
 
         /// Which way to walk to get there: round things, and as near as there's a way.
@@ -591,7 +751,7 @@ namespace PumpDump
             cooldown -= dt;
             if (windup < 0)
             {
-                if (distance < StabFrom && cooldown <= 0 && noticed > Gape && Time.time >= turn)
+                if (distance < StabFrom && cooldown <= 0 && held <= 0 && (!Staff || noticed > Gape) && Time.time >= turn)
                 {
                     windup = 0;
                     turn = Time.time + StabTurn;
@@ -604,7 +764,8 @@ namespace PumpDump
             cooldown = StabAgain * (0.8f + 0.5f * quirk);
             body.kick = -1.6f; // the whole of them goes with it
             Sfx.At("Swish", Middle);
-            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(StabDamage, look == Inspector ? "FARE DODGING" : "STABBED, AGAIN");
+            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(charge > 0 ? Butt : StabDamage, look switch { Inspector => "FARE DODGING", Knifer => "STABBED, AGAIN", Cook => "TESTED WITH A FORK", Handler => "HANDLED WITHOUT CARE", _ => "CLUBBED" });
+            if (charge > 0) Calm();
         }
 
         /// At the ceremony: they stand where they were put, until the sacrifice sits up. Then they'd like a little more room.
@@ -662,6 +823,14 @@ namespace PumpDump
             if (!foe) aim = Here(aim);
             var way = ((aim - muzzle).normalized + Random.insideUnitSphere * wild).normalized;
             if (there != null) (way, muzzle) = (there(muzzle + way) - there(muzzle), there(muzzle));
+            if (look == Clerk)
+            {
+                var hand = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * new Vector3(8, 66, 14);
+                Slug.Throw(hand, low + Vector3.up * 20 + going * 0.25f, this);
+                body.kick = -1;
+                Sfx.At("Swish", hand);
+                return;
+            }
             if (look == Medic)
             {
                 Slug.Fire(muzzle, way, DartDamage, 4, this, this);
@@ -687,7 +856,7 @@ namespace PumpDump
             body.grounded = state.onGround || !Alive;
             var player = Game.I.Player;
             if (Neighbour && !alerted) body.aim = -40; // not sure about you yet
-            else if (Staff) body.aim = Mathf.Lerp(body.aim, windup >= 0 ? 34 : Harmless || !alerted ? -6 : 4, 1 - Mathf.Exp(-16 * dt));
+            else if (Staff) body.aim = Mathf.Lerp(body.aim, windup >= 0 ? 34 : coil >= 0 ? -22 : Harmless || !alerted ? -6 : 4, 1 - Mathf.Exp(-16 * dt));
             else if (alerted && Alive)
             {
                 var to = mark - Vector3.up * 14 - (state.position + Eye);
@@ -696,11 +865,12 @@ namespace PumpDump
             flash = Mathf.MoveTowards(flash, 0, dt * 12);
             body.kick = Mathf.MoveTowards(body.kick, 0, dt * 6);
             body.flinch = Mathf.MoveTowards(body.flinch, 0, dt * 4);
-            var glow = windup >= 0 ? windup / Windup : 0;
-            body.brace = Mathf.Lerp(body.brace, windup >= 0 ? 1 : 0, 1 - Mathf.Exp(-12 * dt));
+            var glow = windup >= 0 && !Close ? windup / Windup : 0;
+            body.crouch = Mathf.Lerp(body.crouch, Builds[look].crouch + (coil >= 0 ? 0.9f : 0), 1 - Mathf.Exp(-18 * dt));
+            body.brace = Mathf.Lerp(body.brace, windup >= 0 || coil >= 0 ? 1 : 0, 1 - Mathf.Exp(-12 * dt));
             body.Flash(flash * 0.8f);
             body.Seen = Alive && !Harmless && Game.I.Hearing;
-            if (Staff) return;
+            if (Staff || !muzzleGlow) return;
             muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), look == Medic ? Dart * 9 : new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;
             warning.intensity = Fx.Bright(0.5f * glow);
@@ -712,14 +882,14 @@ namespace PumpDump
     {
         public const float Speed = 1300, Damage = 15, Radius = 7;
 
-        float damage;
+        float damage, drop;
         Hunter surgeon, shooter;
 
         Vector3 velocity;
         float life;
         Material look;
 
-        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4, Hunter surgeon = null, Hunter by = null)
+        public static Slug Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4, Hunter surgeon = null, Hunter by = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "Slug";
@@ -738,12 +908,35 @@ namespace PumpDump
             light.color = surgeon ? Hunter.Dart : new Color(1, 0.5f, 0.15f);
             light.range = 240;
             light.intensity = Fx.Bright(0.25f);
+            return slug;
+        }
+
+        /// Something lit off the nearest table, in an arc. Slow, and it goes where you were.
+        public static void Throw(Vector3 from, Vector3 to, Hunter by)
+        {
+            const float gravity = 900, speed = 800, heat = 12;
+            var time = Mathf.Clamp(Vector3.Distance(from, to) / speed, 0.5f, 1.6f);
+            var arc = Hunter.Arc(from, to, time, gravity);
+            var jar = Fire(from, arc / Speed, heat, 4, null, by);
+            jar.drop = gravity;
+            jar.look.SetColor("_BaseColor", new Color(3, 1.5f, 0.5f));
+            jar.transform.localScale *= 1.4f;
+        }
+
+        /// A jar doesn't just stop.
+        void Smash(Vector3 at)
+        {
+            if (drop == 0) return;
+            Fx.I.Flash(at, new Color(1, 0.5f, 0.15f), 320, 0.25f, 1.4f);
+            for (var i = 0; i < 5; i++) Fx.I.Smoke(at + Random.insideUnitSphere * 18, 16);
+            Sfx.At("Clank", at, 0.7f);
         }
 
         void FixedUpdate()
         {
             var dt = Time.fixedDeltaTime;
             var player = Game.I.Player;
+            velocity += Vector3.down * drop * dt;
             var travel = velocity * dt;
             var from = transform.position;
             if (Portal.Carry(ref from, ref velocity, dt))
@@ -760,7 +953,8 @@ namespace PumpDump
                 var along = Mathf.Clamp01(Vector3.Dot(at - low, high - low) / (high - low).sqrMagnitude);
                 if (Vector3.Distance(at, Vector3.Lerp(low, high, along)) >= 16 + Radius || player.State.dash != null) continue;
                 if (surgeon) surgeon.Operate();
-                Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : "GUNSHOT");
+                Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : drop > 0 ? "CANDLE" : "GUNSHOT");
+                Smash(at);
                 Destroy(gameObject);
                 return;
             }
@@ -776,7 +970,11 @@ namespace PumpDump
                 }
             }
             life -= dt;
-            if (World.CastRay(from, travel, out var hit)) Fx.I.Dust(hit.point, hit.normal);
+            if (World.CastRay(from, travel, out var hit))
+            {
+                Fx.I.Dust(hit.point, hit.normal);
+                Smash(hit.point);
+            }
             else if (life > 0)
             {
                 transform.position += travel;

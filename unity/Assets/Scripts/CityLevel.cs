@@ -75,9 +75,10 @@ namespace PumpDump
         {
             var all = new List<(int, Vector3)>();
             void Some(int look, params Vector3[] at) { foreach (var a in at) all.Add((look, a)); }
-            const int butcher = 0, docker = 2, fisherman = 3, knife = 8, clerk = 9, police = 13, riot = 14, inspector = 15, commuterA = 16, commuterB = 17;
+            const int butcher = 0, handler = 21, docker = 2, fisherman = 3, knife = 8, clerk = 9, police = 13, riot = 14, inspector = 15, commuterA = 16, commuterB = 17;
             // The landing and the dock.
-            Some(docker, V(-420, 0, 150), V(460, 0, -80), V(-300, 0, -700), V(100, 0, -1250), V(-450, 0, -1700), V(150, 0, -2100));
+            Some(docker, V(-420, 0, 150), V(-300, 0, -700), V(-450, 0, -1700));
+            Some(handler, V(460, 0, -80), V(100, 0, -1250), V(150, 0, -2100));
             Some(fisherman, V(574, 0, -1140), V(820, 0, -1300), V(500, 0, -1700), V(-150, 0, -1950));
             Some(butcher, V(720, 0, -1560), V(960, 0, -1060));
             Some(police, V(-560, 0, -2470), V(620, 0, -2560));
