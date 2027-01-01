@@ -22,6 +22,7 @@ namespace PumpDump
         {
             var level = game.Level;
             if (game.Tower) return (game.Tower.Open ? null : Nearest(game)) ?? game.Tower.Lift;
+            if (game.Estate) return game.Estate.Goal;
             var goal = game.NextStop ?? level.exit;
             if (game.Shut is { } gate && gate && !(goal?.z < gate.plan.gate.z)) return gate.Carried ? gate.plan.gate : gate.plan.at;
             if (game.NextStop is not { } stop) return goal;

@@ -45,8 +45,8 @@ namespace PumpDump
             (90, 0.85f, Kind.Shoot, 750, 600, 0.6f), (Full, 0.55f, Kind.Shoot, 420, 0, 0.3f), (100, 1.3f, Kind.Rush, 0, 0, 0.35f), (Soft, 0.95f, Kind.Shoot, 0, 0, 1), (Soft, 0.95f, Kind.Shoot, 0, 0, 1),
             // The guard, the auditor at his desk, and a manager, who'll see you in person.
             (90, 0.85f, Kind.Shoot, 700, 900, 0.6f), (80, 0.8f, Kind.Shoot, 1100, 500, 0.7f), (160, 0.75f, Kind.Both, 700, 0, 0.15f),
-            // A docker with a hook, and a stoker with his shovel.
-            (90, 1.2f, Kind.Rush, 0, 0, 0.45f), (100, 1.15f, Kind.Rush, 0, 0, 0.35f),
+            // A docker with a hook, and a stoker with his shovel; and Nick, who's only ever been good at leaving.
+            (90, 1.2f, Kind.Rush, 0, 0, 0.45f), (100, 1.15f, Kind.Rush, 0, 0, 0.35f), (Soft, 1, Kind.Shoot, 0, 0, 1),
         };
         public static Kind KindOf(int look) => Ways[look].kind;
         /// The paces are of this, out of what the movement's tuned to: see Slowed.
@@ -90,14 +90,16 @@ namespace PumpDump
             (new(3.5f, 47.9f, 26.9f), 0.9f, 1), (new(8.8f, 49, 21.4f), 0.9f, 2), (new(-2.8f, 54.7f, 22.5f), 0.8f, 2), (new(0, 48, 16), 0.2f, 2), (new(0, 48, 16), 0.25f, 1),
             // Upstairs: the tower's own guard, an auditor, and middle management.
             (new(4.5f, 47.4f, 24), 0.9f, 2), (new(8.5f, 48.5f, 19.7f), 0.7f, 1), (new(1.9f, 60.3f, 40.4f), 0.6f, 1),
-            // The hook, and the shovel.
-            (new(0, 48, 16), 0.6f, 2), (new(0, 48, 16), 0.6f, 3),
+            // The hook, and the shovel; and a suitcase.
+            (new(0, 48, 16), 0.6f, 2), (new(0, 48, 16), 0.6f, 3), (new(0, 48, 16), 0.2f, 1),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
         const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Cook = 5, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20, Handler = 21, Stoker = 22;
+        /// The man who sold you, at home.
+        public const int Partner = 23;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
         const float Gape = 1.1f, Candlelight = 1500, StabFrom = 80, StabReach = 105, StabWindup = 0.38f, StabAgain = 0.9f, StabDamage = 20, StabTurn = 0.7f;
         /// When the next of them may have a go. All at once is over in five seconds.
@@ -182,13 +184,13 @@ namespace PumpDump
         public bool Unwary => !alerted && Alive && !Dormant && !Harmless;
 
         /// Runs away, and needn't be dealt with.
-        public bool Harmless => look is >= FirstCommuter and < Guard;
+        public bool Harmless => look is (>= FirstCommuter and < Guard) or Partner;
         /// Not here yet: neither seen nor shot at until they're woken.
         public bool Dormant { get; private set; }
         /// Left behind, for good. You needn't go back for them.
         public bool Gone { get; private set; }
         /// Nobody with a gun: they come at you with something sharp, throw something, or run.
-        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard) or Handler or Stoker;
+        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard) or Handler or Stoker or Partner;
         /// Bird shot, from close up.
         bool Pelting => (Neighbour && look != Cook) || look == Deckhand;
         /// Has had a needle in you, and your heart won't be right until they're dead.
@@ -203,7 +205,7 @@ namespace PumpDump
         public override Vector3 Feet => state.position;
 
         /// The level's `index`th hunter, looking like the kit's `look`th.
-        public static Hunter Spawn(Vector3 post, int index, int look, bool respawns)
+        public static Hunter Spawn(Vector3 post, int index, int look, bool respawns, float? facing = null)
         {
             var go = new GameObject("Hunter " + index);
             go.transform.position = post;
@@ -228,10 +230,11 @@ namespace PumpDump
             hunter.quirk = index * 0.618034f % 1;
             // One in three's looking the other way, or off to the side. You may as well get something for walking quietly.
             if (!attending && !hunter.Neighbour && !hunter.Harmless && hunter.quirk < 0.34f) hunter.startYaw += hunter.quirk < 0.14f ? Mathf.PI : hunter.quirk < 0.24f ? Mathf.PI / 2 : -Mathf.PI / 2;
+            if (facing is { } way) hunter.startYaw = way * Mathf.Deg2Rad;
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
-            hunter.shout = look switch { Association => Official, Docker or Fisherman or Handler => Shift, Sailor or Deckhand or Stoker => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
+            hunter.shout = look switch { Association => Official, Docker or Fisherman or Handler => Shift, Sailor or Deckhand or Stoker => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, Partner => null, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
             hunter.Stand();
             return hunter;
         }

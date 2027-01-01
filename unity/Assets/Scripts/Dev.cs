@@ -66,6 +66,7 @@ namespace PumpDump
                     case "retry": game.Retry(); break;
                     case "city": game.City.Skip((City.Stage)(int)N(1)); break;
                     case "floor": game.Tower.Skip((int)N(1)); break;
+                    case "estate": game.Estate.Skip((int)N(1)); break; // knowing who, or 1 for the lockdown
                     case "customer": game.Customer.Skip(N(1) == 1); break; // to the fight, or 1 for the end of it
                     case "press": GameInput.Press(Which()); break;
                     case "type": // a real key, for the screen that asks for one

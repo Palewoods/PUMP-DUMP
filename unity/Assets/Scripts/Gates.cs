@@ -35,6 +35,18 @@ namespace PumpDump
         Material lamp;
         float sunk;
 
+        /// One piece of a gate's leaf, `low` to `high`. Only what's on the floor is solid.
+        public static void Slab(Transform leaf, float wide, string look, float low, float high, float deep)
+        {
+            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            (slab.name, slab.layer) = ("Metal", World.Layer);
+            if (low > 0) Destroy(slab.GetComponent<Collider>());
+            slab.transform.SetParent(leaf, false);
+            slab.transform.localPosition = Vector3.up * (low + high) / 2;
+            slab.transform.localScale = new(wide, high - low, deep);
+            slab.GetComponent<Renderer>().material = new Material(Kit.I.Picture(look)) { mainTextureScale = new(wide / 128, (high - low) / (low > 0 ? high - low : 128)) };
+        }
+
         public static Gate Put(Lock plan)
         {
             var gate = new GameObject("Gate").AddComponent<Gate>();
@@ -42,16 +54,7 @@ namespace PumpDump
             gate.transform.position = plan.gate;
             gate.leaf = new GameObject("Leaf").transform;
             gate.leaf.SetParent(gate.transform, false);
-            void Slab(string look, float low, float high, float deep)
-            {
-                var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                (slab.name, slab.layer) = ("Metal", World.Layer);
-                if (low > 0) Destroy(slab.GetComponent<Collider>());
-                slab.transform.SetParent(gate.leaf, false);
-                slab.transform.localPosition = Vector3.up * (low + high) / 2;
-                slab.transform.localScale = new(plan.wide, high - low, deep);
-                slab.GetComponent<Renderer>().material = new Material(Kit.I.Picture(look)) { mainTextureScale = new(plan.wide / 128, (high - low) / (low > 0 ? high - low : 128)) };
-            }
+            void Slab(string look, float low, float high, float deep) => Gate.Slab(gate.leaf, plan.wide, look, low, high, deep);
             Slab("Corrugated", 0, plan.high, Deep);
             Slab("Hazard", plan.high * 0.3f, plan.high * 0.3f + 14, Deep + 3);
             var sign = Paint.Sign(plan.piece == Piece.Hand ? "HANDS ONLY" : "EYES ONLY", "Head", new Color(0.75f, 0.68f, 0.55f));

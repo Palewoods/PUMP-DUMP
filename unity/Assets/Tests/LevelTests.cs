@@ -217,7 +217,7 @@ namespace PumpDump
             {
                 var at = level.stops[i];
                 Check(at, $"checkpoint {i}");
-                if (at.z <= before) wrong += $"checkpoint {i} at {at} is no further than the one before\n";
+                if (!level.estate && at.z <= before) wrong += $"checkpoint {i} at {at} is no further than the one before\n";
                 before = at.z;
             }
             foreach (var at in level.rockets) Check(at, "a crate of rockets");
@@ -656,6 +656,7 @@ namespace PumpDump
                 shut.AddComponent<BoxCollider>().size = new(plan.wide, plan.high, 12);
                 return shut;
             }).ToArray();
+            if (level.estate) Put(Heights.Leaves.Where(l => l.opens));
             for (var i = 0; i < gates.Length; i++)
             {
                 var plan = level.locks[i];
@@ -666,10 +667,72 @@ namespace PumpDump
                 var places = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).ToArray();
                 if (!places.Any(p => Vector3.Distance(p, plan.at) < 60)) wrong += $"no way to {plan.Name}\n";
                 // Beside the gate's wall there may be more deck to walk on. What counts is where you'd be going.
-                var goals = level.stops.Append(level.exit.Value).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => at.z > plan.gate.z);
+                var goals = level.stops.Append(level.exit.Value).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => level.estate ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : at.z > plan.gate.z);
                 foreach (var at in goals) if (places.Any(p => Vector3.Distance(p, at) < 60)) wrong += $"no need of {plan.Name} to get to {at}\n";
                 gates[i].SetActive(false);
             }
+            Assert.IsEmpty(wrong);
+        }
+
+        /// Shut, as far as walking into them goes.
+        void Put(System.Collections.Generic.IEnumerable<Heights.Leaf> leaves)
+        {
+            foreach (var leaf in leaves) Put(leaf.at, leaf.across ? 0 : 90, new(leaf.wide, leaf.high, 12));
+        }
+
+        void Put(Vector3 at, float yaw, Vector3 size)
+        {
+            var shut = new GameObject("Shut") { layer = World.Layer };
+            shut.transform.SetParent(root.transform);
+            shut.transform.SetPositionAndRotation(at + Vector3.up * size.y / 2, Quaternion.Euler(0, yaw, 0));
+            shut.AddComponent<BoxCollider>().size = size;
+        }
+
+        /// What you're told about him is true of one house on the close and no other, and it's his.
+        [Test]
+        public void Only_one_house_on_the_close_is_his()
+        {
+            var fits = Heights.Plots.Where(p => Mathf.Abs(p.at.x) < 1500 && p.at.z > 4700).ToArray();
+            Assert.AreEqual(5, fits.Length);
+            System.Func<Heights.Plot, bool>[] told = { p => !p.Tall, p => p.car == 0, p => p.flamingos == 3 };
+            CollectionAssert.AreEqual(new[] { Heights.Nicks }, fits.Where(p => told.All(t => t(p))));
+            for (var i = 0; i < told.Length; i++) Assert.Greater(fits.Count(p => told.Where((_, k) => k != i).All(t => t(p))), 1, $"you wouldn't need number {i}");
+            Assert.AreEqual(Heights.Telling, Heights.Clues.TakeWhile(c => c.tells != null).Count());
+            Assert.AreEqual(Hunter.Partner, Levels.All[2].looks[Heights.Nick]);
+        }
+
+        /// Every one of them can be walked up to and seen, and with the lockdown on there's still a way out from his front room.
+        [Test]
+        public void You_can_read_everything_and_get_out_of_the_lockdown()
+        {
+            Build(2);
+            Routes.Lay(root.transform);
+            var level = Levels.All[2];
+            var path = new UnityEngine.AI.NavMeshPath();
+            var wrong = "";
+            Vector3 Walk(Vector3 from, Vector3 to)
+            {
+                for (var i = 0; i < 6 && Routes.Find(from, to, path); i++)
+                {
+                    var gone = Vector3.Distance(from, path.corners[^1]);
+                    from = path.corners[^1];
+                    if (gone < 100) break;
+                }
+                return from;
+            }
+            foreach (var clue in Heights.Clues)
+            {
+                var end = Walk(level.spawn, clue.at + Vector3.down * 45);
+                var eye = end + Vector3.up * 64;
+                if (Vector3.Distance(eye, clue.at) > 115) wrong += $"{clue.title}: {Vector3.Distance(eye, clue.at):0} away at {end}\n";
+            }
+            Put(Heights.Leaves.Where(l => !l.opens));
+            foreach (var (at, yaw) in Heights.Blocks) Put(at, yaw, new(160, 52, 16));
+            Put(Heights.Van.at, Heights.Van.yaw, new(80, 92, 190));
+            Physics.SyncTransforms();
+            Routes.Lay(root.transform);
+            var out_ = Walk(Heights.Nicks.Of(-100, 13, 40), level.exit.Value);
+            if (Vector3.Distance(out_, level.exit.Value) > 60) wrong += $"out of his house you get to {out_}\n";
             Assert.IsEmpty(wrong);
         }
 
@@ -1082,7 +1145,7 @@ namespace PumpDump
         {
             foreach (var body in Resources.Load<Kit>("Kit").hunters)
             {
-                if (body.name.StartsWith("Commuter") || body.name is "HunterF" or "Handler" or "Stoker") continue; // no gun
+                if (body.name.StartsWith("Commuter") || body.name is "HunterF" or "Handler" or "Stoker" or "Nick") continue; // no gun
                 var skins = body.GetComponentsInChildren<SkinnedMeshRenderer>();
                 var skin = System.Array.FindLast(skins, s => s.name != "Shield");
                 Assert.That(skin.sharedMaterials, Has.Some.Matches<Material>(m => m && m.name.Contains("glow_muzzle")), $"{body.name}: {string.Join(", ", System.Array.ConvertAll(skins, k => $"{k.name} [{string.Join(", ", System.Array.ConvertAll(k.sharedMaterials, m => m ? m.name : "none"))}]"))}");

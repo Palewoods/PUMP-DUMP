@@ -427,7 +427,7 @@ namespace PumpDump
                     var lines = new List<(string, string)> { ("TIME", Hud.Clock(game.Clock)), (game.Level.toll, game.Kills.ToString()), ("SECRETS", game.Level.Hidden == 0 ? "NONE HERE" : $"{game.SecretsFound} OF {game.Level.Hidden}") };
                     if (got != null) lines.Add(("TOOK", got));
                     else if (next != 0) lines.Add(("NEXT", Levels.All[next].name));
-                    Report(game.Level.done, lines.ToArray());
+                    Report(game.Estate ? game.Estate.Done : game.Level.done, lines.ToArray());
                     if (next != 0) break;
                     Paint.Text("TOM MORROW GOT AWAY. HE ALWAYS DOES, SO FAR", 320, 183, "Small", Ink, 0.5f);
                     Paint.Text("THE REST IS STILL BEING DUG UP. THANK YOU FOR PLAYING", 320, 192, "Small", Ink, 0.5f);

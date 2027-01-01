@@ -249,6 +249,7 @@ namespace PumpDump
                 Say(game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
+            if (game.Estate) Home(game, Say);
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
             if (game.Asking is { } shut && shut) Say(shut.plan.hint, 34, Bone);
             if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : null) is { } bar) Bar(bar.name, bar.share);
@@ -279,6 +280,24 @@ namespace PumpDump
             var blink = Mathf.Repeat(Time.time, 0.6f) < 0.4f;
             if (low && !game.Heart.held && !game.Ritual) Say($"[{GameInput.Name(Act.Quick)}] FOR A QUICK SQUEEZE", Mathf.Round(Paint.Height / 2) + 40, Bone);
             if (low && blink) Say(game.Both ? $"[{GameInput.Name(Act.Hang)}] SQUEEZE" : game.Heart.held ? "SQUEEZE" : $"[{GameInput.Name(Act.Heart)}] " + (game.Heart.Flatlined ? "YOUR HEART STOPPED" : "YOUR HEART'S FADING"), Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
+        }
+
+        /// In the Suburbs: what you're after, when that changes or you ask your heart, and whatever you're reading.
+        static void Home(Game game, System.Action<string, float, Color> say)
+        {
+            var amber = new Color(1, 0.72f, 0.3f);
+            if (!game.Estate.Out && game.Prompt == null && (game.Clock - game.Estate.ToldAt < IntroTime + 2 || game.Heart.held))
+            {
+                var (what, how) = game.Estate.Aim;
+                say(what, 20, Bone);
+                say(how, 34, amber);
+            }
+            if (game.Estate.Reading is not { } clue) return;
+            var lines = Paint.Wrap(clue.words, "Body", 400);
+            float y = Paint.Height - 178, middle = Mathf.Round(Paint.Width / 2);
+            Paint.Fill(middle - 214, y - 8, 428, 30 + 14 * lines.Count, new Color(0.04f, 0.02f, 0.03f, 0.72f));
+            say(clue.title, y, amber);
+            for (var i = 0; i < lines.Count; i++) say(lines[i], y + 18 + 14 * i, Bone);
         }
 
         /// Which way something is, and how far: "LEFT 42 M, UP".

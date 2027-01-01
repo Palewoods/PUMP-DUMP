@@ -8,6 +8,9 @@ namespace PumpDump
     [Serializable]
     public class Run
     {
+        /// Goes up when a level's laid out afresh, and where you'd got to in the old one is nowhere any more.
+        const int Now = 2;
+        public int version = Now;
         public int level, tier;
         public Perk perk;
         public bool woken, hyped;
@@ -43,6 +46,7 @@ namespace PumpDump
             Run run;
             try { run = JsonUtility.FromJson<Run>(Text); }
             catch (ArgumentException) { run = null; }
+            if (run != null && (run.version != Now || !Text.Contains("\"version\""))) run.stopped = false;
             var good = run != null && run.level > Levels.Training && run.level < Levels.All.Length && run.tier >= 0 && run.tier < Kit.I.heart.tiers.Length && run.upgrades is { Whole: true }
                 && run.secrets.Count == run.secretLevels.Count && run.secretLevels.TrueForAll(l => l >= 0 && l < Levels.All.Length)
                 && (!run.stopped || (run.stop?.weapons is { owned: { Length: 5 }, loaded: not null, spare: not null } had && had.loaded.Length == had.spare.Length && had.current is >= WeaponKind.Knife and <= WeaponKind.Launcher

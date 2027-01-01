@@ -336,7 +336,7 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
 
 
 # Who you see up close, or for long: triangles, pixels.
-CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
+CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
 INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGuards", "CarCab")  # you stand in these, with a wall at your elbow
 
 
@@ -848,7 +848,7 @@ def take_over():
 
 # How forgiving, and how big a picture. People: seventy at a time, so small.
 SIZES = {"held": (0.14, 256), "prop": (1.0, 128)}
-MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "yard", "ship", "places", "metro", "tower", "upstairs", "keys", "car", "ritual", "customer")
+MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "homes", "yard", "ship", "places", "metro", "tower", "upstairs", "keys", "car", "ritual", "customer")
 
 
 def build(name, models):

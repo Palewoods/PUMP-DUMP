@@ -68,13 +68,13 @@ def roof(x0, x1, z0, z1, low, high, mat, seed=0):
     return parts
 
 
-def walls(x0, x1, z0, z1, y0, y1, mat, front_=(), gable=None):
-    """Four boarded walls with white corner posts. `gable`: the ridge's height, for the end walls."""
+def walls(x0, x1, z0, z1, y0, y1, mat, front_=(), gable=None, back_=(), left_=(), right_=()):
+    """Four boarded walls with white corner posts. `gable`: the ridge's height, for the end walls. The rest: what's left open in each."""
     parts = wall(lambda u, y, o: V(u, y, z1 + o), x0, x1, y0, y1, mat, front_)
-    parts += wall(lambda u, y, o: V(u, y, z0 - o), x0, x1, y0, y1, mat)
+    parts += wall(lambda u, y, o: V(u, y, z0 - o), x0, x1, y0, y1, mat, back_)
     for x, s in ((x0, -1), (x1, 1)):
         at = lambda u, y, o, x=x, s=s: V(x + s * o, y, u)
-        parts += wall(at, z0, z1, y0, y1, mat)
+        parts += wall(at, z0, z1, y0, y1, mat, left_ if s < 0 else right_)
         if gable:
             parts.append(hull([at(u, y, o) for u, y in ((z0 + 2, y1), (z1 - 2, y1), ((z0 + z1) / 2, gable - 8)) for o in (-4, 0)], mat))  # so there's something behind the boards
             parts += wall(at, z0, z1, y1, gable - 8, mat, top=lambda y: (y - y1) / (gable - y1) * (z1 - z0) / 2 + 2)

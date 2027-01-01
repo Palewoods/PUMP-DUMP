@@ -16,8 +16,11 @@ at the camera. A man in a robe worries about his timesheet while the dead sit up
 
 ## Who's who
 
-- **You.** Trenchcoat, fedora, dead. Who you were is left open: nobody knows, and nobody at Morrow wrote it down
-  properly. The paperwork just has you as a unit number. That leaves room to fill it in later.
+- **Lester Day.** You. Trenchcoat, fedora, dead. He sold things outside the company, in a sort of grey market, until Tom Morrow
+  called in a favour and had him killed. He'd already started to go off by the time they used him for the ritual. He was never
+  buried. The name rhymes with something; nobody ever says what. The demo leaves all this out.
+- **Nick O'Time.** His old business partner, and the favour. He sold Lester for a house on Handshake Close, with a dishwasher.
+  He means well about as far as the front door. (The name's a working one.)
 - **Morrow Freight.** The cult *is* the company. There's no secret temple behind a respectable front: the ritual is a
   department, with a budget. It owns the docks, the trains, the city block, the hospital, and most of the
   police. Its promise to staff is that nobody at Morrow ever has to retire. You're not fighting a cult, you're fighting
@@ -52,7 +55,7 @@ You wake up with nothing but the ritual knife they used on you. Every gun is fou
 | Gun | Where |
 |---|---|
 | Ritual knife | The Forest, in your own chest |
-| Shotgun (Model 311) | The Suburbs, on a front lawn |
+| Shotgun (Model 311) | The Suburbs, in the first garage |
 | Revolver | The Yard, by the gatekeeper's hut |
 | Galil | The Ship, in an open container near the bow |
 | Rocket launcher | The City, in the police van on the square |
@@ -115,6 +118,21 @@ urn and an agenda on an easel. Played from your own eyes, at the start of a new 
    it. Tom Morrow has a nine o'clock, and leaves somebody else to deal with it.
 5. **You get up**, and nobody in the clearing has been trained for that.
 
+## One thing leads to the next
+
+The demo was six places. The full game has the same six, each of them because of the last one.
+
+| Level | Why you're there | What you do | What it leads to |
+|---|---|---|---|
+| Forest | You woke up dead | Go after Tom, who drives off | On the altar, the receipt for you: the favour was paid to an address on Handshake Close |
+| Suburbs | Somebody there got paid for you | Work out which house | It's your old partner. He says Tom sails tonight, from the yard |
+| Yard | To stop that ship | The gangway's guarded, so get yourself shipped: the tracks, the crane, a crate | You're loaded as cargo |
+| Ship | Tom's aboard | Start at the bottom of the hold and fight up | He's taken the lifeboat. Turn her round and ram the city |
+| City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
+| Tower | To finish it | As it is | The helicopter |
+
+Built so far: the Suburbs. The other chapters below are still as the demo has them.
+
 ## Level 1: The Forest
 
 The rampage, with nothing but the knife. The staff in robes either come at you with a ceremonial dagger they've never
@@ -124,12 +142,29 @@ everybody parked.
 
 ## Level 2: The Suburbs
 
-You come out of the woods at dawn into Morrow Heights, a street of company houses. Everyone is confused: there's a dead
-man walking down the road. They come out in dressing gowns, curlers and a barbecue apron, stare, say something, and then
-fetch the shotgun. Halfway down, the Homeowners Association turns up in squads, and there's a checkpoint before the gates.
+Morrow Heights: four streets round a park, and a gated close off the top of it. You come out of the woods through a hole in
+somebody's back fence, with a receipt that only says Handshake Close. Everyone is confused: there's a dead man in the garden.
+They come out in dressing gowns, curlers and a barbecue apron, stare, say something, and then fetch the shotgun.
 
-**You don't have to kill anybody.** The gates are open from the start. Getting out alive is the only goal, and the tag on
-screen counts what you did.
+**Finding the house.** There are five on the close. Three things tell you about his, in any order, and only one house fits them all:
+
+- The Oddys' mail. They've had his by mistake: a stairlift brochure, sent back with NO STAIRS written on it. He has one floor.
+- A telephone off the hook in Mrs Tully's kitchen, with somebody still going on in it. He has a new red car.
+- The association's files. Three flamingos. The limit's two.
+
+Every other mailbox has something in it too. The close wants an eye to open it, and the association's treasurer is having a
+barbecue round the side of its office. Knock at the wrong house and you get what you'd expect. You could guess; nothing stops you.
+
+**Nick** opens the door when you knock, tells you why he did it and where Tom's going, and asks if you're square. He's already
+pressed the button. What you do about him is up to you, and the end of the level says which you did. If you don't let him
+finish, there's a ticket in his case that says the same.
+
+**The lockdown.** The curfew comes down, the close's gate shuts behind you, squads turn out, and there are barricades across the
+streets you came by. The association came in through the back of the close and left that way open, and its van is stuck in the
+main gate. So it's out through the gardens, and down through a place you now know.
+
+**You don't have to kill anybody.** The tag on screen counts what you did. Ten of the houses are only to look at; seven you can go
+into, and straight through: front room, kitchen, garage, back garden, or up the stairs and out over the porch.
 
 ## Level 3: The Yard
 

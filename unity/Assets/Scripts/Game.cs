@@ -58,6 +58,8 @@ namespace PumpDump
         public Customer Customer { get; private set; }
         /// And what only the Tower has: floors.
         public Tower Tower { get; private set; }
+        /// And the Suburbs: a man to find.
+        public Estate Estate { get; private set; }
         /// What you need telling right now, if anything.
         public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : Asking ? $"LOCKED. IT WANTS {Asking.plan.Name}" : null;
         /// The gate you're stood at without what it wants.
@@ -96,7 +98,7 @@ namespace PumpDump
         /// Whether there's one to go back to, and when you got to the last.
         public bool Saved => saved != null;
         public float Stopped { get; private set; }
-        public Vector3? NextStop => stop < Level.stops.Length ? Level.stops[stop] : null;
+        public Vector3? NextStop => !Level.estate && stop < Level.stops.Length ? Level.stops[stop] : null;
         /// What's been picked up in this level, by place.
         public HashSet<Vector3> Taken { get; private set; } = new();
 
@@ -113,7 +115,7 @@ namespace PumpDump
         public int Left { get; private set; }
         public int Kills { get; private set; }
         public float Clock { get; private set; }
-        public bool ExitOpen => Level.exit != null && (!Shut || Cheats.Free);
+        public bool ExitOpen => Level.exit != null && ((Estate ? Estate.Out : !Shut) || Cheats.Free);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
         /// Hearing their hearts: everyone left shows through walls. Only where they've all got to be found.
         public bool Hearing => hearing > 0;
@@ -282,6 +284,7 @@ namespace PumpDump
             City = null;
             Customer = null;
             Tower = null;
+            Estate = null;
             Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
@@ -292,7 +295,7 @@ namespace PumpDump
             Light(Level.mood, built.lamps);
             foreach (var part in built.parts)
                 foreach (var (at, times) in part.lamps) Lamp(at, part.mood ?? Level.mood, part.root, times);
-            for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training));
+            for (var i = 0; i < Level.hunters.Length; i++) hunters.Add(Hunter.Spawn(Level.hunters[i], i, Level.looks?[i] ?? i % 4, LevelIndex == Levels.Training, i < Level.yaws?.Length ? Level.yaws[i] : null));
             Hunter.said = null;
             foreach (var feet in Level.dummies) Dummy.Spawn(feet, Quaternion.Euler(0, 180, 0));
             if (Level.exit is { } exit) Exit.Put(exit);
@@ -322,6 +325,7 @@ namespace PumpDump
                 Customer = Customer.Begin(built.root);
             }
             if (Level.tower) Tower = Tower.Begin(built);
+            if (Level.estate) Estate = Estate.Begin(built.root);
             foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
             if (Tower) Tower.Resume(Player.State.position);
             if (saved == null) return;
@@ -330,9 +334,25 @@ namespace PumpDump
 
         public void Forget() => saved = null;
 
+        /// How near you have to get to one in a place with no one way through it.
+        const float Beside = 250;
+
         /// The furthest checkpoint you've got to, if it's a new one.
         void Mark()
         {
+            if (Level.estate)
+            {
+                // In any order, and then once more each on the way out.
+                for (var i = 0; i < Level.stops.Length; i++)
+                {
+                    var (at, mark) = (Level.stops[i], 1 << (i + (Estate.Out ? Level.stops.Length : 0)));
+                    if ((stop & mark) != 0 || Vector3.Distance(Player.State.position, at) > Beside) continue;
+                    stop |= mark;
+                    Save(at);
+                    return;
+                }
+                return;
+            }
             for (var i = Level.stops.Length - 1; i >= stop; i--)
             {
                 var at = Level.stops[i];
@@ -344,7 +364,7 @@ namespace PumpDump
         }
 
         /// Back to here, and to how things are now, if it goes wrong.
-        void Save(Vector3 at)
+        public void Save(Vector3 at)
         {
             Stopped = Clock;
             saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = Weapons.Keep() };
@@ -536,6 +556,7 @@ namespace PumpDump
             if (City) City.Tick(dt);
             if (Customer) Customer.Tick(dt);
             if (Tower) Tower.Tick(dt);
+            if (Estate) Estate.Tick(dt);
             if (Unarmed) Heart.held = false;
             else
             {
