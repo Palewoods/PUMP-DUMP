@@ -7,6 +7,9 @@ namespace PumpDump
     /// What the console (the key under Escape) turns on, until you quit.
     public static class Cheats
     {
+        /// Only for whoever starts the game with -cheats (Cheats.cmd does): everybody else has to play it.
+        public static readonly bool Allowed = Dev.Running || Application.isEditor || Array.IndexOf(Environment.GetCommandLineArgs(), "-cheats") >= 0;
+
         /// Nothing hurts you, not even your own heart stopping.
         public static bool God;
         /// Every gate and way out's open.

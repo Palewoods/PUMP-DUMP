@@ -97,6 +97,7 @@ namespace PumpDump
                 r.renderMode = ParticleSystemRenderMode.Stretch;
                 r.lengthScale = 1.6f;
                 r.velocityScale = 0.02f;
+                r.maxParticleSize = 0.03f; // of the screen: one in your face is still a drop, not a wall
             }
             r.sharedMaterial = look;
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

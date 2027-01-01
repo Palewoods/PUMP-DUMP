@@ -8,7 +8,7 @@ namespace PumpDump
     /// clipboard when you stop, die or get out. Mouse, keys or gamepad.
     public class Menu
     {
-        public enum Screen { None, Title, Levels, HeartRate, Perk, Controls, Settings, Paused, Died, Upgrade, Cleared, Cheats }
+        public enum Screen { None, Title, Levels, HeartRate, Perk, Controls, Settings, Paused, Died, Upgrade, Cleared, Cheats, Credits }
 
         static readonly Color Ink = new Color32(30, 22, 20, 255), Faded = new Color32(84, 66, 56, 255), Red = new Color32(120, 14, 14, 255);
         static readonly Color Plain = new Color32(44, 30, 24, 255), Bone = new Color32(214, 200, 178, 255), Dark = new Color32(20, 14, 14, 255);
@@ -51,14 +51,15 @@ namespace PumpDump
             var next = Levels.Next(Game.I.LevelIndex);
             return Current switch
             {
-                Screen.Title when Run.Kept != null => new() { "CONTINUE", "NEW RUN", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
-                Screen.Title => new() { "PLAY", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "QUIT" },
+                Screen.Title when Run.Kept != null => new() { "CONTINUE", "NEW RUN", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "CREDITS", "QUIT" },
+                Screen.Title => new() { "PLAY", "LEVEL SELECT", "TRAINING", "CONTROLS", "SETTINGS", "CREDITS", "QUIT" },
                 Screen.Paused => new() { "RESUME", "RESTART LEVEL", "CONTROLS", "SETTINGS", "MAIN MENU" },
                 Screen.Died when Game.I.Saved => new() { "RETRY", "RESTART LEVEL", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Died => new() { "RETRY", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
                 Screen.Cheats => new() { "GOD MODE: " + (Cheats.God ? "ON" : "OFF"), "OPEN GATES: " + (Cheats.Free ? "ON" : "OFF"), "KILL EVERYONE", "BACK TO IT" },
+                Screen.Credits => new() { "BACK" },
                 _ => new(),
             };
         }
@@ -76,10 +77,12 @@ namespace PumpDump
 
         Rect Place(int i)
         {
+            if (Current == Screen.Levels) return new Rect(9 + i * 104, 60 - (i == Selected ? 9 : 0), 102, 190);
             if (Cards) return new Rect(Mathf.Round(320 - (Step * (Count - 1) + 122) / 2 + i * Step), 60 - (i == Selected ? 9 : 0), 122, 190);
             return Current switch
             {
-                Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), 146 + i * (Count > 6 ? 28 : 29) - (Count > 6 ? 4 : 0), 184, 33),
+                Screen.Title => new Rect(28 + (i == Selected ? 8 : 0), (Count > 7 ? 138 : 142) + i * (Count > 7 ? 25 : 28), 184, 33),
+                Screen.Credits => Take,
                 Screen.Settings when i == 0 => new Rect(120, 42, 4 * TabWidth, 22),
                 Screen.Settings when Row(i) != null => new Rect(120, 74 + (i - 1) * 30, 400, 30),
                 Screen.Controls when i < Count - 2 => new Rect(36 + i / Rows * 308, 44 + i % Rows * 20, 260, 20),
@@ -115,7 +118,7 @@ namespace PumpDump
             }
             bool On(UnityEngine.InputSystem.Controls.ButtonControl b) => b != null && b.wasPressedThisFrame;
             var back = On(k?.escapeKey) || On(g?.startButton) || (Current != Screen.None && On(g?.buttonEast));
-            if (On(k?.backquoteKey) && Current is Screen.None or Screen.Paused or Screen.Cheats)
+            if (On(k?.backquoteKey) && Cheats.Allowed && Current is Screen.None or Screen.Paused or Screen.Cheats)
             {
                 if (Current == Screen.Cheats) Resume();
                 else
@@ -216,7 +219,7 @@ namespace PumpDump
             {
                 case Screen.Levels or Screen.HeartRate: Show(Screen.Title); break;
                 case Screen.Perk: Show(Screen.HeartRate); break;
-                case Screen.Controls or Screen.Settings: Show(from); break;
+                case Screen.Controls or Screen.Settings or Screen.Credits: Show(from); break;
                 case Screen.Paused or Screen.Cheats: Resume(); break;
             }
         }
@@ -261,7 +264,9 @@ namespace PumpDump
                 case Screen.Title when i == 2: Fresh(Levels.Training); break;
                 case Screen.Title when i == 3: Open(Screen.Controls); break;
                 case Screen.Title when i == 4: Open(Screen.Settings); break;
+                case Screen.Title when i == 5: Open(Screen.Credits); break;
                 case Screen.Title: Application.Quit(); break;
+                case Screen.Credits: Back(); break;
                 case Screen.Levels: Fresh(i + 1); break;
                 case Screen.HeartRate:
                     game.TierIndex = i;
@@ -334,15 +339,19 @@ namespace PumpDump
                     Paint.Art("Logo", 36, 12);
                     Labels();
                     Paint.Picture(Held.Portrait, 330, 131);
+                    Paint.Text($"DEMO {Application.version}", 622, 338, "Small", Dim, 1, Dark);
                     break;
                 case Screen.Levels:
                     Table("WHERE ARE THEY?");
                     for (var i = 0; i < Count; i++) if (i != Selected) LevelCard(i);
                     LevelCard(Selected);
+                    var about = Paint.Wrap(Levels.All[Selected + 1].blurb, "Small", 420);
+                    for (var i = 0; i < about.Count; i++) Paint.Text(about[i], 320, 254 + i * 11, "Small", Bone, 0.5f, Dark);
                     TakeIt("THIS ONE");
                     break;
                 case Screen.HeartRate:
                     Table("HOW FAST DOES IT BEAT?");
+                    Paint.Text("FASTER HITS HARDER, BUT YOU'LL BE SQUEEZING IT MORE. FIRST TIME DEAD? TAKE STEADY", 320, 37, "Small", Bone, 0.5f, Dark);
                     for (var i = 0; i < Count; i++) if (i != Selected) HeartCard(i);
                     HeartCard(Selected);
                     var tier = Kit.I.heart.tiers[Selected];
@@ -419,9 +428,29 @@ namespace PumpDump
                     if (got != null) lines.Add(("TOOK", got));
                     else if (next != 0) lines.Add(("NEXT", Levels.All[next].name));
                     Report(game.Level.done, lines.ToArray());
+                    if (next != 0) break;
+                    Paint.Text("TOM MORROW GOT AWAY. HE ALWAYS DOES, SO FAR", 320, 183, "Small", Ink, 0.5f);
+                    Paint.Text("THE REST IS STILL BEING DUG UP. THANK YOU FOR PLAYING", 320, 192, "Small", Ink, 0.5f);
+                    break;
+                case Screen.Credits:
+                    Table("WHO TO BLAME");
+                    Paint.Text("A GAME BY PALEWOODS", 320, 62, "Head", Lit, 0.5f, Dark);
+                    for (var i = 0; i < Blame.Length; i++)
+                    {
+                        Paint.Text(Blame[i].what, 306, 104 + i * 22, "Body", Dim, 1, Dark);
+                        Paint.Text(Blame[i].who, 334, 104 + i * 22, "Body", Bone, 0, Dark);
+                    }
+                    Paint.Text("MORROW FREIGHT ISN'T A REAL COMPANY. PLEASE DON'T SEND THEM YOUR CV", 320, 244, "Small", Dim, 0.5f, Dark);
+                    Labels();
                     break;
             }
         }
+
+        static readonly (string what, string who)[] Blame =
+        {
+            ("GUITARS, BASSES AND DRUMS", "KARORYFER SAMPLES"), ("RECORDINGS OF EVERYTHING ELSE", "THE PEOPLE OF OPENGAMEART.ORG"),
+            ("LETTERING ON THE SIGNS", "FIRA MONO, BY MOZILLA"), ("MADE WITH", "UNITY AND BLENDER"), ("THE SOURCE", "GITHUB.COM/PALEWOODS/PUMP-DUMP"),
+        };
 
         static void Table(string heading)
         {
@@ -435,8 +464,8 @@ namespace PumpDump
             Paint.Text(heading, 320, 100, "Ink", Red, 0.5f);
             for (var i = 0; i < lines.Length; i++)
             {
-                Paint.Text(lines[i].what, 190, 150 + i * 16, "Body", Faded);
-                Paint.Text(lines[i].which, 456, 150 + i * 16, "Body", Ink, 1);
+                Paint.Text(lines[i].what, 190, 140 + i * 15, "Body", Faded);
+                Paint.Text(lines[i].which, 456, 140 + i * 15, "Body", Ink, 1);
             }
             Game.I.Menu.Labels();
         }
@@ -460,9 +489,12 @@ namespace PumpDump
         {
             var at = Place(i);
             var chosen = i == Selected;
-            Paint.Cut("Card", at.x, at.y, new RectInt(chosen ? 122 : 0, 0, 122, 190));
-            var big = Paint.Measure(heading, "Head") < 96;
-            Paint.Text(heading, at.x + 61, at.y + (big ? 38 : 40), big ? "Head" : "Body", chosen ? Red : Ink, 0.5f);
+            // A narrower one has its middle taken out.
+            int wide = (int)at.width, left = wide / 2, from_ = chosen ? 122 : 0;
+            Paint.Cut("Card", at.x, at.y, new RectInt(from_, 0, left, 190));
+            Paint.Cut("Card", at.x + left, at.y, new RectInt(from_ + 122 - wide + left, 0, wide - left, 190));
+            var big = Paint.Measure(heading, "Head") < wide - 26;
+            Paint.Text(heading, at.x + left, at.y + (big ? 38 : 40), big ? "Head" : Paint.Measure(heading, "Body") < wide - 14 ? "Body" : "Small", chosen ? Red : Ink, 0.5f);
             return at;
         }
 
@@ -479,9 +511,10 @@ namespace PumpDump
         {
             var level = Levels.All[i + 1];
             var at = Card(i, level.name);
-            Note(level.blurb, at.x + 16, at.y + 62);
-            Paint.Text("PEOPLE", at.x + 16, at.y + 162, "Small", Faded);
-            Paint.Text(level.hunters.Length.ToString(), at.x + 104, at.y + 157, "Head", Red, 1);
+            Paint.Fill(at.x + 11, at.y + 58, 80, 92, Plain);
+            Paint.Art("Level" + (i + 1), at.x + 12, at.y + 59);
+            Paint.Text("PEOPLE", at.x + 12, at.y + 162, "Small", Faded);
+            Paint.Text(level.hunters.Length.ToString(), at.x + 89, at.y + 157, "Head", Red, 1);
         }
 
         void HeartCard(int i)

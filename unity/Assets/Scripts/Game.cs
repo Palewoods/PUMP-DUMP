@@ -102,7 +102,7 @@ namespace PumpDump
 
         /// The run's choices, kept for retries and the next level.
         public int LevelIndex { get; set; } = Levels.Forest;
-        public int TierIndex { get; set; }
+        public int TierIndex { get; set; } = 1;
         public Perk Perk { get; set; }
 
         public Level Level => Levels.All[LevelIndex];
@@ -545,6 +545,7 @@ namespace PumpDump
             safe -= dt;
             foreach (var hunter in hunters) hunter.Tick(dt);
             Health.Tick(dt);
+            Hud.Learn(dt);
             GameInput.Clear();
             Clock += dt;
             Left = 0;

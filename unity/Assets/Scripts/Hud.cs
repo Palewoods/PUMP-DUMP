@@ -15,6 +15,47 @@ namespace PumpDump
         /// Seconds the monitor takes to draw across.
         const float SweepTime = 2.4f;
 
+        /// What everybody's told once, one at a time, each until they've done it.
+        static readonly (Act act, string what)[] Lessons =
+        {
+            (Act.Forward, "RUN"), (Act.Fire, "HIT THEM"), (Act.Dash, "DASH. NOTHING CAN HURT YOU WHILE IT LASTS"), (Act.Jump, "JUMP, AND ONCE MORE IN THE AIR"), (Act.Slide, "SLIDE. FROM THE AIR, SLAM"),
+        };
+        const float ReadTime = 1.2f;
+        const string Saved = "Taught";
+        static int? taught;
+        static float shown;
+
+        static int Taught
+        {
+            get => taught ??= Dev.Running ? 0 : PlayerPrefs.GetInt(Saved);
+            set
+            {
+                taught = value;
+                if (!Dev.Running) PlayerPrefs.SetInt(Saved, value);
+            }
+        }
+
+        /// Every tick, while what's pressed in it is still known.
+        public static void Learn(float dt)
+        {
+            if (Game.I.Ritual || Game.I.Unarmed || Taught >= Lessons.Length) return;
+            shown += dt;
+            var act = Lessons[Taught].act;
+            if (shown < ReadTime || !(act == Act.Forward ? GameInput.Move() != Vector2.zero : GameInput.Pressed(act))) return;
+            Taught++;
+            shown = 0;
+        }
+
+        static void Teach()
+        {
+            if (Taught >= Lessons.Length) return;
+            var (act, what) = Lessons[Taught];
+            var keys = act == Act.Forward ? string.Join(" ", System.Array.ConvertAll(new[] { Act.Forward, Act.Left, Act.Back, Act.Right }, a => GameInput.Name(a))) : GameInput.Name(act);
+            float middle = Mathf.Round(Paint.Width / 2), y = Paint.Height - 44;
+            Paint.Text($"[{keys}]", middle, y, "Head", new Color(1, 0.72f, 0.3f), 0.5f, Dark);
+            Paint.Text(what, middle, y + 20, "Body", Bone, 0.5f, Dark);
+        }
+
         /// Somebody who has to be got through, and how much of them's left.
         static void Bar(string name, float share)
         {
@@ -67,6 +108,7 @@ namespace PumpDump
             Carrying(game);
             if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
             Words(game, low);
+            Teach();
         }
 
         static void Crosshair(Game game)

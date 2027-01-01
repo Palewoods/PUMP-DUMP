@@ -45,6 +45,7 @@ namespace PumpDump.EditorTools
             PlayerSettings.companyName = "Palewoods";
             PlayerSettings.productName = "PUMP&DUMP";
             PlayerSettings.bundleVersion = "0.6.0";
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Editor/Icon.png") }, IconKind.Any);
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.resizableWindow = true;
