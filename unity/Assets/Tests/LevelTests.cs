@@ -217,7 +217,7 @@ namespace PumpDump
             {
                 var at = level.stops[i];
                 Check(at, $"checkpoint {i}");
-                if (!level.estate && at.z <= before) wrong += $"checkpoint {i} at {at} is no further than the one before\n";
+                if (level.errand == null && at.z <= before) wrong += $"checkpoint {i} at {at} is no further than the one before\n";
                 before = at.z;
             }
             foreach (var at in level.rockets) Check(at, "a crate of rockets");
@@ -656,7 +656,7 @@ namespace PumpDump
                 shut.AddComponent<BoxCollider>().size = new(plan.wide, plan.high, 12);
                 return shut;
             }).ToArray();
-            if (level.estate) Put(Heights.Leaves.Where(l => l.opens));
+            if (index == 2) Put(Heights.Leaves.Where(l => l.opens));
             for (var i = 0; i < gates.Length; i++)
             {
                 var plan = level.locks[i];
@@ -667,7 +667,7 @@ namespace PumpDump
                 var places = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).ToArray();
                 if (!places.Any(p => Vector3.Distance(p, plan.at) < 60)) wrong += $"no way to {plan.Name}\n";
                 // Beside the gate's wall there may be more deck to walk on. What counts is where you'd be going.
-                var goals = level.stops.Append(level.exit.Value).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => level.estate ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : at.z > plan.gate.z);
+                var goals = level.stops.Append(level.exit.Value).Append(Woods.Road).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => index == 2 ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : index == 1 ? at == Woods.Road && plan.wide > 0 : at.z > plan.gate.z);
                 foreach (var at in goals) if (places.Any(p => Vector3.Distance(p, at) < 60)) wrong += $"no need of {plan.Name} to get to {at}\n";
                 gates[i].SetActive(false);
             }
@@ -734,6 +734,44 @@ namespace PumpDump
             var out_ = Walk(Heights.Nicks.Of(-100, 13, 40), level.exit.Value);
             if (Vector3.Distance(out_, level.exit.Value) > 60) wrong += $"out of his house you get to {out_}\n";
             Assert.IsEmpty(wrong);
+        }
+
+        /// Three things in three directions, each to be had without either of the others, and everything there's to read can be
+        /// walked up to. The gate wants the power on first.
+        [Test]
+        public void What_you_need_in_the_forest_can_be_had_in_any_order()
+        {
+            Build(Levels.Forest);
+            Put(Woods.Needs[0].gate, 0, new(Woods.Needs[0].wide, Woods.Needs[0].high, 12));
+            Physics.SyncTransforms();
+            Routes.Lay(root.transform);
+            var path = new UnityEngine.AI.NavMeshPath();
+            var wrong = "";
+            Vector3 Walk(Vector3 from, Vector3 to)
+            {
+                for (var i = 0; i < 9 && Routes.Find(from, to, path); i++)
+                {
+                    var gone = Vector3.Distance(from, path.corners[^1]);
+                    from = path.corners[^1];
+                    if (gone < 100) break;
+                }
+                return from;
+            }
+            Vector3 cars = new(0, 1, 2680);
+            foreach (var need in Woods.Needs)
+                foreach (var from in Woods.Needs.Where(n => n != need).Select(n => n.at).Append(cars))
+                    if (Walk(from, need.at) is var end && Vector3.Distance(end, need.at) > 60) wrong += $"from {from} to {need.Name} you get to {end}\n";
+            foreach (var clue in Woods.Clues)
+            {
+                var eye = Walk(cars, clue.at + Vector3.down * 45) + Vector3.up * 64;
+                if (Vector3.Distance(eye, clue.at) > 115) wrong += $"{clue.title}: {Vector3.Distance(eye, clue.at):0} away at {eye}\n";
+            }
+            Assert.IsEmpty(wrong);
+            Assert.AreEqual(Woods.Needs[1].at, Woods.Needs[0].power);
+            foreach (var prop in new[] { "KeyKeys", "KeyHand", "Generator", "CarTom" }) Assert.IsTrue(Kit.I.Prop(prop), prop);
+            var all = Levels.All[Levels.Forest];
+            Assert.LessOrEqual(all.stops.Length * 2, 31, "they're kept as bits, twice over");
+            Assert.AreEqual(Woods.Last.to, all.locks[0].first, "the ones who wait for the bonfire are the last before the ambushes");
         }
 
         /// From behind you can get right up to them; in front you can't.

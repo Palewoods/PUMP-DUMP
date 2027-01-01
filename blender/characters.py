@@ -970,8 +970,6 @@ ALL = {
     "hunter_b": lambda: hunter("HunterB", "soldier", "human_b", "hair_dark"),
     "hunter_c": lambda: hunter("HunterC", "docker", "human_c", "hair_dark"),
     "hunter_d": lambda: hunter("HunterD", "fisher", "human_a", "hair_blond"),
-    "neighbour_a": lambda: hunter("HunterE", "robe", "human_a", "hair_grey"), "neighbour_b": lambda: hunter("HunterF", "grill", "human_a", "hair_brown", "fork"),
-    "neighbour_c": lambda: hunter("HunterG", "nightie", "human_b", "hair_dark"), "association": lambda: hunter("HunterH", "hoa", "human_a", "hair_blond"),
     "handler": lambda: hunter("Handler", "docker", "human_a", "hair_brown", "gaff", "kapok"),
     "dummy": dummy, "gibs": gibs,
 }

@@ -336,7 +336,7 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
 
 
 # Who you see up close, or for long: triangles, pixels.
-CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
+CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), **{"Hunter" + k: (1500, 512) for k in "EFGH"}, "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
 INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGuards", "CarCab")  # you stand in these, with a wall at your elbow
 
 

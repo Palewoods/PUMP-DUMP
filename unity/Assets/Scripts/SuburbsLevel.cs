@@ -28,12 +28,6 @@ namespace PumpDump
         }
 
         /// Something to read, or hear. `tells`: what it says about him, if it does.
-        public class Clue
-        {
-            public Vector3 at;
-            public string title, words, tells;
-        }
-
         /// What's shut: somewhere across a way through, along x or not, and whether the lockdown opens it or shuts it.
         public class Leaf
         {
@@ -138,7 +132,7 @@ namespace PumpDump
 
         public static Level Level() => new()
         {
-            name = "THE SUBURBS", air = "Night", toll = "RESIDENTS KILLED", estate = true,
+            name = "THE SUBURBS", air = "Night", toll = "RESIDENTS KILLED", errand = Estate.Begin,
             blurb = "The receipt says Handshake Close. Somebody there got paid for you. You don't have to kill the neighbours. They'll try to kill you.",
             spawn = new(-1100, 1, -2700), exit = new(1470, 0, -1700), leave = "THE MAIN GATE'S JAMMED OPEN. GET OUT",
             hunters = Everyone.Select(p => p.at).ToArray(), looks = Everyone.Select(p => p.look).ToArray(), yaws = Everyone.Select(p => p.yaw).ToArray(),
@@ -582,7 +576,7 @@ namespace PumpDump
             foreach (var (x, z) in new[] { (-1100, -8200), (-1020, -8230), (-650, -8210), (-1240, -9100) }) b.Model("Flamingo", V(x, z > -8400 ? -36 : deep, z), x % 7 * 50);
             b.Lamp(-1380, -8300, 250);
             b.Lamp(-380, -9000, 250);
-            b.Hang(V(-875, 190, -9560));
+            b.Lamp(-1010, -9560, 250);
         }
 
         /// The silver band's last.

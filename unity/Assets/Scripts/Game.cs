@@ -59,9 +59,9 @@ namespace PumpDump
         /// And what only the Tower has: floors.
         public Tower Tower { get; private set; }
         /// And the Suburbs: a man to find.
-        public Estate Estate { get; private set; }
+        public Errand Errand { get; private set; }
         /// What you need telling right now, if anything.
-        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : Asking ? $"LOCKED. IT WANTS {Asking.plan.Name}" : null;
+        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : Asking ? Asking.Live ? $"LOCKED. IT WANTS {Asking.plan.Name}" : "THERE'S NO POWER TO IT" : null;
         /// The gate you're stood at without what it wants.
         public Gate Asking => gates.Find(g => g.Asking);
         /// The next one that's shut.
@@ -98,7 +98,7 @@ namespace PumpDump
         /// Whether there's one to go back to, and when you got to the last.
         public bool Saved => saved != null;
         public float Stopped { get; private set; }
-        public Vector3? NextStop => !Level.estate && stop < Level.stops.Length ? Level.stops[stop] : null;
+        public Vector3? NextStop => Level.errand == null && stop < Level.stops.Length ? Level.stops[stop] : null;
         /// What's been picked up in this level, by place.
         public HashSet<Vector3> Taken { get; private set; } = new();
 
@@ -115,7 +115,7 @@ namespace PumpDump
         public int Left { get; private set; }
         public int Kills { get; private set; }
         public float Clock { get; private set; }
-        public bool ExitOpen => Level.exit != null && ((Estate ? Estate.Out : !Shut) || Cheats.Free);
+        public bool ExitOpen => Level.exit != null && ((Errand ? Errand.Out : !Shut) || Cheats.Free);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
         /// Hearing their hearts: everyone left shows through walls. Only where they've all got to be found.
         public bool Hearing => hearing > 0;
@@ -284,7 +284,7 @@ namespace PumpDump
             City = null;
             Customer = null;
             Tower = null;
-            Estate = null;
+            Errand = null;
             Dark = 0;
             var sound = System.Array.Find(Kit.I.sounds, s => s.name == Level.air);
             if (air.clip != sound) (air.clip = sound).LoadAudioData();
@@ -308,10 +308,10 @@ namespace PumpDump
             foreach (var at in Level.rockets) if (!Taken.Contains(at)) Found.Rockets(at);
             foreach (var plan in Level.locks)
             {
-                gates.Add(Gate.Put(plan));
+                if (plan.wide > 0) gates.Add(Gate.Put(plan));
                 for (var i = 0; i < plan.ambush.Length; i++) hunters[plan.first + i].Sleep();
                 if (Taken.Contains(plan.at)) Spring(plan);
-                else Found.Key(plan);
+                else if (plan.piece != Piece.Power) Found.Key(plan);
             }
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             (Kills, Clock, heard, stop, Stopped) = saved != null ? (saved.kills, saved.clock, saved.heard, saved.next, -99) : (0, 0, 0, 0, -99);
@@ -325,7 +325,7 @@ namespace PumpDump
                 Customer = Customer.Begin(built.root);
             }
             if (Level.tower) Tower = Tower.Begin(built);
-            if (Level.estate) Estate = Estate.Begin(built.root);
+            if (Level.errand != null) Errand = Level.errand(built.root);
             foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
             if (Tower) Tower.Resume(Player.State.position);
             if (saved == null) return;
@@ -340,12 +340,12 @@ namespace PumpDump
         /// The furthest checkpoint you've got to, if it's a new one.
         void Mark()
         {
-            if (Level.estate)
+            if (Level.errand != null)
             {
                 // In any order, and then once more each on the way out.
                 for (var i = 0; i < Level.stops.Length; i++)
                 {
-                    var (at, mark) = (Level.stops[i], 1 << (i + (Estate.Out ? Level.stops.Length : 0)));
+                    var (at, mark) = (Level.stops[i], 1 << (i + (Errand.Out ? Level.stops.Length : 0)));
                     if ((stop & mark) != 0 || Vector3.Distance(Player.State.position, at) > Beside) continue;
                     stop |= mark;
                     Save(at);
@@ -556,7 +556,7 @@ namespace PumpDump
             if (City) City.Tick(dt);
             if (Customer) Customer.Tick(dt);
             if (Tower) Tower.Tick(dt);
-            if (Estate) Estate.Tick(dt);
+            if (Errand) Errand.Tick(dt);
             if (Unarmed) Heart.held = false;
             else
             {
@@ -897,7 +897,7 @@ namespace PumpDump
             if (!game.Playing || (lies && !shown)) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
-            if (opens != null) Sfx.Play("Squelch");
+            if (opens != null) Sfx.Play(opens.piece == Piece.Keys ? "Take" : "Squelch");
             else if (rockets)
             {
                 if (!game.Weapons.Restock(Weapons.CrateOfRockets)) return; // full up: it'll keep

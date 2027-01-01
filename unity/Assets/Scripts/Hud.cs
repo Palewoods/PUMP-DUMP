@@ -239,7 +239,7 @@ namespace PumpDump
                 var gun = Found.latest;
                 Say(Found.key is { } key ? key.Name : Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{GameInput.Name(Act.Weapon1 + (int)kind)}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 if (Found.secret) Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", Mathf.Round(Paint.Height / 2) + 30, new Color(0.95f, 0.2f, 0.16f));
-                Say(Found.key?.piece switch { Piece.Hand => "THERE'S A GATE THAT'LL WANT TO SHAKE IT", Piece.Eye => "THERE'S A GATE THAT'LL WANT TO SEE IT", _ => null } ?? (Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun)), Mathf.Round(Paint.Height / 2) + 58, Bone);
+                Say(Found.key?.piece switch { Piece.Hand => "THERE'S A GATE THAT'LL WANT TO SHAKE IT", Piece.Eye => "THERE'S A GATE THAT'LL WANT TO SEE IT", Piece.Keys => "THE TAG SAYS OCHRE. SO DOES ONE OF THE CARS", _ => null } ?? (Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun)), Mathf.Round(Paint.Height / 2) + 58, Bone);
                 if (gun is { } odd && Odd.Used(odd) != null) Say($"[{GameInput.Name(Act.Swap)}] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
@@ -249,9 +249,9 @@ namespace PumpDump
                 Say(game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
-            if (game.Estate) Home(game, Say);
+            if (game.Errand && !game.Ritual) Home(game, Say);
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
-            if (game.Asking is { } shut && shut) Say(shut.plan.hint, 34, Bone);
+            if (game.Asking is { } shut && shut) Say(shut.Live ? shut.plan.hint : shut.plan.dead, 34, Bone);
             if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : null) is { } bar) Bar(bar.name, bar.share);
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
@@ -282,17 +282,17 @@ namespace PumpDump
             if (low && blink) Say(game.Both ? $"[{GameInput.Name(Act.Hang)}] SQUEEZE" : game.Heart.held ? "SQUEEZE" : $"[{GameInput.Name(Act.Heart)}] " + (game.Heart.Flatlined ? "YOUR HEART STOPPED" : "YOUR HEART'S FADING"), Mathf.Round(Paint.Height / 2) + 26, new Color(0.95f, 0.2f, 0.16f));
         }
 
-        /// In the Suburbs: what you're after, when that changes or you ask your heart, and whatever you're reading.
+        /// What you're after, when that changes or you ask your heart, and whatever you're reading.
         static void Home(Game game, System.Action<string, float, Color> say)
         {
             var amber = new Color(1, 0.72f, 0.3f);
-            if (!game.Estate.Out && game.Prompt == null && (game.Clock - game.Estate.ToldAt < IntroTime + 2 || game.Heart.held))
+            if (!game.Errand.Out && game.Prompt == null && (game.Clock - game.Errand.ToldAt < IntroTime + 2 || game.Heart.held))
             {
-                var (what, how) = game.Estate.Aim;
+                var (what, how) = game.Errand.Aim;
                 say(what, 20, Bone);
                 say(how, 34, amber);
             }
-            if (game.Estate.Reading is not { } clue) return;
+            if (game.Errand.Reading is not { } clue) return;
             var lines = Paint.Wrap(clue.words, "Body", 400);
             float y = Paint.Height - 178, middle = Mathf.Round(Paint.Width / 2);
             Paint.Fill(middle - 214, y - 8, 428, 30 + 14 * lines.Count, new Color(0.04f, 0.02f, 0.03f, 0.72f));

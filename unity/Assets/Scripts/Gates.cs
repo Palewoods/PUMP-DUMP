@@ -4,7 +4,8 @@ using static PumpDump.LevelBuilder;
 
 namespace PumpDump
 {
-    public enum Piece { Hand, Eye }
+    /// The keys and the power have no gate of their own.
+    public enum Piece { Hand, Eye, Keys, Power }
 
     /// A gate across the way on, and the part of somebody that opens it.
     public class Lock
@@ -15,10 +16,13 @@ namespace PumpDump
         /// Where it lies, and the middle of the gate's foot.
         public Vector3 at, gate;
         public float wide, high;
+        /// What has to be running before it'll look at anything, by place, and what it says to you until then.
+        public Vector3? power;
+        public string dead;
         /// Who comes once you've picked it up: they aren't about until then. `first`: where in the level's people they start.
         public (int look, Vector3 at)[] ambush = { };
         public int first;
-        public string Name => $"{whose}'S {(piece == Piece.Hand ? "HAND" : "EYE")}";
+        public string Name => piece switch { Piece.Hand => $"{whose}'S HAND", Piece.Eye => $"{whose}'S EYE", _ => whose };
     }
 
     public class Gate : MonoBehaviour
@@ -31,9 +35,22 @@ namespace PumpDump
         /// Stood at it, and it won't.
         public bool Asking { get; private set; }
         public bool Carried => Game.I.Taken.Contains(plan.at);
+        public bool Live => plan.power is not { } at || Game.I.Taken.Contains(at);
         Transform leaf;
         Material lamp;
-        float sunk;
+        float sunk, up = 1;
+
+        /// Left down in the ground for somebody to drive over, 0, until they have.
+        public float Up
+        {
+            set
+            {
+                up = value;
+                leaf.localPosition = Vector3.down * (plan.high + 2) * (1 - Mathf.SmoothStep(0, 1, up));
+                leaf.gameObject.SetActive(up > 0);
+                leaf.GetComponent<NavMeshObstacle>().enabled = up == 1;
+            }
+        }
 
         /// One piece of a gate's leaf, `low` to `high`. Only what's on the floor is solid.
         public static void Slab(Transform leaf, float wide, string look, float low, float high, float deep)
@@ -88,7 +105,7 @@ namespace PumpDump
         void FixedUpdate()
         {
             var game = Game.I;
-            if (!game.Playing || sunk >= 1) return;
+            if (!game.Playing || sunk >= 1 || up < 1) return;
             if (Open)
             {
                 sunk += Time.fixedDeltaTime / Takes;
@@ -99,7 +116,7 @@ namespace PumpDump
             }
             var to = game.Player.State.position - plan.gate;
             var here = Mathf.Abs(to.x) < plan.wide / 2 + 60 && Mathf.Abs(to.z) < Near && Mathf.Abs(to.y) < plan.high;
-            if (!Cheats.Free && !(here && Carried))
+            if (!Cheats.Free && !(here && Carried && Live))
             {
                 if (here && !Asking) Sfx.At("Click", plan.gate + Vector3.up * 50);
                 Asking = here;
@@ -112,6 +129,6 @@ namespace PumpDump
             Sfx.At("Groan", plan.gate + Vector3.up * 50);
         }
 
-        void Update() => lamp.SetColor("_BaseColor", Open ? new Color(0.35f, 1.6f, 0.4f) : new Color(2, 0.2f, 0.12f) * (Mathf.Repeat(Time.time, 1) < 0.6f ? 1 : 0.35f));
+        void Update() => lamp.SetColor("_BaseColor", Open ? new Color(0.35f, 1.6f, 0.4f) : !Live ? new Color(0.06f, 0.05f, 0.05f) : new Color(2, 0.2f, 0.12f) * (Mathf.Repeat(Time.time, 1) < 0.6f ? 1 : 0.35f));
     }
 }

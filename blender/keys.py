@@ -77,4 +77,38 @@ def reader_eye():
     head(parts, "EYE", 16, "ReaderEye")
 
 
-ALL = {"key_hand": key_hand, "key_eye": key_eye, "reader_hand": reader_hand, "reader_eye": reader_eye}
+def key_keys():
+    """Somebody's car keys, on a ring with a leather tag: 30 high, four times as big as they'd be, to be seen in the grass."""
+    parts = [panel(tube([V(math.cos(a) * 5, 9 + math.sin(a) * 5, 0) for a in (math.tau * k / 16 for k in range(17))], [0.55] * 17, "chrome", exact=5), 60)]
+    def key(turn, mat, z, teeth):
+        at = lambda x, y: V(0, 5, z) + rz(turn) @ V(x, y, 0)
+        flat = lambda pts: hull([at(x, y) + V(0, 0, d) for x, y in pts for d in (-0.45, 0.45)], mat, 0.15)
+        out = [flat([(math.cos(math.tau * k / 8) * 3.3, -2.6 + math.sin(math.tau * k / 8) * 3) for k in range(8)]), flat([(-1.1, -5), (1.1, -5), (1.1, -15.4), (0, -16.6), (-1.1, -15.4)])]
+        return out + [flat([(1, y), (1, y - 1.5), (1 + d, y - 1.3), (1 + d, y - 0.3)]) for y, d in teeth]
+    parts += key(-24, "brass", 0.9, [(-8, 1.3), (-10.2, 0.8), (-12.4, 1.5)]) + key(7, "steel", -0.3, [(-7.6, 0.9), (-9.6, 1.5), (-11.6, 1), (-13.4, 1.4)])
+    tag = lambda x, y, z: V(4, 6, -1.4) + rz(34) @ V(x, y, z)
+    parts.append(hull([tag(x, y, z) for x, y in ((-1.4, 0), (1.4, 0), (3.4, -3), (3.4, -14), (-3.4, -14), (-3.4, -3)) for z in (-0.5, 0.5)], "paint_ochre", 0.3))
+    finish(parts, "KeyKeys", 256, 0.4, 3, (0.4, 0.15, 1), [], 0.5)
+
+
+def generator():
+    """What runs the gate, the lights and the urn: 130 long (x), 62 deep, 78 high, its panel facing +z."""
+    parts = [b(-65, 65, 2, 9, s * 24 - 3, s * 24 + 3, "darksteel", 0.5) for s in (-1, 1)] + [b(x - 3, x + 3, 0, 5, -30, 30, "darksteel", 0.5) for x in (-50, 50)]
+    # The engine: a block with fins, a flywheel in its guard, and a cord to pull.
+    parts += [b(-52, -8, 9, 40, -17, 17, "iron", 1.2), b(-44, -16, 40, 54, -12, 12, "iron", 1)]
+    parts += [b(-46, -14, 41.5 + 2.6 * k, 42.7 + 2.6 * k, -15, 15, "steel", 0.2) for k in range(5)]
+    parts += [lathe((-52, 27, 0), (-60, 27, 0), [(0, 16), (5, 16), (8, 12.5)], "paint_red", 14, exact=14), lathe((-59, 27, 0), (-62.5, 27, 0), [(0, 7), (3.5, 6)], "black", 10, exact=10), b(-61.5, -58, 42, 46, -4, 4, "rubber", 0.5)]
+    # The other half makes the electricity, and it's all under the tank.
+    parts += [lathe((-8, 27, 0), (44, 27, 0), [(0, 17), (4, 18), (40, 18), (46, 15), (52, 11)], "paint_green", 14, exact=14)]
+    parts += [lathe((x, 27, 0), (x + 2, 27, 0), [(0, 18.6), (2, 18.6)], "darksteel", 14, exact=14) for x in (2, 14, 26)]
+    parts += [b(x - 1.6, x + 1.6, 8, 62, s * 25 - 1.6, s * 25 + 1.6, "darksteel", 0.3) for x in (-62, 62) for s in (-1, 1)]
+    parts += [b(-60, 60, 58, 76, -24, 24, "paint_ochre", 4), lathe((-30, 75.5, 6), (-30, 79, 6), [(0, 5), (3.5, 4.6)], "black", 10, exact=10)]
+    parts += [panel(tube([(-20, 46, -12), (-20, 46, -27), (0, 46, -29), (22, 46, -29)], [2.6, 2.6, 5.5, 5.5], "rust", exact=8), 60), panel(tube([(22, 46, -29), (34, 50, -29), (36, 58, -30)], [2, 2, 2], "rust", exact=7), 60)]
+    # Dials and a switch.
+    parts += [b(18, 56, 24, 56, 18, 27, "paint_cream", 1)]
+    parts += [lathe((x, 46, 27), (x, 46, 28.8), [(0, 5.4), (1.8, 5)], "chrome", 12, exact=12) for x in (28, 44)] + [lathe((x, 46, 28.6), (x, 46, 29), [(0, 4), (0.4, 4)], "chalk", 10, exact=10) for x in (28, 44)]
+    parts += [b(30, 42, 29, 38, 27, 28.4, "black", 0.3), b(34.6, 37.4, 32, 41, 28, 32, "paint_red", 0.4)]
+    finish(parts, "Generator", 256, 0.8, 10, (0.5, 0.4, 1), [drip((-20, 57, 24.5), 40, 3), drip((38, 54, 27.5), 16, 2)], 1.0)
+
+
+ALL = {"key_keys": key_keys, "generator": generator, "key_hand": key_hand, "key_eye": key_eye, "reader_hand": reader_hand, "reader_eye": reader_eye}

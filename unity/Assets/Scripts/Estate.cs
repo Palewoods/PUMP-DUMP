@@ -6,12 +6,12 @@ namespace PumpDump
 {
     /// What goes on in Morrow Heights: what you've found out about the man on the close, what he has to say for himself, and
     /// the lockdown once he's said it. How far you've got is kept with what you've picked up, by place.
-    public class Estate : MonoBehaviour
+    public class Estate : Errand
     {
         enum Part { Looking, Knocking, Talking, Out }
 
-        /// How near you have to be to read something, how squarely you have to look at it, and how long he takes over a line.
-        const float Near = 125, Squarely = 26, Line = 3, Knock = 1.5f, Takes = 1.3f;
+        /// How long he takes over a line.
+        const float Line = 3, Knock = 1.5f, Takes = 1.3f;
         /// This long on the close and your heart gives you the house.
         const float Stumped = 75;
 
@@ -50,18 +50,13 @@ namespace PumpDump
         /// Seconds into whatever's happening, how far his door's open, and how long you've been wandering about on the close.
         float since, open, wandered;
         int line, called;
-        /// What's in his case, once there's nobody to tell you; and until when you're reading it.
-        float ticket;
 
-        public bool Out => part == Part.Out;
-        /// What's in front of you, if it can be read.
-        public Heights.Clue Reading { get; private set; }
-        /// When what you're after last changed.
-        public float ToldAt { get; private set; }
-        public string Done => nick.Alive ? "YOU GOT OUT. SO DID NICK" : "YOU GOT OUT. NICK DIDN'T";
-        static readonly Heights.Clue Case = new() { title = "IN HIS CASE", words = "ONE TICKET. THE GOOD MORROW, TONIGHT, FROM THE YARD. IT'S IN TOM'S NAME" };
+        protected override Clue[] Clues => Heights.Clues;
+        public override bool Out => part == Part.Out;
+        public override string Done => nick.Alive ? "YOU GOT OUT. SO DID NICK" : "YOU GOT OUT. NICK DIDN'T";
+        /// What's in his case, once there's nobody to tell you.
+        static readonly Clue Case = new() { title = "IN HIS CASE", words = "ONE TICKET. THE GOOD MORROW, TONIGHT, FROM THE YARD. IT'S IN TOM'S NAME" };
 
-        static bool Known(Heights.Clue clue) => Game.I.Taken.Contains(clue.at);
         static int Knows
         {
             get
@@ -73,8 +68,7 @@ namespace PumpDump
         }
         static bool OnClose(Vector3 at) => Mathf.Abs(at.x) < 1500 && at.z > 4700;
 
-        /// What you're doing, and what you've got to go on.
-        public (string what, string how) Aim
+        public override (string what, string how) Aim
         {
             get
             {
@@ -88,7 +82,7 @@ namespace PumpDump
         }
 
         /// Where your heart wants to be: whatever's nearest that you don't know yet, then the gate, then him, then out.
-        public Vector3? Goal
+        public override Vector3? Goal
         {
             get
             {
@@ -97,7 +91,7 @@ namespace PumpDump
                 if (Out) return game.Level.exit;
                 if (!OnClose(from))
                 {
-                    Heights.Clue next = null;
+                    Clue next = null;
                     for (var i = 0; i < Heights.Telling; i++)
                     {
                         var clue = Heights.Clues[i];
@@ -113,7 +107,7 @@ namespace PumpDump
 
         static Vector3 Floor(Vector3 at) => World.CastRay(at, Vector3.down * 200, out var hit) ? at + Vector3.down * 200 * hit.fraction : at;
 
-        public static Estate Begin(Transform parent)
+        public static Errand Begin(Transform parent)
         {
             var it = new GameObject("Estate").AddComponent<Estate>();
             it.transform.SetParent(parent, false);
@@ -180,11 +174,11 @@ namespace PumpDump
             }
         }
 
-        public void Tick(float dt)
+        public override void Tick(float dt)
         {
             var game = Game.I;
             var at = game.Player.State.position;
-            Read(game, dt);
+            base.Tick(dt);
             since += dt;
             var local = Quaternion.Euler(0, -Heights.Nicks.yaw, 0) * (at - Heights.Nicks.at);
             var inside = Mathf.Abs(local.x) < 236 && local.z is > -166 and < 126;
@@ -247,7 +241,7 @@ namespace PumpDump
             var game = Game.I;
             (part, since, called, open) = (Part.Out, 0, 0, 1);
             ToldAt = game.Clock;
-            if (early) ticket = 6;
+            if (early) Hold(Case, 6);
             game.Taken.Add(Heights.Nicks.at);
             foreach (var thing in late) thing.SetActive(true);
             for (var i = Heights.Squads.from; i < Heights.Squads.to; i++) game.Crowd[i].Rouse(false);
@@ -255,28 +249,8 @@ namespace PumpDump
             game.Save(Heights.Nicks.Of(-100, 13, 40));
         }
 
-        /// Stood in front of it and looking at it: that's reading.
-        void Read(Game game, float dt)
-        {
-            Reading = (ticket -= dt) > 0 ? Case : null;
-            if (Reading != null) return;
-            var eye = game.Player.Eye;
-            var best = Squarely;
-            foreach (var clue in Heights.Clues)
-            {
-                var to = clue.at - eye.position;
-                if (to.magnitude > Near || Vector3.Angle(eye.forward, to) is var off && off > best) continue;
-                (Reading, best) = (clue, off);
-            }
-            if (Reading == null || Known(Reading)) return;
-            game.Taken.Add(Reading.at);
-            if (Reading.tells == null) return;
-            ToldAt = game.Clock;
-            Sfx.Play("Chime");
-        }
-
         /// For looking at it from there on: 0 knowing everything, 1 in the lockdown.
-        public void Skip(int to)
+        public override void Skip(int to)
         {
             for (var i = 0; i < Heights.Telling; i++) Game.I.Taken.Add(Heights.Clues[i].at);
             if (to > 0 && !Out) Lockdown(false);

@@ -131,19 +131,35 @@ The demo was six places. The full game has the same six, each of them because of
 | City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
 | Tower | To finish it | As it is | The helicopter |
 
-Built so far: the Suburbs. The other chapters below are still as the demo has them.
+Built so far: the Forest and the Suburbs. The other chapters below are still as the demo has them.
 
 ## Level 1: The Forest
 
 The rampage, with nothing but the knife. The staff in robes either come at you with a ceremonial dagger they've never
-used, or remember they only came for the coffee and run; the runners needn't die. After the clearing a torchlit path
-winds through the pines and over a ravine to the company's camp, where Loss Prevention have real guns, and then to where
-everybody parked.
+used, or remember they only came for the coffee and run; the runners needn't die. You've been left a receipt: one Lester
+Day, delivered, paid for with a favour to somebody on Handshake Close.
+
+**Tom leaves.** He walked off while you were busy with the knife. The car park's straight up the path from the altar, and
+his car's outside the gate with the engine running. He says you look well, he really can't stop, and he's gone. The gate
+comes up behind him, and then the power goes, halfway through the announcement.
+
+**Three things, in any order**, round a ring of paths with the altar in the middle of it. You end up back at the car park:
+
+- A hand, for the gate. The caterer's, in his cabin past the camp. West, over a ravine, by a tree that's down across it.
+- Power. The generator's at the bottom of the quarry, among the ancient stones the firm makes. South, behind the altar.
+- Keys, to somebody's ochre sedan. Everybody had to put theirs in a bowl. East, at the retreat, at the foot of a wooden
+  Tom Morrow sixty feet high with everybody who missed their targets inside it.
+
+On the way round there are the employees of the month, buried in order, with a hole dug for L. Day (Temp) that nobody got
+round to; and a tower for trust falls (fallers this year 31, catchers 0).
+
+**The bonfire.** When you've got all three they light him early, the sky goes red, and whoever's left comes to the car park.
+Show the gate its hand, and take the car.
 
 ## Level 2: The Suburbs
 
-Morrow Heights: four streets round a park, and a gated close off the top of it. You come out of the woods through a hole in
-somebody's back fence, with a receipt that only says Handshake Close. Everyone is confused: there's a dead man in the garden.
+Morrow Heights: four streets round a park, and a gated close off the top of it. You leave the car in the woods and come in by a
+hole in somebody's back fence, with a receipt that only says Handshake Close. Everyone is confused: there's a dead man in the garden.
 They come out in dressing gowns, curlers and a barbecue apron, stare, say something, and then fetch the shotgun.
 
 **Finding the house.** There are five on the close. Three things tell you about his, in any order, and only one house fits them all:

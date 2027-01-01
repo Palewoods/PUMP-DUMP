@@ -79,7 +79,7 @@ namespace PumpDump
         {
             (new(5.8f, 46.7f, 26.6f), 0.45f, 6), (new(0.5f, 61.2f, 42), 0.65f, 0), (new(0.5f, 64, 41), 0.6f, 2), (new(0.5f, 60.9f, 42), 0.55f, 0),
             // Dressing gown, cook, nightdress; the association.
-            (new(0.5f, 56, 38), 0.35f, 3), (new(3.5f, 47, 36), 0.4f, 5), (new(-0.2f, 53.4f, 43.2f), 0.7f, 1), (new(0.5f, 60.9f, 42), 0.6f, 2),
+            (new(1.8f, 57.7f, 36.5f), 0.2f, 1), (new(-0.5f, 49.6f, 36.7f), 0.3f, 3), (new(1.4f, 54.9f, 39.7f), 0.2f, 1), (new(2.1f, 60.2f, 36), 0.6f, 1),
             // Head office, in robes: one with a knife, one with a clipboard. No guns: it was a nice evening out.
             (new(0, 48, 16), 0.8f, 2), (new(0, 48, 16), 0.4f, 4),
             // The ship's crew: a sailor with a carbine, a deckhand with a pump gun.
