@@ -45,6 +45,8 @@ def painted(name, glow=None, fog=(70, 620), tint=(1, 1, 1)):
     links.new(picture.outputs[0], dye.inputs[0])
     links.new(dye.outputs[0], skin.inputs["Base Color"])
     skin.inputs["Roughness"].default_value = 0.62
+    if name == "Earth":  # dry, or the moon washes it out
+        skin.inputs["Roughness"].default_value, skin.inputs["Specular IOR Level"].default_value = 1, 0
     air.inputs[0].default_value = (*FOG, 1)
     along.inputs["From Min"].default_value, along.inputs["From Max"].default_value = fog
     links.new(far.outputs["View Distance"], along.inputs["Value"])
@@ -160,7 +162,7 @@ def stone(i, j):
     k = 0.47 + 0.16 * rough(x, y, 5) + 0.1 * rough(x, y, 1.3, 1) + 0.13 * rough(x, y * 0.12, 0.9, 2) + rng.uniform(-0.03, 0.03)
     grey = np.array((0.93, 1, 0.94)) * k
     moss = y / HIGH * 0.55 + 0.9 * rough(x, y, 3.2, 3) - 0.78
-    if moss > 0 or y + 2.5 * rough(x, y, 2, 4) < 2.4:
+    if moss > 0 and not 8 < y < 19.5 or y + 2.5 * rough(x, y, 2, 4) < 2.4:
         grey = np.array((0.2, 0.27, 0.1)) * (0.8 + k * 0.7)
     if words[j, i]:
         return np.array((0.035, 0.04, 0.045))
@@ -201,7 +203,7 @@ SPAN, GROUND = 130, 520
 def earth(i, j):
     x, y = (i / GROUND - 0.5) * SPAN, (j / GROUND - 0.2) * SPAN
     r = math.hypot(x - HOLE.x + 1.5, (y - HOLE.y) * 0.75) + 4 * rough(x, y, 3, 5)
-    k = 0.75 + 0.5 * rough(x, y, 1.1, 6) + 0.35 * rough(x, y, 5, 7) + rng.uniform(-0.12, 0.12)
+    k = 0.75 + 0.5 * rough(x, y, 1.1, 6) + 0.35 * rough(x, y, 5, 7) + rng.choice((-0.34, -0.1, 0, 0, 0.1, 0.4))
     return np.array((0.2, 0.125, 0.075) if r < 11 else (0.1, 0.16, 0.085)) * k
 
 
@@ -228,6 +230,7 @@ def clod(at, size):
     shaped("Clod", bm, soil, lambda p, n: ((HOLE.x + p.x + p.y * 0.6) / SPAN + 0.5, (HOLE.y + p.z) / SPAN + 0.2)).location = at
 
 
+rng.seed(int(num("SEED", "3")[0]))
 for _ in range(75):  # the earth he's shoved out of the way, biggest nearest the hole
     r, t = 2.6 + abs(rng.gauss(0, 3.2)), rng.uniform(0, math.tau)
     x, y = HOLE.x + r * math.cos(t), HOLE.y + r * math.sin(t)
@@ -235,7 +238,7 @@ for _ in range(75):  # the earth he's shoved out of the way, biggest nearest the
 for _ in range(16):  # and some that hasn't landed
     t, up = rng.uniform(0, math.tau), rng.uniform(4, 11)
     r = 2 + up * rng.uniform(0.2, 0.75)
-    clod((HOLE.x + r * math.cos(t), HOLE.y + r * math.sin(t) * 0.6, up), rng.uniform(0.14, 0.5))
+    clod((max(HOLE.x + r * math.cos(t), 3 + up * 0.15), HOLE.y + r * math.sin(t) * 0.6, up), rng.uniform(0.14, 0.5))
 
 bm = bmesh.new()  # grass, in tufts, and none where it's been dug
 for _ in range(900):
@@ -257,7 +260,7 @@ for row in range(3):
     for i in range(-3, 4):
         x = i * 24 + 8 + row * 5
         headstone(move(x, 40 + row * 17, hill(x, 40 + row * 17)) @ turn("Z", 17 + rng.uniform(-6, 6)) @ turn("Y", rng.uniform(-7, 7)) @ Matrix.Scale(0.85, 4), blank)
-for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (80, 98, 0.62), (20, 124, 0.4), (-80, 104, 0.6), (92, 100, 0.55)):
+for x, y, tall in ((-62, 96, 0.5), (-45, 110, 0.62), (-30, 122, 0.5), (91, 98, 0.62), (20, 124, 0.4), (-80, 104, 0.6), (92, 100, 0.55)):
     tree = bring("Pine", fog=(30, 118))
     size = Matrix.Scale(tall * 62 / max(o.dimensions.z for o in tree.values()), 4)
     for o in tree.values():
@@ -311,9 +314,10 @@ eye.rotation_euler = (Vector((0, 0, 13)) - eye.location).to_track_quat("-Z", "Y"
 eye.data.lens, eye.data.sensor_width, eye.data.clip_end = 30, 36, 3000
 
 scene.render.engine = "CYCLES"
-scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 64, True
+scene.cycles.device, scene.cycles.samples, scene.cycles.use_denoising = "CPU", 500, False  # cleaning it up smears the paint
+scene.cycles.filter_width, scene.cycles.sample_clamp_indirect = 0.6, 2
 scene.render.threads_mode, scene.render.threads = "FIXED", max(2, (os.cpu_count() or 8) // 2)
-scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 1260, 1000, int(100 * SHARE)
+scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = 630, 500, int(100 * SHARE)
 scene.view_settings.view_transform = "Standard"
 scene.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
