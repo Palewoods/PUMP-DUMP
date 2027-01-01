@@ -68,7 +68,7 @@ namespace PumpDump
         public Gate Shut => gates.Find(g => !g.Open);
         readonly List<Gate> gates = new();
         /// Where a scene has put your eyes, if one's got hold of you.
-        public (Vector3 at, Quaternion turn)? Eyes => Tower ? Tower.Now.Eyes : null;
+        public (Vector3 at, Quaternion turn)? Eyes => Tower ? Tower.Now.Eyes : Errand ? Errand.Eyes : null;
         /// Nothing in your hands and nothing to fight, for as long as that lasts.
         public bool Unarmed => Eyes != null;
         /// How dark it's gone, and how far the music and the street have faded: 0..1.
@@ -589,7 +589,7 @@ namespace PumpDump
             else if (ExitOpen && Level.exit is { } exit)
             {
                 var to = Player.State.position - exit;
-                if (Movement.Flat(to).magnitude < ExitRadius && to.y > ExitBelow && to.y < ExitAbove) Clear();
+                if (Movement.Flat(to).magnitude < ExitRadius && to.y > ExitBelow && to.y < ExitAbove && (!Errand || Errand.Left())) Clear();
             }
         }
 

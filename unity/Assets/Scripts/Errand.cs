@@ -28,6 +28,10 @@ namespace PumpDump
         /// Where your heart wants to be.
         public abstract Vector3? Goal { get; }
         protected abstract Clue[] Clues { get; }
+        /// Where your eyes are, once getting out of here has got hold of you.
+        public (Vector3 at, Quaternion turn)? Eyes { get; protected set; }
+        /// You're at the way out: whether you've gone. There may be something to see first.
+        public virtual bool Left() => true;
         /// For looking at it from some way in.
         public abstract void Skip(int to);
 

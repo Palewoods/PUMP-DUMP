@@ -80,6 +80,7 @@ namespace PumpDump
             if (game.Unarmed)
             {
                 if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
+                if (game.Errand) Said(game);
                 return;
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
@@ -223,6 +224,12 @@ namespace PumpDump
             if (Settings.Clock.On) Paint.Text(Clock(game.Clock), x + 42, 64, "Body", Bone, 0.5f, Dark);
         }
 
+        /// The last thing anybody shouted.
+        static void Said(Game game)
+        {
+            if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Paint.Text($"\"{Hunter.said}\"", Mathf.Round(Paint.Width / 2), Paint.Height - 96, "Body", Bone, 0.5f, Dark);
+        }
+
         /// The few times the game needs to say something.
         static void Words(Game game, bool low)
         {
@@ -242,7 +249,7 @@ namespace PumpDump
                 Say(Found.key?.piece switch { Piece.Hand => "THERE'S A GATE THAT'LL WANT TO SHAKE IT", Piece.Eye => "THERE'S A GATE THAT'LL WANT TO SEE IT", Piece.Keys => "THE TAG SAYS OCHRE. SO DOES ONE OF THE CARS", _ => null } ?? (Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun)), Mathf.Round(Paint.Height / 2) + 58, Bone);
                 if (gun is { } odd && Odd.Used(odd) != null) Say($"[{GameInput.Name(Act.Swap)}] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
-            if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
+            Said(game);
             if (game.ExitOpen && game.NextStop == null && !game.Ritual && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);

@@ -1,6 +1,6 @@
 """Morrow Freight's own yard: what the parcels wait in, what moves them, and the parcels. Trains lie along x, everything
-else faces +z, and the sizes match the plain boxes the game collides with (Levels.BuildYard)."""
-from props import BACK, CREAM, INK, back, finish, front
+else faces +z, and the sizes match the plain boxes the game collides with (YardLevel.cs)."""
+from props import BACK, CREAM, INK, back, finish, front, left, right
 from remains import *
 from scenery import bogie, disc, post, rod
 from suburb import wall, window
@@ -345,7 +345,127 @@ def conveyor():
     finish(parts, "Conveyor", 512, 0.6, 8, (0.5, 0.45, 1), [], 1.0)
 
 
+def crane_dock():
+    """The quay's crane: legs 820 each way along x, 920 high, and an arm on out to +1720 to reach over a ship. What goes along
+    it and hangs from it are models of their own, since they move."""
+    parts, y0, low, top = [], "paint_ochre", 856, 918
+    for x in (-820, 820):
+        for z in (-1, 1):
+            parts += [hull([(x + dx * w, y, z * c + dz * w) for dx in (-1, 1) for dz in (-1, 1) for w, y, c in ((27, 26, 118), (18, 870, 96))], y0, 5),
+                      hull([(x + dx, y, z * 118 + dz) for dx, dz, y in ((-34, -60, 4), (34, -60, 4), (-34, 60, 4), (34, 60, 4), (-30, -48, 34), (30, -48, 34), (-30, 48, 34), (30, 48, 34))], "darksteel", 4)]
+            parts += [disc((x - 12, 15, z * 118 + dz), (x + 12, 15, z * 118 + dz), [(0, 16), (24, 16)], "steel", 16) for dz in (-34, 34)]
+        for k, (a, c) in enumerate(((330, 480), (480, 660), (660, 850))):  # nothing across below that: a train goes under
+            s = 1 if k % 2 else -1
+            parts.append(tube([(x, a, -s * lerp(116, 96, a / 870)), (x, c, s * lerp(116, 96, c / 870))], [9, 9], y0, 4))
+        parts.append(post((x, 330, 0), (22, 22, 230), y0))
+    for z in (-96, 96):
+        parts += [post((450, top, z), (2580, 26, 26), y0), post((450, low, z), (2580, 22, 22), y0)]
+        parts += [tube([(-800 + k * 125, low if k % 2 else top, z), (-675 + k * 125, top if k % 2 else low, z)], [6, 6], y0, 4) for k in range(20)]
+        # What holds the arm up: a mast over the far legs, and a stay each way from the top of it.
+        parts += [hull([(820 + dx * w, y, z * c + dz * w) for dx in (-1, 1) for dz in (-1, 1) for w, y, c in ((15, top, 1), (9, 1160, 0.3))], y0, 3)]
+        parts += [tube([(820, 1154, z * 0.3), (x, top + 10, z)], [5, 5], "darksteel", 4) for x in (-700, 1660)]
+    parts += [post((-800 + k * 280, top + 4, 0), (14, 14, 200), y0) for k in range(10) if k not in (1,)] + [post((1730, (low + top) / 2, 0), (24, 90, 220), "paint_red")]
+    parts += [box((820, 1166, 0), (40, 16, 70), "darksteel", edge=2), blob((820, 1182, 0), 11, "glow_fire", 8), blob((1730, 968, 0), 11, "glow_fire", 8)]
+    # The house on top where the works are.
+    parts += [hull([(-640 + dx * 110, y, dz * 84) for dx in (-1, 1) for dz in (-1, 1) for y in (930, 1030)], y0, 4), post((-640, 1036, 0), (250, 12, 190), "darksteel")] + [box((-640 + dx, 990, s * 85), (46, 36, 3), "glass", edge=0) for dx in (-55, 55) for s in (-1, 1)]
+    says = text("MORROW FREIGHT", 60, 0.44)
+    finish(parts, "CraneDock", 2048, 5, 40, (0.5, 0.25, 1), [front(says, (300, 887, 110), 620, INK, depth=12, worn=0), back(says, (300, 887, -110), 620, INK, depth=12, worn=0)], 6.0)
+
+
+def crane_trolley():
+    """What runs along between the crane's rails: 190 long (x), its winch on top. The cables leave it at y = 0."""
+    parts = [post((0, 10, 0), (190, 20, 212), "darksteel"), disc((-60, 36, 0), (60, 36, 0), [(0, 34), (8, 34), (8, 24), (112, 24), (112, 34), (120, 34)], "rust", 18)]
+    parts += [disc((x, 2, s * 96 - 8), (x, 2, s * 96 + 8), [(0, 13), (16, 13)], "steel", 12) for x in (-70, 70) for s in (-1, 1)]
+    parts += [box((s * 70, 32, 0), (10, 44, 40), "paint_ochre", edge=1.5) for s in (-1, 1)]
+    finish(parts, "CraneTrolley", 512, 1.5, 12, (0.6, 0.4, 1), [], 2.0)
+
+
+def crane_hand():
+    """What the company lifts with: four fingers and a thumb in steel, 84 apart at the tips so they go down the sides of a crate
+    whose lid's at y = 0. The cables come in at y = 92."""
+    parts = [post((0, 76, 0), (104, 32, 56), "paint_ochre")] + [disc((dx, 92, -22), (dx, 92, 22), [(0, 20), (4, 20), (8, 16), (36, 16), (40, 20), (44, 20)], "steel", 16) for dx in (-28, 28)]
+    parts += [disc((0, 62, 0), (0, 8, 0), [(0, 28), (14, 40), (46, 48), (54, 40)], "darksteel", 14, (0, 0, 1))]
+    for k, a in enumerate((0, 48, 132, 180, 270)):  # the last is the thumb
+        t, w = math.radians(a), 1.25 if k == 4 else 1
+        q = lambda r, y: (math.cos(t) * r, y, math.sin(t) * r)
+        side = V(-math.sin(t), 0, math.cos(t))
+        out = 53 if a % 90 == 0 else 68  # further round the corners
+        parts += [tube([q(40, 36), q(out + 22, 14), q(out + 20, -34)], [(9 * w, 12), (11 * w, 13), (8 * w, 10)], "darksteel", 6, side), tube([q(out + 20, -30), q(out + 9, -70), q(out - 3, -92)], [(9 * w, 11), (7 * w, 9), (3, 3)], "darksteel", 6, side)]
+        parts += [disc(V(*q(out + 20, -32)) - side * 14, V(*q(out + 20, -32)) + side * 14, [(0, 11), (28, 11)], "steel", 12), tube([q(28, 54), q(out + 18, 20)], [4, 4], "steel", 6)]
+    finish(parts, "CraneHand", 1024, 1.5, 12, (0.6, 0.2, 1), [], 2.0)
+
+
+def crate_one():
+    """A crate for one, standing up: 84 by 84 and 128 high, open at the front (+z), with straw in it."""
+    rng, parts = random.Random(13), []
+    plank = lambda a, c, mat="crate": box([(p + q) / 2 for p, q in zip(a, c)], [abs(q - p) for p, q in zip(a, c)], mat, edge=0.6)
+    for k in range(6):
+        x = -40 + k * 13.5
+        parts.append(plank((x, 4, -40), (x + 12.6, 126, -37.5)))
+        for s in (-1, 1):
+            parts.append(plank((s * 37.5, 4, x), (s * 40, 126, x + 12.6)))
+        parts += [plank((x, 4, -40), (x + 12.6, 6.5, 40)), plank((x, 124, -40), (x + 12.6, 127, 40))]
+    for s in (-1, 1):  # the frame, and a brace on each side
+        parts += [plank((s * 40, 0, z - 4), (s * 42.5, 128, z + 4), "wood") for z in (-36, 0, 36)] + [plank((s * 36, 0, s2 * 40), (s * 42, 128, s2 * 42.5), "wood") for s2 in (-1, 1)]
+        parts += [plank((s * 30, 0, -38), (s * 38, 4, 38), "wood")]
+    parts += [plank((-42, 0, 40), (42, 9, 42.5), "wood"), plank((-42, 119, 40), (42, 128, 42.5), "wood")]
+    for k in range(46):  # straw, mostly at the bottom
+        x, z, a = rng.uniform(-34, 34), rng.uniform(-34, 36), rng.uniform(0, math.tau)
+        h = rng.uniform(7, 15)
+        parts.append(tube([(x, h, z), (x + math.cos(a) * 9, h + rng.uniform(-1, 4), z + math.sin(a) * 9), (x + math.cos(a + 0.4) * 17, h + rng.uniform(-3, 1), z + math.sin(a + 0.4) * 17)], [1.5, 1.3, 0.5], "webbing", 3))
+    for y in (48, 84):  # two straps, undone
+        for s in (-1, 1):
+            parts.append(tube([(s * 20, y, -36.6), (s * 24, y - 1, -31), (s * 21, y - 9, -28), (s * 23, y - 20, -28)], [(3.4, 0.7)] * 4, "webbing", 4))
+    label = lines(text("L. DAY", 60, 0.5), text("RETURN TO SENDER", 30, 0.4), gap=0.4)
+    marks = [front(label, (0, 104, -37), 44, INK, depth=3, worn=0), front(text("L. DAY", 50, 0.5), (0, 123.5, 43), 22, INK, depth=2, worn=0)]
+    for side, x in ((right, 40.5), (left, -40.5)):
+        marks += [side(text("PERISHED", 50, 0.5), (x, 96, 0), 66, (0.45, 0.06, 0.05), depth=3, worn=0), side(text("THIS WAY DOWN", 40, 0.44), (x, 28, 0), 66, INK, depth=3, worn=0)]
+    finish(parts, "CrateOne", 1024, 0.6, 9, (0.5, 0.2, 1), marks, 0.9)
+
+
+def crate_lid():
+    """Its lid: 84 across, 128 high, leaning on nothing, its outside facing +z."""
+    parts = [box((-35 + k * 14, 64, 0), (13, 126, 2.5), "crate", edge=0.6) for k in range(6)] + [box((0, y, 2.4), (84, 9, 2.5), "wood", edge=0.6) for y in (8, 120)] + [box((s * 37.5, 64, 2.4), (9, 103, 2.5), "wood", edge=0.6) for s in (-1, 1)]
+    parts += [lathe((x, y, 1), (x, y, -7), [(0, 0.7), (8, 0.15)], "steel", 5, exact=5) for x in (-37, 0, 37) for y in (6, 64, 122)]
+    finish(parts, "CrateLid", 512, 0.6, 8, (0.4, 0.2, 1), [front(lines(text("DO NOT OPEN", 50, 0.46), text("UNTIL TOMORROW", 50, 0.46), gap=0.5), (0, 72, 2), 70, (0.45, 0.06, 0.05), depth=3, worn=0)], 0.9)
+
+
+def lever(x, turn, paint):
+    """One signal lever, its foot at the frame's floor, leaning `turn` degrees back."""
+    parts = [hull([(x + dx, y, dz) for dx in (-1.5, 1.5) for y, w in ((4, 3.2), (56, 2)) for dz in (-w, w)], paint, 0.5), tube([(x, 54, 0), (x, 74, 0)], [1.5, 1.7], "chrome", exact=6)]
+    parts.append(tube([(x, 56, -4.4), (x, 70, -3.6)], [0.8, 0.8], "chrome", exact=5))
+    return [moved(o, rot=rx(turn), about=(x, 4, 0)) for o in parts]
+
+
+def lever_frame():
+    """Where the points are worked from: 150 across, 36 deep, seven levers with a gap for the one that matters (x = 0)."""
+    parts = [box((0, 5, 0), (150, 10, 36), "iron", edge=1.2), box((0, 11, 0), (150, 2, 30), "darksteel", edge=0.4)] + [box((s * 72, 20, 0), (6, 40, 34), "iron", edge=1) for s in (-1, 1)]
+    for k, paint in ((-3, "paint_blue"), (-2, "paint_green"), (-1, "paint_green"), (1, "paint_ochre"), (2, "paint_green"), (3, "paint_blue")):
+        parts += lever(k * 20, -16 if k != 2 else 18, paint) + [box((k * 20, 13, 17), (11, 7, 1), "enamel", edge=0.2)]
+    parts += [box((0, 13, 17), (11, 7, 1), "paint_red", edge=0.2), box((0, 100, -18), (150, 34, 3), "wood", edge=0.8)] + [box((s * 70, 70, -18), (4, 90, 3), "wood", edge=0.5) for s in (-1, 1)]
+    marks = [front(lines(text("DEPARTURES", 40, 0.44), text("PULL RED TO SEND BACK WHAT WAS SENT BACK", 20), gap=0.6), (0, 100, -16), 128, CREAM, depth=2, worn=0)]
+    finish(parts, "LeverFrame", 768, 0.5, 8, (0.5, 0.35, 1), marks, 0.9)
+
+
+def lever_red():
+    finish(lever(0, 0, "paint_red"), "LeverRed", 192, 0.3, 4, (0.6, 0.3, 1), [], 0.5)
+
+
+def send_board():
+    """What to do about a parcel, on two legs: 150 across, 120 high."""
+    parts = [post((s * 66, 60, 0), (7, 120, 7), "trim") for s in (-1, 1)] + [box((0, 76, 0), (140, 84, 4), "trim", edge=0.8), box((0, 76, 2.6), (133, 77, 1), "paint_green", edge=0.3), box((0, 122, 3), (156, 5, 12), "trim", edge=0.8)]
+    steps = ("1. FIND ITS CRATE", "2. SET THE POINTS", "3. SEND THE TRAIN", "4. THE CRANE DOES THE REST")
+    marks = [front(text("HOW TO SEND A PARCEL", 50, 0.44), (0, 106, 4), 118, CREAM, worn=0)]
+    for k, step in enumerate(steps):
+        mask = text(step, 40, 0.42)
+        wide = min(114, 7.8 * mask.shape[1] / mask.shape[0])
+        marks.append(front(mask, (60 - wide / 2, 91 - 13.5 * k, 4), wide, CREAM, worn=0))
+    finish(parts, "SendBoard", 768, 0.5, 7, (0.4, 0.3, 1), marks, 1.0)
+
+
 ALL = {
+    "crane_dock": crane_dock, "crane_trolley": crane_trolley, "crane_hand": crane_hand, "crate_one": crate_one, "crate_lid": crate_lid, "lever_frame": lever_frame, "lever_red": lever_red,
+    "send_board": send_board,
     "cargo": cargo, "parcel": parcel, "carriage": carriage, "flatcar": flatcar, "loco": loco, "hut": hut, "board": board, "arch": arch, "mast": mast, "conveyor": conveyor,
     **{f"sign_{w.lower()}": (lambda w=w: hanging(w, "Sign" + w.title())) for w in ("INBOUND", "OUTBOUND", "RETURNS")},
 }

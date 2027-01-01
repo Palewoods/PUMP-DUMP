@@ -86,6 +86,13 @@ namespace PumpDump
 
         /// Added straight to your velocity.
         public void Shove(Vector3 push) => state.velocity += push;
+        /// What you're standing on has moved, and turned by so many degrees.
+        public void Carry(Vector3 by, float turn)
+        {
+            state.position += by;
+            previous += by;
+            yaw += turn * Mathf.Deg2Rad;
+        }
         public void Shake(float amount) => shake = Mathf.Max(shake, amount);
         public void Kick(float amount) => kick = Mathf.Clamp(kick + amount, -2, 2);
         /// A kill gives a dash back.

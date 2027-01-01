@@ -667,7 +667,7 @@ namespace PumpDump
                 var places = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).ToArray();
                 if (!places.Any(p => Vector3.Distance(p, plan.at) < 60)) wrong += $"no way to {plan.Name}\n";
                 // Beside the gate's wall there may be more deck to walk on. What counts is where you'd be going.
-                var goals = level.stops.Append(level.exit.Value).Append(Woods.Road).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => index == 2 ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : index == 1 ? at == Woods.Road && plan.wide > 0 : at.z > plan.gate.z);
+                var goals = level.stops.Append(level.exit.Value).Append(Woods.Road).Append(Freight.Points).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => index == 2 ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : index == 1 ? at == Woods.Road && plan.wide > 0 : index == 3 ? at == Freight.Points && plan.wide > 0 : at.z > plan.gate.z);
                 foreach (var at in goals) if (places.Any(p => Vector3.Distance(p, at) < 60)) wrong += $"no need of {plan.Name} to get to {at}\n";
                 gates[i].SetActive(false);
             }
@@ -772,6 +772,34 @@ namespace PumpDump
             var all = Levels.All[Levels.Forest];
             Assert.LessOrEqual(all.stops.Length * 2, 31, "they're kept as bits, twice over");
             Assert.AreEqual(Woods.Last.to, all.locks[0].first, "the ones who wait for the bonfire are the last before the ambushes");
+        }
+
+        /// The train's the only way through to the quay, it fits all the way there, and everything that sends it can be got at first.
+        [Test]
+        public void The_yard_lets_nobody_through_but_the_train()
+        {
+            Build(3);
+            var wrong = "";
+            for (var far = Freight.Waits; far <= Freight.Stops; far += 40)
+                foreach (var (middle, half, apart) in new[] { (far, new Vector3(56, 74, 268), 185), (far - 782, new Vector3(56, 60, 496), 370) })
+                {
+                    Vector3 front = Freight.Along(middle + apart).at, back = Freight.Along(middle - apart).at;
+                    foreach (var thing in Physics.OverlapBox((front + back) / 2 + Vector3.up * (half.y + 12), half, Quaternion.LookRotation(front - back), World.Mask))
+                        wrong += $"{far:0} along, something at {thing.bounds.center} across {thing.bounds.size}\n";
+                }
+            Assert.IsEmpty(wrong);
+            Put(Freight.Door, 0, Freight.DoorSize);
+            Physics.SyncTransforms();
+            var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            Holes(new() { Levels.All[3].spawn }, new Portal[0], been);
+            bool Reached(Vector3 what) => been.Keys.Any(c => Vector3.Distance(new(c.x * Across, c.y * Up, c.z * Across), what) < 70);
+            foreach (var (what, name) in new[] { (Freight.Points, "the points"), (Freight.Throttle, "the train"), (Freight.Needs[0].at, "the eye") }) Assert.IsTrue(Reached(what), name);
+            var round = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).Where(p => p.z > Freight.Door.z + 20).OrderBy(p => p.z).Take(12);
+            Assert.IsEmpty(string.Join(" ", round), "past the door");
+            foreach (var (what, name) in new[] { (Freight.Dock, "the dock"), (Freight.Needs[1].at, "the hand"), (Freight.Console, "the crane") }) Assert.IsFalse(Reached(what), name);
+            foreach (var prop in new[] { "Loco", "Flatcar", "CrateOne", "LeverRed", "CraneTrolley", "CraneHand", "ReaderHand" }) Assert.IsTrue(Kit.I.Prop(prop), prop);
+            Assert.AreEqual(Freight.Last.to, Levels.All[3].locks[0].first, "the ones who come for the crane are the last before the ambushes");
+            Assert.LessOrEqual(Levels.All[3].stops.Length * 2, 31, "they're kept as bits, twice over");
         }
 
         /// From behind you can get right up to them; in front you can't.

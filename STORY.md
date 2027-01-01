@@ -131,7 +131,7 @@ The demo was six places. The full game has the same six, each of them because of
 | City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
 | Tower | To finish it | As it is | The helicopter |
 
-Built so far: the Forest and the Suburbs. The other chapters below are still as the demo has them.
+Built so far: the Forest, the Suburbs and the Yard. The other chapters below are still as the demo has them.
 
 ## Level 1: The Forest
 
@@ -184,12 +184,22 @@ into, and straight through: front room, kitchen, garage, back garden, or up the 
 
 ## Level 3: The Yard
 
-Morrow Freight's own rail yard, in the last hour of sun before a storm. Past the gatekeeper's hut (visitors, the office;
-deliveries, the shed; the deceased, wait here) and the board that counts the days without an escape. You learn what's in
-the containers: people, in canvas, strapped four to a pallet, each with a label. The handlers aren't cruel about it.
-They're on shift. Through the stacks, under the crane, along the trains, and into the shed where parcels are sorted into
-inbound and returns. The lines stop at the quay, where the *Good Morrow* is tied up with steam up. Tom Morrow is already
-aboard. You go up the gangway after them.
+Morrow Freight's own rail yard, in the last hour of sun before a storm. Nick said Tom Morrow sails tonight, and there's the
+*Good Morrow* over the wall with steam up. But the gangway's been pulled up, and the tannoy says that from here on they're only
+taking cargo. Inside the gate there's a board: how to send a parcel. Find its crate, set the points, send the train, and the
+crane does the rest. So you have yourself sent.
+
+Your crate's in Returns already, on a wagon behind an engine: *L. Day. Return to sender. Not collected.* Somebody's added that
+you walked. The points are worked from the signal box on the footbridge, which wants the signalman's eye, and he took his
+breaks on top of the stacks. Pull the red lever, lean on the engine, and the train goes round the bend and through a shut door
+to the quay. You can ride it.
+
+The crane only knows its driver's hand, and he's gone fishing across the basin. Once it's moving they all come to see who's
+moving it. When it's got hold of your crate you climb in, and the last you see of the yard is all of it at once, from above,
+before they put you at the bottom.
+
+What's in the containers is people, in canvas, strapped four to a pallet, each with a label. The handlers aren't cruel about
+it. They're on shift.
 
 ## Level 4: The Ship
 
