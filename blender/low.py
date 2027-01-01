@@ -848,7 +848,7 @@ def take_over():
 
 # How forgiving, and how big a picture. People: seventy at a time, so small.
 SIZES = {"held": (0.14, 256), "prop": (1.0, 128)}
-MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "yard", "ship", "places", "metro", "tower", "upstairs", "car", "ritual", "customer")
+MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "yard", "ship", "places", "metro", "tower", "upstairs", "keys", "car", "ritual", "customer")
 
 
 def build(name, models):

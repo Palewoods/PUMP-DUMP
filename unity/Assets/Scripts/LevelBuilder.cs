@@ -430,6 +430,20 @@ namespace PumpDump
             Under(at + Vector3.up * (size.y / 2), size * 0.42f);
         }
 
+        /// Right across from `x0` to `x1`, with a way through for a gate, and nothing to be done about getting over it.
+        public void Barrier(float z, float x0, float x1, Lock way, float top, Surface side, Surface cap, float thick = 14)
+        {
+            float a = way.gate.x - way.wide / 2, c = way.gate.x + way.wide / 2;
+            foreach (var (from, to, post) in new[] { (x0, a, a - 9), (c, x1, c + 9) })
+            {
+                Box(V(from, 0, z), V(to, top, z - thick), side, cap);
+                Trim(V(post - 11, 0, z + 7), V(post + 11, Mathf.Max(top, way.high) + 12, z - thick - 7), Surface.Plates, Surface.Plates);
+            }
+            if (top > way.high) Box(V(a, way.high, z), V(c, top, z - thick), side, cap, false);
+            Trim(V(a - 20, Mathf.Max(top, way.high) - 2, z + 5), V(c + 20, Mathf.Max(top, way.high) + 9, z - thick - 5), Surface.Hazard, Surface.Hazard);
+            Solid(V(x0, top, z), V(x1, 2400, z - thick));
+        }
+
         /// A house facing the road down the middle: a long low one, or a tall one with a porch. Its front door
         /// stands open on a hall deep enough to stand in. The numbers match blender/suburb.py.
         public void House(string name, float x, float z, bool tall)

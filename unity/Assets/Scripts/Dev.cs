@@ -9,7 +9,7 @@ namespace PumpDump
     {
         /// Nothing hurts you, not even your own heart stopping.
         public static bool God;
-        /// Every way out's open, whoever's still alive.
+        /// Every gate and way out's open.
         public static bool Free;
 
         /// Everybody there is, or only the staff.

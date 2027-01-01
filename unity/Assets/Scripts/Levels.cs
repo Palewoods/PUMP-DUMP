@@ -33,8 +33,8 @@ namespace PumpDump
         /// 10 a sailor, 11 a deckhand, 12 the doctor; 13 and 14 the company's police, with a gun and with a shield, 15 a ticket
         /// inspector, and 16 and 17 people on their way home, who run.
         public int[] looks;
-        /// The way out is open from the start: nobody here has to die.
-        public bool flee;
+        /// What's shut, in the order you come to it.
+        public Lock[] locks = { };
         public Vector3[] hunters, dummies = { };
         /// Guns lying about, waiting for you.
         public (WeaponKind gun, Vector3 at)[] guns = { };
@@ -51,7 +51,7 @@ namespace PumpDump
         public Mood mood;
         public System.Action<LevelBuilder> build;
         /// What stands at the way out (nothing, if it's part of the place already), what you're told once it's open, and what it says when you've taken it.
-        public string way = "ExitPad", leave = "THEY'RE ALL DEAD. GET OUT", done = "YOU GOT OUT";
+        public string way = "ExitPad", leave = "THERE'S THE WAY OUT", done = "YOU GOT OUT";
         /// The loudspeakers: how far along each announcement comes, and what it says.
         public (float z, string words)[] calls = { };
         /// There's a train to catch, and somebody to leave alone: see City and Customer.
@@ -62,8 +62,8 @@ namespace PumpDump
         public bool storm;
     }
 
-    /// The levels. Kill every hunter and the exit lights up; reach it to clear the level. Training is a
-    /// test yard: hunters come back, and there's no exit.
+    /// The levels. Get through every gate and the exit lights up; reach it to clear the level. Nobody has to die for it, which
+    /// won't stop them. Training is a test yard: hunters come back, and there's no exit.
     public static partial class Levels
     {
         public const int Training = 0, Forest = 1;
@@ -72,7 +72,7 @@ namespace PumpDump
         /// The steering wheel's foot, as the levels are drawn (-Z ahead).
         static readonly Vector3 Helm = new(0, 360, -5690);
 
-        public static readonly Level[] All =
+        public static readonly Level[] All = System.Array.ConvertAll(new Level[]
         {
             new()
             {
@@ -92,7 +92,7 @@ namespace PumpDump
             {
                 stops = System.Array.ConvertAll(new[] { -700, -1500, -2450, -3150, -4150, -5450, -6380, -8450, -9150, -10950, -11700, -12450 }, z => V(Trail(z), 1, z)),
                 name = "THE FOREST", air = "Night", toll = "STAFF LET GO", blurb = "You died an hour ago. It didn't take. Everybody from head office is about to regret the catering.",
-                spawn = V(0, 1, 78), exit = V(0, 0, -13300), leave = "NOBODY LEFT WHO'LL TRY IT. GET OUT",
+                spawn = V(0, 1, 78), exit = V(0, 0, -13300), leave = "THE CARS ARE AHEAD. GET OUT",
                 hunters = new[]
                 {
                     V(-52, 0, 182), V(54, 0, 174), V(57, 0, 122), V(-58, 0, 128), V(-120, 0, 40), V(128, 0, 46), V(262, 0, -60), V(-160, 0, -150), V(150, 0, -330),
@@ -106,6 +106,15 @@ namespace PumpDump
                 },
                 looks = new[] { 8, 9, 8, 9, 9, 8, 9, 8, 9, 8, 9, 8, 8, 8, 8, 9, 8, 8, 9, 8, 8, 8, 8, 9, 8, 9, 8, 8, 9, 8, 8, 9, 8, 8, 8, 9, 9, 8, 8, 8, 9, 8, 8, 9, 8, 9, 8 },
                 hearts = new[] { V(-700, -260, -2470), V(-330, -300, -8430) },
+                // The caterer's cabin is off to one side of the camp.
+                locks = new Lock[]
+                {
+                    new()
+                    {
+                        piece = Piece.Hand, whose = "THE CATERER", hint = "HE HAS A CABIN BY THE CAMP. YOU CAN SMELL IT", at = V(1040, 0, -5350), gate = V(Trail(-6150), 0, -6157), wide = 190, high = 130,
+                        ambush = new[] { (8, V(740, 0, -5130)), (8, V(740, 0, -5570)), (8, V(660, 0, -5350)), (8, V(980, 0, -5080)), (8, V(980, 0, -5630)), (8, V(480, 0, -5460)) },
+                    },
+                },
                 mood = new Mood
                 {
                     fog = new(0.06f, 0.085f, 0.12f), top = new(0.012f, 0.018f, 0.045f), cloud = new(0.12f, 0.16f, 0.25f), sun = new(0.55f, 0.7f, 1), sunPower = 1.1f, sunWay = V(-0.45f, -0.9f, 0.4f),
@@ -117,7 +126,7 @@ namespace PumpDump
             {
                 stops = new[] { V(165, 1, -1150), V(143, 1, -2550), V(56, 1, -3950), V(20, 1, -5350), V(-16, 1, -6750), V(-54, 1, -8150), V(-109, 1, -9550), V(-180, 1, -10950), V(-300, 1, -12350) },
                 name = "THE SUBURBS", air = "Night", blurb = "Out of the woods, into a nice neighbourhood. You don't have to kill anyone. They'll try to kill you.",
-                spawn = V(0, 1, 950), exit = V(0, 0, -13450), flee = true, toll = "RESIDENTS KILLED",
+                spawn = V(0, 1, 950), exit = V(0, 0, -13450), leave = "THE GATES ARE OPEN. GET OUT ALIVE", toll = "RESIDENTS KILLED",
                 hunters = new[]
                 {
                     V(-660, 12, Lot(0)), V(700, 12, Lot(0)), V(-700, 12, Lot(1)), V(660, 12, Lot(1)), V(-660, 12, Lot(2)), V(-700, 12, Lot(3)), V(660, 12, Lot(3)), V(700, 12, Lot(4)), V(-700, 12, Lot(5)), V(660, 12, Lot(5)),
@@ -131,6 +140,15 @@ namespace PumpDump
                 looks = new[] { 4, 6, 5, 4, 6, 4, 5, 6, 5, 4, 7, 7, 7, 7, 7, 7, 7, 7, 6, 4, 5, 6, 7, 7, 7, 7, 7, 5, 4, 6, 5, 6, 4, 7, 4, 7, 7, 6 },
                 hearts = new[] { V(-1290, -110, Lot(4) - 150), V(1250, 0, -11360) },
                 guns = new[] { (WeaponKind.Shotgun, V(-450, 0, Lot(0) + 330)) },
+                // Behind the sixth house on the right.
+                locks = new Lock[]
+                {
+                    new()
+                    {
+                        piece = Piece.Eye, whose = "THE TREASURER", hint = "HE'S HAVING A BARBECUE. SOMETHING'S BURNING BEHIND ONE OF THE HOUSES", at = V(1230, 0, Lot(5)), gate = V(0, 0, -7947), wide = 330, high = 150,
+                        ambush = new[] { (7, V(1040, 0, Lot(5) + 340)), (7, V(1040, 0, Lot(5) - 340)), (7, V(420, 0, Lot(5) + 330)), (7, V(420, 0, Lot(5) - 330)), (7, V(-110, 0, Lot(6) + 200)), (7, V(110, 0, Lot(6) - 200)) },
+                    },
+                },
                 mood = new Mood
                 {
                     fog = new(0.76f, 0.6f, 0.54f), top = new(0.26f, 0.38f, 0.62f), cloud = new(1.15f, 0.66f, 0.55f), sun = new(1, 0.76f, 0.55f), sunPower = 2.5f, sunWay = V(0.5f, -0.55f, -0.65f),
@@ -140,13 +158,13 @@ namespace PumpDump
             },
             new()
             {
-                stops = new[] { V(-120, 1, -1100), V(-200, 1, -2250), V(-89, 1, -2700), V(42, 1, -3700), V(70, 1, -5300), V(29, 1, -6700), V(-18, 1, -8100), V(-81, 1, -9500), V(-137, 1, -10300), V(-161, 65, -11300), V(-78, 1, -12000) },
+                stops = new[] { V(-120, 1, -1100), V(-200, 1, -2250), V(-89, 1, -2700), V(42, 1, -3700), V(70, 1, -5420), V(29, 1, -6700), V(-18, 1, -8100), V(-81, 1, -9500), V(-137, 1, -10300), V(-161, 65, -11300), V(-78, 1, -12000) },
                 name = "THE YARD", toll = "HANDLERS KILLED", blurb = "Where the company sends its parcels from. The parcels are breathing. Tom Morrow is leaving by sea.",
                 spawn = V(0, 1, 1000), exit = V(0, 0, -12600), leave = "SHE'S CASTING OFF. GET ABOARD", done = "YOU MADE THE BOAT",
                 hunters = new[]
                 {
                     V(-90, 0, -340), V(130, 0, -430), V(60, 0, -1150), V(-700, 0, -1000), V(1030, 204, -800), V(-1010, 204, -1560), V(-200, 0, -2250), V(1050, 0, -2050),
-                    V(-225, 0, -3300), V(675, 0, -3150), V(0, 300, -3900), V(-675, 0, -4400), V(450, 158, -4300),
+                    V(-225, 0, -3300), V(675, 0, -3150), V(560, 300, -3900), V(-675, 0, -4400), V(450, 158, -4300),
                     V(-560, 64, -10900), V(400, 64, -11100), V(-400, 64, -11550), V(560, 64, -11600),
                     V(-120, 0, -12270), V(560, 0, -12400), V(90, 0, -12530),
                     // Returns, and up on its catwalks.
@@ -157,6 +175,20 @@ namespace PumpDump
                 looks = new[] { 2, 3, 2, 2, 3, 3, 2, 2, 2, 2, 3, 2, 3, 2, 3, 2, 2, 2, 3, 2, 2, 3, 2, 2, 3, 2, 3, 2, 3, 2, 2, 3, 2, 2, 3 },
                 guns = new[] { (WeaponKind.Revolver, V(168, 0, 150)) },
                 secrets = new[] { ("NailGun", V(-1425, 0, -2150)) },
+                // One in the middle of the footbridge, for everybody to see; one up on the catwalks, at the far end.
+                locks = new Lock[]
+                {
+                    new()
+                    {
+                        piece = Piece.Hand, whose = "THE FOREMAN", hint = "HE WATCHED EVERYTHING FROM THE FOOTBRIDGE. SOME OF HIM STILL DOES", at = V(0, 300, -3900), gate = V(0, 0, -5300), wide = 420, high = 292,
+                        ambush = new[] { (2, V(-900, 300, -3900)), (3, V(960, 300, -3900)), (2, V(-225, 0, -4250)), (2, V(225, 0, -3600)), (2, V(-675, 0, -3500)), (3, V(675, 0, -4650)) },
+                    },
+                    new()
+                    {
+                        piece = Piece.Eye, whose = "THE CHECKER", hint = "HE KEPT AN EYE ON THINGS FROM THE CATWALK. IT'S STILL UP THERE", at = V(1390, 198, -7250), gate = V(0, 0, -7500), wide = 420, high = 292,
+                        ambush = new[] { (2, V(1390, 198, -6300)), (3, V(700, 198, -6500)), (2, V(960, 0, -6900)), (2, V(620, 0, -6900)), (3, V(-250, 0, -7250)), (2, V(250, 0, -6650)) },
+                    },
+                },
                 hearts = new[] { V(-1050, -140, -9150) },
                 mood = new Mood
                 {
@@ -184,6 +216,20 @@ namespace PumpDump
                 looks = new[] { 11, 10, 11, 10, 10, 11, 10, 10, 11, 11, 10, 11, 11, 10, 10, 11, 11, 11, 10, 11, 10, 11, 11, 10, 11, 10, 11, 10, 10, 11, 10, 11, 10, 11, 12, 12, 12, 11, 10, 11, 11, 10, 11, 10, 12, 11 },
                 guns = new[] { (WeaponKind.Rifle, V(-100, 8, -330)) },
                 secrets = new[] { ("Harpoon", V(0, 0, 1290)) },
+                // One at the bottom of the hold; one on the gallery over the engine, where the doctor left it.
+                locks = new Lock[]
+                {
+                    new()
+                    {
+                        piece = Piece.Hand, whose = "THE FIRST MATE", hint = "HE WENT DOWN INTO THE HOLD TO COUNT THEM. HE WAS COUNTED", at = V(560, -360, -3060), gate = V(50, 0, -5357), wide = 150, high = 130,
+                        ambush = new[] { (11, V(60, -360, -2950)), (10, V(-200, 0, -2850)), (10, V(460, 0, -2850)), (11, V(-430, -360, -2900)), (11, V(100, -360, -3580)), (10, V(740, 0, -3500)) },
+                    },
+                    new()
+                    {
+                        piece = Piece.Eye, whose = "THE HELMSMAN", hint = "THE DOCTOR HAS IT. ENGINE ROOM, UP ON THE GALLERY", at = V(-630, -199, -7960), gate = V(0, 0, -10507), wide = 120, high = 118,
+                        ambush = new[] { (11, V(-630, -199, -7200)), (10, V(300, -199, -7910)), (11, V(-200, -420, -8200)), (10, V(180, -420, -7850)), (11, V(-200, 0, -8790)), (10, V(620, 0, -9450)), (12, V(250, 0, -9500)) },
+                    },
+                },
                 hearts = new[] { V(790, -420, -8350) },
                 calls = new[]
                 {
@@ -204,7 +250,20 @@ namespace PumpDump
             },
             City(),
             MorrowsTower(),
-        };
+        }, Manned);
+
+        /// With everybody who's lying in wait added on the end.
+        static Level Manned(Level level)
+        {
+            foreach (var plan in level.locks)
+            {
+                plan.first = level.hunters.Length;
+                System.Array.Resize(ref level.hunters, plan.first + plan.ambush.Length);
+                System.Array.Resize(ref level.looks, level.hunters.Length);
+                for (var i = 0; i < plan.ambush.Length; i++) (level.looks[plan.first + i], level.hunters[plan.first + i]) = plan.ambush[i];
+            }
+            return level;
+        }
 
         /// The level after this one, or 0.
         public static int Next(int index) => index != Training && index + 1 < All.Length ? index + 1 : 0;
@@ -273,6 +332,7 @@ namespace PumpDump
 
             // Pines, wherever nobody has cleared them.
             bool Clear(float x, float z) => new Vector2(x, z + 40).magnitude < 560 || new Vector2(x, z + 4850).magnitude < 780 || (z < -12300 && Mathf.Abs(x) < 620)
+                || Mathf.Abs(z + 6150) < (Mathf.Abs(x - Trail(-6150)) < 420 ? 330 : 90) || (Mathf.Abs(x - 980) < 330 && Mathf.Abs(z + 5350) < 340) || (Mathf.Abs(x - 620) < 200 && Mathf.Abs(z + 5350) < 130)
                 || (Mathf.Abs(x) < 900 && z < rim + 90 && z > lip - 90) || new Vector2(x, z + 9900).magnitude < 960
                 || Mathf.Abs(x - Trail(z)) < 170 || (z < near + 60 && z > far - 60) || (z < near + 160 && z > near && x > 0 && x < 760) || (z > far - 160 && z < far && x < -300 && x > -1100);
             for (var z = back - 40; z > end - 700; z -= 215)
@@ -348,6 +408,19 @@ namespace PumpDump
             b.Thing("Barrel", V(200, 0, -4480), new(30, 46, 30));
             b.Thing("Barrel", V(236, 0, -4500), new(30, 46, 30));
             b.Thing("Pallet", V(-180, 0, -5290), new(48, 7, 48), 20);
+
+            // Where the food comes from, and the fence he had the only hand for.
+            b.Cabin(980, -5350, -1);
+            for (var x = 300; x < 800; x += 110) b.Trim(V(x - 75, 0, -5300 + 20 * Mathf.Sin(x)), V(x + 75, 0.4f + 0.35f * (x / 110 % 2), -5400 + 20 * Mathf.Sin(x)), Surface.Dirt, Surface.Dirt);
+            Torch(770, -5270);
+            Torch(770, -5430, false);
+            b.Model("Buffet", V(1120, 1, -5350), 90);
+            b.Solid(V(1104, 0, -5300), V(1136, 31, -5400));
+            foreach (var (x, z) in new[] { (1096, -5290), (1090, -5416), (780, -5480), (800, -5220) }) b.Model("Jars", V(x, 1, z), x * 7);
+            b.Thing("Barrel", V(780, 0, -5590), new(30, 46, 30), 40);
+            b.Barrier(-6150, -edge, edge, All[Forest].locks[0], 170, Surface.Planks, Surface.Planks);
+            for (var x = -1380; x < edge; x += 240) b.Model("Wire", V(x, 170, -6157));
+            Torch(Trail(-6150) - 150, -6080);
 
             // The quarry. The firm has always made its own ancient stones: cut, stood up to weather, and sent out on pallets.
             b.Slope(V(-720, shelf, rim - 460), V(-720, 0, rim), 160, Surface.Dirt);
@@ -516,6 +589,21 @@ namespace PumpDump
             foreach (var (x, y, size) in new[] { (-1395, 0, 24), (-1350, 0, 24), (-1300, 0, 22), (-1370, 28, 24), (-1250, 28, 24), (-1330, 56, 22), (-1280, 56, 22) }) b.Model("Crate", V(x, dug + y + 2, Lot(4) - 214), x % 4 * 90, size / 64f);
             b.Model("Chair", V(-1225, dug, Lot(4) - 90), 250);
             b.Model("Jars", V(-1240, dug, Lot(4) - 130), 40);
+
+            // The treasurer's barbecue. He's on it.
+            var grill = Lot(5);
+            b.Model("Buffet", V(1330, 0, grill + 110), 90);
+            b.Solid(V(1314, 0, grill + 160), V(1346, 31, grill + 60));
+            b.Thing("Barrel", V(1300, 0, grill - 120), new(30, 46, 30), 70);
+            b.Light(V(1300, 66, grill - 120), 0.6f);
+            foreach (var (x, z, yaw) in new[] { (1130, 120, 120), (1110, -90, 70), (1180, -190, 20), (1200, 210, 160) }) b.Model("Chair", V(x, 0, grill + z), yaw);
+            foreach (var (x, z) in new[] { (1400, 230), (1420, -260), (1080, 250) }) b.Model("Flamingo", V(x, 0, grill + z), x);
+
+            // The association's wall. Past it you need to be somebody, or have some of them with you.
+            b.Barrier(-7940, -edge, edge, All[2].locks[0], 210, Surface.Brick, Surface.Concrete);
+            b.Lamp(-262, -7880, 250);
+            b.Model("Notice", V(-330, 0, -7880), 180);
+            b.Solid(V(-380, 0, -7874), V(-280, 80, -7886));
 
             // The pool: drained, because of what was in it, and since then dug in by the association. Deeper as you go.
             b.Box(V(-1300, deep, -8100), V(-450, -36, -8400), Surface.Cabin, Surface.Paving, false);
@@ -881,8 +969,8 @@ namespace PumpDump
             b.Lamp(-225, -3420, 250);
             b.Lamp(675, -4120, 250);
 
-            // Walls with a door for the train and one each side for people.
-            void Wall(float z, float half, float top)
+            // Walls with a door for the train and one each side for people, which the company can shut.
+            void Wall(float z, float half, float top, bool shut = false)
             {
                 foreach (var s in new[] { -1, 1 })
                 {
@@ -890,6 +978,7 @@ namespace PumpDump
                     b.Box(V(s * 660, 0, z + 12), V(s * half, top, z - 12), Surface.Corrugated, Surface.Concrete);
                     b.Box(V(s * 520, 150, z + 12), V(s * 660, top, z - 12), Surface.Corrugated, Surface.Concrete, false);
                     b.Trim(V(s * 200, 0, z + 18), V(s * 216, 300, z - 18), Surface.Hazard, Surface.Hazard);
+                    if (shut) b.Box(V(s * 520, 0, z + 5), V(s * 660, 150, z - 5), Surface.Plates, Surface.Plates);
                     foreach (var x in new[] { 514, 658 }) b.Trim(V(s * x, 0, z + 16), V(s * (x + 8), 156, z - 16), Surface.Plates, Surface.Plates);
                     b.Trim(V(s * 514, 150, z + 16), V(s * 666, 158, z - 16), Surface.Plates, Surface.Plates);
                 }
@@ -899,8 +988,9 @@ namespace PumpDump
 
             // Returns: nobody was in, or they weren't what was ordered. Racks up to the roof, and a chain that never stops.
             const float lid = 540, walk = 198;
-            Wall(returns, edge, lid);
-            Wall(returned, edge, lid);
+            Wall(returns, edge, lid, true);
+            Wall(returned, edge, lid, true);
+            foreach (var z in new[] { returns, returned }) b.Solid(V(-edge - 400, lid, z + 12), V(edge + 400, 2400, z - 12)); // and no going over
             b.Model("SignReturns", V(0, 372, returns + 20), 180, 1.7f);
             b.Model("SignReturns", V(0, 470, returns - 700), 180, 1.7f);
             foreach (var s in new[] { -1, 1 }) // a roof with a strip of sky down each side
@@ -1168,6 +1258,10 @@ namespace PumpDump
             Cargo(400, 0, -1870, 190);
             Cargo(-420, 0, -4960, 165);
 
+            // A bulkhead, where the crew's end begins.
+            b.Barrier(-5350, -Beam + 14, Beam - 14, All[4].locks[0], 320, Surface.Hull, Surface.Hull);
+            foreach (var x in new[] { -560, 560 }) b.Picture("Door", V(x, 62, -5350), Vector3.back, 66);
+
             // The hold: three of its covers are off and one has fallen in. Forty, standing, and nobody has been down to look.
             foreach (var z in new[] { HoldFrom + 7, HoldTo - 7 }) b.Trim(V(-side - 14, 0, z + 7), V(side + 14, 9, z - 7), Surface.Hazard, Surface.Hazard);
             foreach (var s in new[] { -1, 1 }) b.Trim(V(s * side, 0, HoldFrom), V(s * (side + 14), 9, HoldTo), Surface.Hazard, Surface.Hazard);
@@ -1335,7 +1429,8 @@ namespace PumpDump
             for (var k = 0; k < 2; k++)
             {
                 var y = k * Storey;
-                if (k == 0) Wall(front, y, Storey - 14, (-440, -340), (-60, 60), (340, 440));
+                // One way in, and it's locked.
+                if (k == 0) Wall(front, y, Storey - 14, (-60, 60));
                 else Wall(front, y, Storey - 14);
                 Wall(middle, y, Storey - 14, (-340, -230), (230, 340));
                 Wall(back + wall, y, Storey - 14);
@@ -1345,7 +1440,8 @@ namespace PumpDump
                     b.Trim(V(s * (wide + 16), y + Storey - 20, front + 18), V(s * (wide + 20), y + Storey + 3, back - 18), Surface.Hull, Surface.Hull);
                     for (var z = front - 110; z > back; z -= 170) b.Picture((Mathf.RoundToInt(z) / 10 + k) % 3 == 0 ? "WindowDark" : "WindowLit", V(s * wide, y + 96, z), Vector3.right * s, 44);
                     for (var x = 130; x < wide; x += 100)
-                        if (k == 1 || x is > 460 or < 300) b.Picture((x / 10 + k) % 4 == 0 ? "WindowDark" : "WindowLit", V(s * x, y + 96, front), Vector3.back, 44);
+                        if (k == 0 && x is > 300 and < 460) b.Picture("Door", V(s * 390, 62, front), Vector3.back, 66);
+                        else b.Picture((x / 10 + k) % 4 == 0 ? "WindowDark" : "WindowLit", V(s * x, y + 96, front), Vector3.back, 44);
                 }
                 b.Trim(V(-wide - 20, y + Storey - 20, front + 20), V(wide + 20, y + Storey + 3, front + 16), Surface.Hull, Surface.Hull);
             }
@@ -1358,6 +1454,9 @@ namespace PumpDump
                 b.Model("Lifebuoy", V(s * 240, 72, front + 1), 180);
                 b.Model("Lifebuoy", V(s * 850, 90, back + 61), 180);
             }
+            // Nor up on to its roof from outside, and down the stairs.
+            b.Solid(V(-wide - 30, bridge, front + 30), V(wide + 30, 2200, front + 20));
+            foreach (var s in new[] { -1, 1 }) b.Solid(V(s * (wide + 20), bridge, front + 30), V(s * (wide + 30), 2200, back + 46));
             b.Model("SignBridge", V(0, 182, front + 24), 180);
             b.Model("Nameplate", V(0, 300, front + 3), 180, 0.6f);
 

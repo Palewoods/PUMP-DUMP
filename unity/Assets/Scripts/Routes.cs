@@ -41,6 +41,18 @@ namespace PumpDump
         public static bool Find(Vector3 from, Vector3 to, NavMeshPath path) =>
             On(from) is { } a && (On(to) ?? On(to, 500)) is { } b && NavMesh.CalculatePath(a, b, NavMesh.AllAreas, path) && path.status != NavMeshPathStatus.PathInvalid;
 
+        static NavMeshPath heard;
+
+        /// How far it is on foot, or as far as anything can be if there's no way.
+        public static float Length(Vector3 from, Vector3 to)
+        {
+            heard ??= new NavMeshPath();
+            if (!Find(from, to, heard) || heard.status != NavMeshPathStatus.PathComplete) return float.PositiveInfinity;
+            var length = 0f;
+            for (var i = 1; i < heard.corners.Length; i++) length += Vector3.Distance(heard.corners[i - 1], heard.corners[i]);
+            return length;
+        }
+
         /// Room to go straight this way, with no wall and no edge.
         public static bool Open(Vector3 from, Vector3 way) => On(from) is not { } a || !NavMesh.Raycast(a, a + way, out _, NavMesh.AllAreas);
     }

@@ -166,6 +166,7 @@ namespace PumpDump
             foreach (var (gun, at) in level.guns) Walk(level.spawn, at, $"you, to the {gun},");
             foreach (var (odd, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {odd},");
             foreach (var at in level.hearts) Walk(level.spawn, at, "you, to the heart,");
+            foreach (var plan in level.locks) Walk(level.spawn, plan.at, $"you, to {plan.Name},");
             Assert.IsEmpty(lost);
         }
 
@@ -639,11 +640,54 @@ namespace PumpDump
             Assert.IsEmpty(string.Join("\n", holes.GroupBy(h => (Mathf.RoundToInt(h.at.x / 300), Mathf.RoundToInt(h.at.z / 300))).Select(g => g.OrderBy(h => h.at.y).First()).Take(60).Select(h => $"{h.at}, last stood at {h.stood}")));
         }
 
+        /// With a gate shut you can get to what opens it, and jump as you may, to nothing past it.
+        [Test]
+        public void A_gate_keeps_you_from_what_is_past_it_and_not_from_its_key([Values(1, 2, 3, 4)] int index)
+        {
+            Build(index);
+            var level = Levels.All[index];
+            Assert.IsNotEmpty(level.locks);
+            var wrong = "";
+            var gates = level.locks.Select(plan =>
+            {
+                var shut = new GameObject("Gate") { layer = World.Layer };
+                shut.transform.SetParent(root.transform);
+                shut.transform.position = plan.gate + Vector3.up * plan.high / 2;
+                shut.AddComponent<BoxCollider>().size = new(plan.wide, plan.high, 12);
+                return shut;
+            }).ToArray();
+            for (var i = 0; i < gates.Length; i++)
+            {
+                var plan = level.locks[i];
+                Assert.IsTrue(Fits(plan.at) && Mathf.Abs(Drop(plan.at)) < 3, $"{plan.Name} is in something, or {Drop(plan.at)} up");
+                Physics.SyncTransforms();
+                var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+                Holes(new() { level.spawn }, new Portal[0], been);
+                var places = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).ToArray();
+                if (!places.Any(p => Vector3.Distance(p, plan.at) < 60)) wrong += $"no way to {plan.Name}\n";
+                // Beside the gate's wall there may be more deck to walk on. What counts is where you'd be going.
+                var goals = level.stops.Append(level.exit.Value).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => at.z > plan.gate.z);
+                foreach (var at in goals) if (places.Any(p => Vector3.Distance(p, at) < 60)) wrong += $"no need of {plan.Name} to get to {at}\n";
+                gates[i].SetActive(false);
+            }
+            Assert.IsEmpty(wrong);
+        }
+
+        /// From behind you can get right up to them; in front you can't.
+        [Test]
+        public void They_see_what_is_in_front_of_them()
+        {
+            Assert.IsTrue(Hunter.Notices(Vector3.forward, new(0, 0, 2000)));
+            Assert.IsTrue(Hunter.Notices(Vector3.forward, new(1000, 0, 10)), "out of the corner of their eye");
+            Assert.IsFalse(Hunter.Notices(Vector3.forward, new(0, 0, -600)));
+            Assert.IsTrue(Hunter.Notices(Vector3.forward, new(0, 0, -100)), "breathing down their neck");
+        }
+
         const int Across = 32, Up = 32, Climb = 320;
 
-        static System.Collections.Generic.List<(Vector3 at, Vector3 stood)> Holes(System.Collections.Generic.List<Vector3> starts, Portal[] ways)
+        static System.Collections.Generic.List<(Vector3 at, Vector3 stood)> Holes(System.Collections.Generic.List<Vector3> starts, Portal[] ways, System.Collections.Generic.Dictionary<Vector3Int, int> spent = null)
         {
-            var spent = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            spent ??= new();
             // By how much of a jump's been used, least first.
             var next = Enumerable.Range(0, Climb / Up + 1).Select(_ => new System.Collections.Generic.Queue<(Vector3Int at, Vector3 stood)>()).ToArray();
             var doors = ways.Select(w => (at: w.transform.position, out_: w.transform.forward, back: Quaternion.Inverse(w.transform.rotation), w.size)).ToArray();

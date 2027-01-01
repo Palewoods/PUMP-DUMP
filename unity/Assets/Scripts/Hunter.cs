@@ -4,9 +4,10 @@ using UnityEngine.AI;
 namespace PumpDump
 {
     /// A human with a rifle, out to put the zombie down. They move with the player's own movement code,
-    /// slowed down and without the tricks. Once one sees you it closes in, keeps its distance and
-    /// strafes, and fires slow glowing slugs; its muzzle glows brighter just before each. From
-    /// then on it knows where you are, and comes round whatever's in the way: see Routes.
+    /// slowed down and without the tricks. They stand where they were put, looking one way, until they see you or hear a
+    /// shot. Then each kind has its own way of going about it (see Ways): they walk, stop, and fire slow glowing slugs, the
+    /// muzzle glowing brighter just before each. Lose them and they come to where they last saw you, and no further. Hit one
+    /// of them with another's slug and they'll have that out first.
     public class Hunter : Target
     {
         public const float Full = 120;
@@ -14,8 +15,33 @@ namespace PumpDump
         public static readonly Color Dart = new(0.35f, 1, 0.45f);
         /// Neighbours, and the staff who only take the minutes.
         const float Soft = 70, RespawnTime = 10;
-        const float SightRange = 3500, KeepAway = 900, TooClose = 350;
-        const float AttackCooldown = 1.8f, Windup = 0.55f, StrafeTime = 1.6f, StrafeSpeed = 0.55f;
+        /// How far they see once they're after you, and before; the cosine of how far round; and how near you're felt anyway.
+        const float SightRange = 3500, Unaware = 2600, Askance = -0.1f, Felt = 200;
+        /// How long it takes to believe it, how long they can guess where you went, and how long before they give up.
+        const float Believe = 0.2f, Guess = 1.2f, GiveUp = 14;
+        const float AttackCooldown = 1.8f, Windup = 0.55f;
+        /// Bird shot's no use from further than this.
+        const float PeltFrom = 1100;
+        /// What being hit does when it hurts: this long stood there, and not again for a while.
+        const float Winced = 0.4f, WinceAgain = 1.1f;
+        /// How long they're cross with each other for, and what one's slug does to another.
+        const float Feud = 7, Cross = 2;
+
+        /// How each of them goes about it, by look: what they can take; how fast they walk; how near they like to get; how far
+        /// they'll leave their post (0: as far as it takes); and how likely a solid hit is to stop them.
+        static readonly (float health, float pace, float near, float leash, float wince)[] Ways =
+        {
+            // Butcher and docker walk straight at you; the soldier and the fisherman have found a good spot.
+            (100, 0.9f, 260, 0, 0.5f), (90, 0.8f, 900, 400, 0.6f), (100, 0.85f, 280, 0, 0.5f), (80, 0.7f, 1500, 260, 0.8f),
+            // The neighbours: two come off the porch and one doesn't. The association holds a line.
+            (Soft, 0.7f, 240, 0, 0.8f), (Soft, 0.8f, 200, 0, 0.8f), (Soft, 0.6f, 500, 300, 0.9f), (110, 0.75f, 800, 700, 0.4f),
+            (Full, 0.95f, 0, 0, 0.4f), (Soft, 0.95f, 0, 0, 1),
+            // The sailor stays by something; the deckhand doesn't; the doctor makes house calls.
+            (80, 0.8f, 1000, 450, 0.7f), (110, 0.85f, 220, 0, 0.45f), (90, 0.75f, 450, 0, 0.6f),
+            (90, 0.85f, 550, 0, 0.6f), (Full, 0.55f, 420, 0, 0.3f), (Full, 0.95f, 0, 0, 0.35f), (Soft, 0.95f, 0, 0, 1), (Soft, 0.95f, 0, 0, 1),
+            // The guard comes, the auditor sends slugs from his desk, and nothing much stops a manager.
+            (90, 0.85f, 500, 0, 0.6f), (80, 0.8f, 1000, 500, 0.7f), (160, 0.6f, 300, 0, 0.15f),
+        };
         /// How much they lead a moving target: 0 where you are, 1 where you'll be.
         const float Lead = 0.5f;
         /// One shot this hard, or any blast that kills, and they come apart.
@@ -95,7 +121,20 @@ namespace PumpDump
         Vector3[] corners;
         int corner;
         float replan;
-        float yaw, startYaw, health, cooldown, strafe, strafeTimer, stuck, flash, quirk;
+        float yaw, startYaw, health, cooldown, strafe, stuck, flash, quirk;
+        /// Where you were last seen, for how long you haven't been, and how long they've thought they saw something.
+        Vector3 known;
+        float lost, spotted;
+        /// Sent for you: they always know.
+        bool keen;
+        /// Until they choose again how to walk, which way off straight (degrees), and whether that's nearer or only to the side.
+        float stride, veer, aside, winced = -9;
+        bool nearer;
+        /// Another of them, who started it, and how much longer that matters more than you do.
+        Hunter foe;
+        float feud;
+        /// Who they're shooting at: their eyes, and how they're moving.
+        Vector3 mark, going;
         float windup = -1, deadFor = -1;
         /// Since a neighbour noticed you, or -1.
         float noticed = -1;
@@ -109,8 +148,9 @@ namespace PumpDump
         float burstIn, bowled, shield;
         /// Still has something to hide behind.
         bool Covered => shield > 0;
-        /// After you.
-        public bool Angry => alerted && Alive;
+        /// After you, and not long since they saw you.
+        public bool Angry => alerted && Alive && (keen || lost < 6);
+        public bool Unwary => !alerted && Alive && !Dormant && !Harmless;
 
         /// Runs away, and needn't be dealt with.
         public bool Harmless => look is Clerk or (>= FirstCommuter and < Guard);
@@ -154,8 +194,11 @@ namespace PumpDump
             hunter.post = post;
             // Neighbours look out over the road, everyone else back the way you come.
             var altar = Movement.Flat(Levels.Altar - post);
-            hunter.startYaw = hunter.Staff && altar.magnitude < 450 ? Mathf.Atan2(altar.x, altar.z) : !hunter.Neighbour ? Mathf.PI : post.x < 0 ? Mathf.PI / 2 : -Mathf.PI / 2;
+            var attending = hunter.Staff && altar.magnitude < 450;
+            hunter.startYaw = attending ? Mathf.Atan2(altar.x, altar.z) : !hunter.Neighbour ? Mathf.PI : post.x < 0 ? Mathf.PI / 2 : -Mathf.PI / 2;
             hunter.quirk = index * 0.618034f % 1;
+            // One in three's looking the other way, or off to the side. You may as well get something for walking quietly.
+            if (!attending && !hunter.Neighbour && !hunter.Harmless && hunter.quirk < 0.34f) hunter.startYaw += hunter.quirk < 0.14f ? Mathf.PI : hunter.quirk < 0.24f ? Mathf.PI / 2 : -Mathf.PI / 2;
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
@@ -171,13 +214,14 @@ namespace PumpDump
             corners = null;
             replan = 0;
             yaw = startYaw;
-            health = Neighbour || Harmless ? Soft : Full;
+            health = Ways[look].health;
             shield = look == Riot ? ShieldHealth : 0;
             noticed = -1;
             deadFor = windup = -1;
-            alerted = Operated = false;
+            alerted = Operated = keen = false;
+            lost = spotted = stride = 0;
+            foe = null;
             cooldown = AttackCooldown * (0.5f + quirk);
-            strafeTimer = StrafeTime * quirk;
             body.dead = -1;
             body.gameObject.SetActive(true);
         }
@@ -186,7 +230,7 @@ namespace PumpDump
         {
             if (tuning) return tuning;
             tuning = Instantiate(Kit.I.movement);
-            tuning.walkSpeed = tuning.sprintSpeed = 280;
+            tuning.walkSpeed = tuning.sprintSpeed = 310;
             tuning.groundAccel = tuning.groundFriction = 2500;
             tuning.jumpHeight = 60;
             tuning.airJumps = 0;
@@ -200,6 +244,9 @@ namespace PumpDump
         public override void Damage(float amount, Vector3 direction, Wound wound)
         {
             if (!Alive) return;
+            foe = null;
+            lost = 0;
+            known = Here(Game.I.Player.State.position);
             if (Shielded(direction, wound))
             {
                 alerted = true;
@@ -222,6 +269,11 @@ namespace PumpDump
             {
                 if (Game.I.Clock - criedAt > 0.5f) Sfx.At("Pain", Middle, 0.9f);
                 criedAt = Game.I.Clock;
+                if (wound != Wound.Burn && Game.I.Clock - winced > WinceAgain && Random.value < Ways[look].wince * Mathf.Min(amount / 30, 1))
+                {
+                    winced = Game.I.Clock;
+                    Stop(Winced);
+                }
                 return;
             }
             deadFor = 0;
@@ -278,7 +330,8 @@ namespace PumpDump
             Dormant = false;
             gameObject.SetActive(true);
             alerted |= angry;
-            noticed = angry ? 0 : noticed;
+            keen = angry;
+            noticed = angry ? Mathf.Max(noticed, Neighbour ? Stare : 0) : noticed;
         }
 
         /// Dead since before you woke up here.
@@ -291,21 +344,41 @@ namespace PumpDump
         /// Nobody walks off a saw. Not with a shield in front of them, though.
         public void Hold()
         {
-            if (!Alive || Covered) return;
-            held = 0.3f;
+            if (Alive && !Covered) Stop(0.3f);
+        }
+
+        /// Where they stand, whatever they were doing.
+        void Stop(float seconds)
+        {
+            held = seconds;
             state.velocity = Vector3.up * state.velocity.y;
             windup = -1;
             burst = 0;
-            cooldown = Mathf.Max(cooldown, 0.3f);
+            cooldown = Mathf.Max(cooldown, seconds);
         }
+
+        /// Shot by one of their own. That can't be let go.
+        public void Crossfire(float amount, Vector3 direction, Hunter by)
+        {
+            Damage(amount * Cross, direction, Wound.Shot);
+            if (Alive && !Staff && by.Alive) (foe, feud) = (by, Feud);
+        }
+
+        public bool SameAs(Hunter other) => look == other.look;
 
         float held;
 
         /// Something loud, near enough to come and see about.
-        public void Hear()
+        public void Hear(Vector3 from)
         {
-            if (!Dormant && Alive && !Harmless) alerted = true;
+            if (!Unwary) return;
+            (known, lost) = (Here(from), 0);
+            if (Neighbour && noticed < Stare) noticed = Mathf.Max(noticed, 0);
+            else alerted = true;
         }
+
+        /// Whether somebody facing that way would see something over there.
+        public static bool Notices(Vector3 facing, Vector3 to) => to.magnitude < Felt || Vector3.Dot(facing, Movement.Flat(to).normalized) > Askance;
 
         public void Leave()
         {
@@ -345,17 +418,27 @@ namespace PumpDump
             }
 
             var eye = state.position + Eye;
-            Vector3 eyes = Here(player.EyePosition), feet = Here(player.State.position);
+            if (foe && (!foe.Alive || (feud -= dt) <= 0)) foe = null;
+            Vector3 eyes = foe ? foe.Feet + Eye : Here(player.EyePosition), feet = foe ? foe.Feet : Here(player.State.position);
+            (mark, going) = (eyes, foe ? foe.state.velocity : player.State.velocity);
             var toPlayer = eyes - eye;
             var distance = toPlayer.magnitude;
             // The suburbs mind their own business until you're outside their house, or at their checkpoint.
-            var sees = !Game.I.Unarmed && distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : SightRange) && World.Clear(eye, eyes);
+            var sees = !Game.I.Unarmed && distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : alerted ? SightRange : Unaware)
+                && (alerted || (Neighbour && noticed >= 0) || Notices(Movement.Facing(yaw), toPlayer)) && World.Clear(eye, eyes);
             if (Neighbour && noticed < Stare)
             {
                 sees = false;
+                known = feet;
                 if (noticed < 0 && distance > NoticeRange) { }
                 else if ((noticed = Mathf.Max(noticed, 0) + dt) >= Stare) alerted = true;
             }
+            spotted = sees ? spotted + dt : 0;
+            sees &= alerted || spotted > Believe + 0.35f * quirk;
+            lost = sees ? 0 : lost + dt;
+            if (foe && lost > 1) foe = null;
+            else if (!foe && (sees || keen || lost < Guess)) known = feet;
+            else if (alerted && lost > GiveUp) alerted = false;
             if (sees)
             {
                 if (!alerted && shout != null) Shout(shout[(Staff && look < Inspector ? number / 2 : number) % shout.Length]);
@@ -382,32 +465,15 @@ namespace PumpDump
                     noticed = Mathf.Max(noticed, 0) + dt;
                     if (noticed > Gape * (0.4f + quirk) && windup < 0)
                     {
-                        if (!Harmless) way = to.magnitude > 58 ? Towards(feet, dt) : way;
+                        if (!Harmless) way = to.magnitude > 58 ? Make(known, dt) : way;
                         else if (retreat = to.magnitude < 1300) way = Away(to);
                     }
                 }
-                else if (Covered && sees && distance < ShieldStop) { }
-                else if (!sees || distance > (Covered ? ShieldStop : Pelting || look == Medic ? KeepAway / 2 : KeepAway)) way = to.magnitude > 60 ? Towards(feet, dt) : way;
-                else
-                {
-                    strafeTimer -= dt;
-                    var side = Vector3.Cross(Vector3.up, to).normalized;
-                    way = distance < TooClose ? -to.normalized : side * strafe;
-                    var blocked = !Routes.Open(state.position, way * 60);
-                    if (blocked) way = side * strafe;
-                    if (strafeTimer <= 0 || (blocked && !Routes.Open(state.position, way * 60)))
-                    {
-                        strafe = -strafe;
-                        strafeTimer = StrafeTime * (0.7f + 0.6f * quirk);
-                        way = side * strafe;
-                        if (!Routes.Open(state.position, way * 60)) way = Vector3.zero;
-                    }
-                    // Slower than they run, and not at all while taking aim: that's when to hit them.
-                    way *= windup >= 0 ? 0 : StrafeSpeed;
-                }
+                else if (windup < 0 && burst == 0) way = March(feet, distance, sees, dt); // stood still to take aim: that's when to hit them
+                way *= Ways[look].pace;
                 if (held > 0) way = Vector3.zero;
                 // Eyes on you, or on where they're going.
-                var face = (sees && !retreat) || way == Vector3.zero ? to : way;
+                var face = sees && !retreat ? to : way == Vector3.zero ? Movement.Flat(known - state.position) : way;
                 if (face.magnitude > 0.1f)
                 {
                     var turn = Mathf.Atan2(face.x, face.z);
@@ -460,8 +526,36 @@ namespace PumpDump
             else if (sees)
             {
                 cooldown -= dt;
-                if (cooldown <= 0 && bowled <= 0) windup = 0;
+                if (cooldown <= 0 && bowled <= 0 && held <= 0 && (!Pelting || distance < PeltFrom)) windup = 0;
             }
+        }
+
+        /// There, unless they're there.
+        Vector3 Make(Vector3 goal, float dt) => Movement.Flat(goal - state.position).magnitude > 60 ? Towards(goal, dt) : Vector3.zero;
+
+        /// A few steps at a time, never quite straight, and nearer until it's near enough. Nobody runs rings round you.
+        Vector3 March(Vector3 feet, float distance, bool sees, float dt)
+        {
+            var (_, _, near, leash, _) = Ways[look];
+            near *= 0.8f + 0.6f * quirk; // or they'd all stop on the same line
+            var posted = leash > 0 && !keen;
+            bool Within(Vector3 at) => !posted || Movement.Flat(at - post).magnitude < leash;
+            if (!sees) return Make(Within(known) ? known : post, dt);
+            if ((stride -= dt) <= 0)
+            {
+                stride = Random.Range(0.6f, 1.3f);
+                nearer = distance > near && Within(state.position);
+                veer = Random.Range(-32f, 32f);
+                aside = Covered || Random.value < 0.45f ? 0 : Random.value < 0.5f ? 0.6f : -0.6f;
+            }
+            if (!nearer || distance < near)
+            {
+                var side = Vector3.Cross(Vector3.up, Movement.Flat(feet - state.position)).normalized * aside;
+                return Routes.Open(state.position, side * 90) ? side : Vector3.zero;
+            }
+            var on = Towards(feet, dt);
+            var off = Quaternion.Euler(0, veer, 0) * on;
+            return Routes.Open(state.position, off * 90) ? off : on;
         }
 
         /// Which way to walk to get there: round things, and as near as there's a way.
@@ -561,21 +655,23 @@ namespace PumpDump
         void Shoot(Player player, float damage, float wild)
         {
             var muzzle = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * muzzleAt;
-            var chest = player.State.position + Vector3.up * 36;
-            chest = Here(chest);
-            var aim = Here(player.State.position + Vector3.up * 36 + player.State.velocity * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead));
+            var low = foe ? foe.Feet : player.State.position;
+            var chest = low + Vector3.up * 36;
+            if (!foe) chest = Here(chest);
+            var aim = low + Vector3.up * 36 + going * (Vector3.Distance(muzzle, chest) / Slug.Speed * Lead);
+            if (!foe) aim = Here(aim);
             var way = ((aim - muzzle).normalized + Random.insideUnitSphere * wild).normalized;
             if (there != null) (way, muzzle) = (there(muzzle + way) - there(muzzle), there(muzzle));
             if (look == Medic)
             {
-                Slug.Fire(muzzle, way, DartDamage, 4, this);
+                Slug.Fire(muzzle, way, DartDamage, 4, this, this);
                 body.kick = 0.4f;
                 Sfx.At("Swish", muzzle);
                 return;
             }
-            if (!Pelting) Slug.Fire(muzzle, way, damage);
+            if (!Pelting) Slug.Fire(muzzle, way, damage, 4, null, this);
             else
-                for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife);
+                for (var i = 0; i < Pellets; i++) Slug.Fire(muzzle, (way + Random.insideUnitSphere * 0.09f).normalized, PelletDamage, PelletLife, null, this);
             body.kick = 1;
             Fx.I.Flash(muzzle, new Color(1, 0.6f, 0.25f), 420, 0.08f, 1.6f);
             Fx.I.Smoke(muzzle, 12);
@@ -594,7 +690,7 @@ namespace PumpDump
             else if (Staff) body.aim = Mathf.Lerp(body.aim, windup >= 0 ? 34 : Harmless || !alerted ? -6 : 4, 1 - Mathf.Exp(-16 * dt));
             else if (alerted && Alive)
             {
-                var to = Here(player.EyePosition) - Vector3.up * 14 - (state.position + Eye);
+                var to = mark - Vector3.up * 14 - (state.position + Eye);
                 body.aim = Mathf.Lerp(body.aim, Mathf.Clamp(Mathf.Atan2(to.y, Movement.Flat(to).magnitude) * Mathf.Rad2Deg, -45, 50), 1 - Mathf.Exp(-10 * dt));
             }
             flash = Mathf.MoveTowards(flash, 0, dt * 12);
@@ -617,20 +713,20 @@ namespace PumpDump
         public const float Speed = 1300, Damage = 15, Radius = 7;
 
         float damage;
-        Hunter surgeon;
+        Hunter surgeon, shooter;
 
         Vector3 velocity;
         float life;
         Material look;
 
-        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4, Hunter surgeon = null)
+        public static void Fire(Vector3 from, Vector3 direction, float damage = Damage, float life = 4, Hunter surgeon = null, Hunter by = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
             go.name = "Slug";
             Destroy(go.GetComponent<Collider>());
             var slug = go.AddComponent<Slug>();
             slug.velocity = direction * Speed;
-            (slug.damage, slug.life, slug.surgeon) = (damage, life, surgeon);
+            (slug.damage, slug.life, slug.surgeon, slug.shooter) = (damage, life, surgeon, by);
             var r = go.GetComponent<Renderer>();
             r.material = Kit.I.slug;
             slug.look = r.material; // its own copy, where `a = b = c` would hand over the shared one
@@ -667,6 +763,17 @@ namespace PumpDump
                 Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : "GUNSHOT");
                 Destroy(gameObject);
                 return;
+            }
+            // Somebody else in the way. Their own sort know better than to be.
+            if (shooter)
+            {
+                Target.Meet(from, travel, out var struck);
+                if (struck is Hunter other && other != shooter && !other.SameAs(shooter))
+                {
+                    other.Crossfire(damage, travel.normalized, shooter);
+                    Destroy(gameObject);
+                    return;
+                }
             }
             life -= dt;
             if (World.CastRay(from, travel, out var hit)) Fx.I.Dust(hit.point, hit.normal);

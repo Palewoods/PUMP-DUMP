@@ -59,7 +59,12 @@ namespace PumpDump
         /// And what only the Tower has: floors.
         public Tower Tower { get; private set; }
         /// What you need telling right now, if anything.
-        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : null;
+        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : Asking ? $"LOCKED. IT WANTS {Asking.plan.Name}" : null;
+        /// The gate you're stood at without what it wants.
+        public Gate Asking => gates.Find(g => g.Asking);
+        /// The next one that's shut.
+        public Gate Shut => gates.Find(g => !g.Open);
+        readonly List<Gate> gates = new();
         /// Where a scene has put your eyes, if one's got hold of you.
         public (Vector3 at, Quaternion turn)? Eyes => Tower ? Tower.Now.Eyes : null;
         /// Nothing in your hands and nothing to fight, for as long as that lasts.
@@ -108,9 +113,9 @@ namespace PumpDump
         public int Left { get; private set; }
         public int Kills { get; private set; }
         public float Clock { get; private set; }
-        public bool ExitOpen => Level.exit != null && (Level.flee || Left == 0 || Cheats.Free);
+        public bool ExitOpen => Level.exit != null && (!Shut || Cheats.Free);
         public List<Upgrades.Offer> Offers => Upgrades.Offers(Perk, Levels.Next(LevelIndex));
-        /// Hearing their hearts: everyone left shows through walls.
+        /// Hearing their hearts: everyone left shows through walls. Only where they've all got to be found.
         public bool Hearing => hearing > 0;
         /// When you started to.
         public float HeardAt { get; private set; }
@@ -270,6 +275,9 @@ namespace PumpDump
                 SceneManager.UnloadSceneAsync(old).completed += _ => Resources.UnloadUnusedAssets();
             }
             hunters.Clear();
+            gates.Clear();
+            coming.Clear();
+            noisy = -9;
             Ritual = null;
             City = null;
             Customer = null;
@@ -295,6 +303,13 @@ namespace PumpDump
             foreach (var (odd, at) in Level.secrets) if (!Taken.Contains(at)) Found.Put(Odd.Of(odd), at, odd);
             foreach (var at in Level.hearts) if (!Secrets.Contains((LevelIndex, at))) Found.Put(null, at);
             foreach (var at in Level.rockets) if (!Taken.Contains(at)) Found.Rockets(at);
+            foreach (var plan in Level.locks)
+            {
+                gates.Add(Gate.Put(plan));
+                for (var i = 0; i < plan.ambush.Length; i++) hunters[plan.first + i].Sleep();
+                if (Taken.Contains(plan.at)) Spring(plan);
+                else Found.Key(plan);
+            }
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             (Kills, Clock, heard, stop, Stopped) = saved != null ? (saved.kills, saved.clock, saved.heard, saved.next, -99) : (0, 0, 0, 0, -99);
             hearing = 0;
@@ -323,14 +338,69 @@ namespace PumpDump
                 var at = Level.stops[i];
                 if (Player.State.position.z < at.z || (City && City.Here != City.Where(at))) continue;
                 stop = i + 1;
-                Stopped = Clock;
-                saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = Weapons.Keep() };
-                for (var k = 0; k < hunters.Count; k++) if (!hunters[k].Alive) saved.dead.Add(k);
-                winded = false;
-                Keep(LevelIndex);
-                Sfx.Play("Heartbeat", 1.4f);
+                Save(at);
                 return;
             }
+        }
+
+        /// Back to here, and to how things are now, if it goes wrong.
+        void Save(Vector3 at)
+        {
+            Stopped = Clock;
+            saved = new Stop { at = at, next = stop, kills = Kills, heard = heard, clock = Clock, blocked = City && City.Blocked, dead = new(), taken = new(Taken), weapons = Weapons.Keep() };
+            for (var k = 0; k < hunters.Count; k++) if (!hunters[k].Alive) saved.dead.Add(k);
+            winded = false;
+            Keep(LevelIndex);
+            Sfx.Play("Heartbeat", 1.4f);
+        }
+
+        /// You've got what opens a gate, and they know.
+        public void Got(Lock plan)
+        {
+            Save(plan.at + Vector3.up);
+            Spring(plan);
+        }
+
+        /// Who's on their way, since you picked something up that wasn't yours.
+        readonly List<Hunter> coming = new();
+        float untilNext, waited;
+        const float Apart = 0.45f, Patience = 5;
+
+        void Spring(Lock plan)
+        {
+            for (var i = 0; i < plan.ambush.Length; i++) coming.Add(hunters[plan.first + i]);
+            (untilNext, waited) = (1, 0);
+        }
+
+        /// One at a time, and never where you're looking, unless you never look away.
+        void Ambush(float dt)
+        {
+            coming.RemoveAll(h => !h.Alive || !h.Dormant);
+            if (coming.Count == 0 || (untilNext -= dt) > 0) return;
+            waited += dt;
+            var eye = Player.Eye;
+            bool Seen(Hunter who)
+            {
+                var head = who.Feet + Vector3.up * 50;
+                return Vector3.Dot(eye.forward, (head - eye.position).normalized) > 0.4f && World.Clear(eye.position, head);
+            }
+            var next = coming.Find(h => !Seen(h)) ?? (waited > Patience ? coming[0] : null);
+            if (!next) return;
+            next.Rouse(true);
+            (untilNext, waited) = (Apart, 0);
+        }
+
+        float noisy = -9;
+
+        /// Everybody near enough to hear that comes to see about it: by ear, so round corners, but not through a shut gate.
+        public void Noise(float reach)
+        {
+            if (Clock - noisy < 0.3f) return;
+            noisy = Clock;
+            var from = Player.State.position;
+            foreach (var hunter in hunters)
+                if (hunter.Unwary && Vector3.Distance(hunter.Feet, from) is var off && off < reach && (World.Clear(Player.EyePosition, hunter.Feet + Vector3.up * 60) || Routes.Length(from, hunter.Feet) < reach * 1.25f))
+                    hunter.Hear(from);
         }
 
         /// A lamp, and the glow round it. It goes with `parent`, if that goes anywhere. One in a room so many `times` too big
@@ -479,7 +549,8 @@ namespace PumpDump
             Clock += dt;
             Left = 0;
             foreach (var hunter in hunters) if (hunter.Alive && !hunter.Harmless && !hunter.Gone) Left++;
-            if (Left > 0 && !Unarmed && Mathf.Min(Clock, Weapons.sinceHit) > (Left <= Few ? ShortLull : Lull))
+            Ambush(dt);
+            if (Left > 0 && Tower && !Tower.Open && !Unarmed && Mathf.Min(Clock, Weapons.sinceHit) > (Left <= Few ? ShortLull : Lull))
             {
                 if (!Hearing) HeardAt = Clock;
                 hearing = Hears;
@@ -747,6 +818,9 @@ namespace PumpDump
         public static float when;
         /// Whether it was hidden.
         public static bool secret, crate;
+        /// Or what it opens.
+        public static Lock key;
+        Lock opens;
         /// What a spare heart adds to your health.
         public const float Spare = 10;
         WeaponKind? gun;
@@ -769,14 +843,16 @@ namespace PumpDump
         }
 
         public static Found Rockets(Vector3 feet) => Put(null, feet, null, true);
+        public static Found Key(Lock plan) => Put(null, plan.at, null, false, plan);
 
-        public static Found Put(WeaponKind? gun, Vector3 feet, string odd = null, bool rockets = false)
+        public static Found Put(WeaponKind? gun, Vector3 feet, string odd = null, bool rockets = false, Lock opens = null)
         {
             var found = new GameObject("Found").AddComponent<Found>();
-            (found.gun, found.feet, found.odd, found.rockets) = (gun, feet, odd, rockets);
-            var model = Instantiate(Kit.I.Prop(rockets ? "RocketCrate" : "Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
-            model.transform.localScale *= gun == null && !rockets ? 3 : Size;
-            var warm = gun == null && !rockets ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
+            (found.gun, found.feet, found.odd, found.rockets, found.opens) = (gun, feet, odd, rockets, opens);
+            var heart = gun == null && !rockets && opens == null;
+            var model = Instantiate(Kit.I.Prop(opens != null ? "Key" + opens.piece : rockets ? "RocketCrate" : "Found" + (gun is not { } kind ? "Heart" : odd ?? kind.ToString())), found.transform);
+            model.transform.localScale *= heart ? 3 : Size;
+            var warm = opens != null ? new Color(0.45f, 1, 0.5f) : heart ? new Color(1, 0.16f, 0.1f) : new Color(1, 0.7f, 0.35f);
             Halo.Put(feet + Vector3.up * Lift, warm * 0.5f, 110).transform.SetParent(found.transform, true);
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(found.transform, false);
@@ -799,7 +875,8 @@ namespace PumpDump
             if (!game.Playing || (lies && !shown)) return;
             var to = game.Player.State.position - feet;
             if (Movement.Flat(to).magnitude > Reach || to.y < Below || to.y > Above) return;
-            if (rockets)
+            if (opens != null) Sfx.Play("Squelch");
+            else if (rockets)
             {
                 if (!game.Weapons.Restock(Weapons.CrateOfRockets)) return; // full up: it'll keep
                 Sfx.Play("Take");
@@ -811,9 +888,10 @@ namespace PumpDump
                 game.Health.Heal(game.Health.max);
                 Sfx.Play("Squelch");
             }
-            (latest, when, secret, crate) = (gun, game.Clock, odd != null || (gun == null && !rockets), rockets);
+            (latest, when, secret, crate, key) = (gun, game.Clock, odd != null || (gun == null && !rockets && opens == null), rockets, opens);
             game.Taken.Add(feet);
             if (secret) game.Secrets.Add((game.LevelIndex, feet));
+            if (opens != null) game.Got(opens);
             Destroy(gameObject);
         }
 
@@ -832,7 +910,7 @@ namespace PumpDump
         };
     }
 
-    /// The exit's light: a dull red glimmer until every hunter's dead, then a throbbing column.
+    /// The exit's light: a dull red glimmer until the last gate's open, then a throbbing column.
     public class Exit : MonoBehaviour
     {
         const float Height = 2400;

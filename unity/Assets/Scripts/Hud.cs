@@ -3,7 +3,7 @@ using UnityEngine;
 namespace PumpDump
 {
     /// What's drawn flat over the world: the heart monitor, the rack of
-    /// rounds, how many hunters are left, and the menus. The same layout as the drawings.
+    /// rounds, what you're carrying, and the menus. The same layout as the drawings.
     public class Hud : MonoBehaviour
     {
         static readonly Color Lcd = new Color32(110, 235, 140, 255), LcdRed = new Color32(235, 70, 60, 255);
@@ -64,7 +64,7 @@ namespace PumpDump
             Beat(game);
             Monitor(game, low);
             if (game.Weapons.current != WeaponKind.Knife) Rounds(game);
-            Left(game);
+            Carrying(game);
             if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
             Words(game, low);
         }
@@ -170,12 +170,14 @@ namespace PumpDump
             Paint.Text(Weapons.Name(weapons.current, game.Upgrades), x + 108, y - 12, "Body", new Color32(24, 10, 6, 255), 0.5f, new Color32(236, 170, 80, 255));
         }
 
-        static void Left(Game game)
+        /// What you're carrying for the next gate, on a tag; or in training, how many times they've had to get back up.
+        static void Carrying(Game game)
         {
             var x = Paint.Width - 92;
-            Paint.Art("Toe", x, 0);
-            // They get back up in training, and needn't die in the suburbs, so count the kills.
-            Paint.Text((game.LevelIndex == Levels.Training || game.Level.flee ? game.Kills : game.Left).ToString(), x + 42, 37, "Head", Blood, 0.5f);
+            var key = game.Shut is { Carried: true } gate ? gate.plan : null;
+            if (key != null || game.LevelIndex == Levels.Training) Paint.Art("Toe", x, 0);
+            if (key != null) Paint.Art("Key" + key.piece, x + 42 - 13, 31);
+            else if (game.LevelIndex == Levels.Training) Paint.Text(game.Kills.ToString(), x + 42, 37, "Head", Blood, 0.5f);
             if (Settings.Clock.On) Paint.Text(Clock(game.Clock), x + 42, 64, "Body", Bone, 0.5f, Dark);
         }
 
@@ -193,19 +195,20 @@ namespace PumpDump
             if (game.Clock - Found.when < FoundTime && game.Clock >= Found.when)
             {
                 var gun = Found.latest;
-                Say(Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{GameInput.Name(Act.Weapon1 + (int)kind)}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
+                Say(Found.key is { } key ? key.Name : Found.crate ? $"ROCKETS  +{Weapons.CrateOfRockets}" : gun is { } kind ? $"{Weapons.Name(kind)}  [{GameInput.Name(Act.Weapon1 + (int)kind)}]" : $"A SPARE HEART  +{Found.Spare:0} HEALTH", Mathf.Round(Paint.Height / 2) + 44, new Color(1, 0.72f, 0.3f));
                 if (Found.secret) Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", Mathf.Round(Paint.Height / 2) + 30, new Color(0.95f, 0.2f, 0.16f));
-                Say(Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun), Mathf.Round(Paint.Height / 2) + 58, Bone);
+                Say(Found.key?.piece switch { Piece.Hand => "THERE'S A GATE THAT'LL WANT TO SHAKE IT", Piece.Eye => "THERE'S A GATE THAT'LL WANT TO SEE IT", _ => null } ?? (Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun)), Mathf.Round(Paint.Height / 2) + 58, Bone);
                 if (gun is { } odd && Odd.Used(odd) != null) Say($"[{GameInput.Name(Act.Swap)}] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
             if (Settings.Words.On && Hunter.said != null && game.Clock - Hunter.saidAt < FoundTime) Say($"\"{Hunter.said}\"", Paint.Height - 96, Bone);
-            if (game.ExitOpen && !game.Ritual && game.Level.exit is { } exit)
+            if (game.ExitOpen && game.NextStop == null && !game.Ritual && game.Level.exit is { } exit)
             {
                 var way = Way(exit - game.Player.State.position, game.Player.Yaw);
-                Say(game.Left > 0 ? "GET OUT ALIVE" : game.Level.leave, 20, Bone);
+                Say(game.Level.leave, 20, Bone);
                 Say(way, 34, new Color(1, 0.72f, 0.3f));
             }
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
+            if (game.Asking is { } shut && shut) Say(shut.plan.hint, 34, Bone);
             if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : null) is { } bar) Bar(bar.name, bar.share);
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)

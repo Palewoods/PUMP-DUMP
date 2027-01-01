@@ -58,7 +58,7 @@ namespace PumpDump
                 Screen.Died => new() { "RETRY", "NEW HEART RATE", "MAIN MENU" },
                 Screen.Cleared when next != 0 => new() { "NEXT LEVEL", "REPLAY", "MAIN MENU" },
                 Screen.Cleared => new() { "MAIN MENU", "REPLAY" },
-                Screen.Cheats => new() { "GOD MODE: " + (Cheats.God ? "ON" : "OFF"), "OPEN EXITS: " + (Cheats.Free ? "ON" : "OFF"), "KILL EVERYONE", "BACK TO IT" },
+                Screen.Cheats => new() { "GOD MODE: " + (Cheats.God ? "ON" : "OFF"), "OPEN GATES: " + (Cheats.Free ? "ON" : "OFF"), "KILL EVERYONE", "BACK TO IT" },
                 _ => new(),
             };
         }
@@ -480,7 +480,7 @@ namespace PumpDump
             var level = Levels.All[i + 1];
             var at = Card(i, level.name);
             Note(level.blurb, at.x + 16, at.y + 62);
-            Paint.Text(level.flee ? "RESIDENTS" : "HUNTERS", at.x + 16, at.y + 162, "Small", Faded);
+            Paint.Text("PEOPLE", at.x + 16, at.y + 162, "Small", Faded);
             Paint.Text(level.hunters.Length.ToString(), at.x + 104, at.y + 157, "Head", Red, 1);
         }
 

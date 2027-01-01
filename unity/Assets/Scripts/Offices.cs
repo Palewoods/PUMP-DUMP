@@ -153,14 +153,7 @@ namespace PumpDump
             Settle(0);
         }
 
-        public override bool Done
-        {
-            get
-            {
-                for (var i = staff.Count - 8; i < staff.Count; i++) if (staff[i].Alive) return false;
-                return step == Steps.Length;
-            }
-        }
+        public override bool Done => step == Steps.Length;
 
         public override void Enter(Vector3 at)
         {

@@ -67,7 +67,7 @@ namespace PumpDump
         /// And the saw, whose cord wants pulling: that long in all, and that far through it catches.
         const float SawTime = 0.95f, Catches = 0.5f;
         /// How far off anybody can hear it.
-        const float Heard = 1000;
+        const float Heard = 1000, Shot = 1500, Hushed = 700, Boom = 2400;
         /// How far a bent bullet turns onto its target, and a pellet: the spread tightens, it doesn't vanish.
         const float BulletPull = 1, PelletPull = 0.5f;
         /// The heart's aim assist steers rockets too: this many times its angle, at this rate per degree.
@@ -281,6 +281,7 @@ namespace PumpDump
 
             shots++;
             sinceShot = 0;
+            game.Noise(current == WeaponKind.Launcher ? Boom : Nailing || Whaling ? Hushed : Shot);
             var eye = game.Player.Eye;
             game.Player.Kick(current switch { WeaponKind.Revolver => Nailing ? 0.3f : Trading ? 0.5f : 0.9f, WeaponKind.Shotgun => 1.4f, WeaponKind.Rifle => 0.25f, _ => 1.2f });
             if (!Nailing) Fx.I.Flash(eye.TransformPoint(Muzzle), new Color(1, 0.68f, 0.32f), 700, 0.09f, current == WeaponKind.Rifle || Trading ? 1.3f : 2.2f);
@@ -320,7 +321,7 @@ namespace PumpDump
             var game = Game.I;
             var teeth = game.Upgrades.Knife(Kit.I.weapons, true);
             untilBite = teeth.interval;
-            foreach (var hunter in game.Crowd) if ((hunter.Feet - game.Player.State.position).sqrMagnitude < Heard * Heard) hunter.Hear();
+            game.Noise(Heard);
             biting = Reach(teeth, out var wall);
             if (biting)
             {

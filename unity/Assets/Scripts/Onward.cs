@@ -16,13 +16,15 @@ namespace PumpDump
         static float looked;
         static Vector3? next;
 
-        /// Where you should be getting to: the next checkpoint; then whoever's left; then out.
+        /// Where you should be getting to: the next checkpoint, then out. If there's a gate shut before that, then to it, or first
+        /// to what opens it.
         public static Vector3? Goal(Game game)
         {
             var level = game.Level;
             if (game.Tower) return (game.Tower.Open ? null : Nearest(game)) ?? game.Tower.Lift;
-            if (game.ExitOpen && !level.flee) return level.exit;
-            if (game.NextStop is not { } stop) return Nearest(game) ?? level.exit;
+            var goal = game.NextStop ?? level.exit;
+            if (game.Shut is { } gate && gate && !(goal?.z < gate.plan.gate.z)) return gate.Carried ? gate.plan.gate : gate.plan.at;
+            if (game.NextStop is not { } stop) return goal;
             // The train's last checkpoint isn't its end: that's the handle in the cab.
             if (game.City && game.City.Here == City.Place.Train && City.Where(stop) == City.Place.Office) return Levels.Aboard(5, 30, 0, 60);
             return stop;
