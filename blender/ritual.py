@@ -112,7 +112,7 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
                     plain = {"usedsteel": "steel", "usededge": "honed", "usediron": "darksteel"}.get(slot.material.name.split(".")[0])
                     if plain:
                         slot.material = material(plain)
-            hand = Hand((0, -1.95, -3.1), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.75, 1.0), back(wrist), back(elbow), sweep=(235, 245, 245, 235), start=58, thumb=(-55, -165), thumb_rise=1.3, scale=0.94).build(name + str(s), sleeve=None, rotten=False, skin="living")
+            hand = Hand((0, -1.95, -3.1), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.55, 0.72), back(wrist), back(elbow), sweep=(235, 245, 245, 235), start=58, thumb=(-55, -165), thumb_rise=1.3, scale=0.94).build(name + str(s), sleeve=None, rotten=False, skin="living")
             held += [place_(o) for o in (*blade, *hand)]
         elif what == "candle":
             c = V(s * 8.8, 48.5, 13)
@@ -284,7 +284,7 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
 
 def stuck():
     """The ritual knife in your chest, and your own hand on it: gripped the other way up from how you'd carry it."""
-    fist = Hand((0, -1.95, -3.1), (0, 0.05, 1), (1, 0.15, 0), (0, 1, 0), (0.75, 0.95), (3.1, -6.1, -2.2), (13.5, -9.5, 9.5), sweep=(225, 232, 232, 226), start=56, thumb=(-55, -165), thumb_rise=1.2).build("fist")
+    fist = Hand((0, -1.95, -3.1), (0, 0.05, 1), (1, 0.15, 0), (0, 1, 0), (0.55, 0.7), (3.1, -6.1, -2.2), (13.5, -9.5, 9.5), sweep=(225, 232, 232, 226), start=56, thumb=(-55, -165), thumb_rise=1.2).build("fist")
     finish_held({"Blade": join(blade_parts(), "Blade"), "Fist": join(fist, "Fist")}, "Stuck", 2048, at=(9.5, -7, 13))
 
 

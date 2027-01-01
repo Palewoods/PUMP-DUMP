@@ -50,6 +50,8 @@ namespace PumpDump
             ritual.knife = new GameObject("Knife").transform;
             ritual.knife.SetParent(ritual.transform, false);
             var stuck = Instantiate(kit.Prop("Stuck"), ritual.knife);
+            // Broadside to your eyes: end on, its guard's only a stick.
+            stuck.transform.Find("Blade").RotateAround(ritual.knife.TransformPoint(0, -1.85f, 0), ritual.knife.forward, 75);
             ritual.fist = stuck.transform.Find("Fist");
             ritual.fist.gameObject.SetActive(false);
             ritual.morrow = Instantiate(kit.morrow, new Vector3(16, 0, -84), Quaternion.Euler(0, 184, 0), ritual.transform).AddComponent<Actor>();
@@ -184,10 +186,10 @@ namespace PumpDump
             At = eye;
             Turn = Quaternion.Euler(pitch, 0, roll);
 
-            // The knife: in to the guard, a little further out with every pull, and then all the way.
+            // The knife: in until the horns of its guard touch, a little further out with every pull, and then all the way.
             var chest = body.position + new Vector3(Wound.x, Wound.z, -Wound.y);
             var yank = tugged < 0.45f ? 1.6f * Mathf.Sin(Mathf.PI * tugged / 0.45f) : 0;
-            var spot = chest + Vector3.up * (2.2f + 1.5f * Mathf.Min(tugs, Tugs - 1) + yank);
+            var spot = chest + Vector3.up * (4.4f + 1.5f * Mathf.Min(tugs, Tugs - 1) + yank);
             var turn = Quaternion.LookRotation(new Vector3(0.1f, -1, 0.08f), Vector3.forward);
             if (Now is Part.Heart or Part.Rise)
             {

@@ -449,10 +449,11 @@ def flash():
 # ---- ritual knife ----
 
 def blade_parts(grand=False):
-    """What they opened you up with, minutes ago: a quillon dagger of the fifteenth century, copied from ones dug up: a
-    faceted pommel, a short iron guard with flared ends and a block in the middle, a blade that tapers all the way. The edge is
-    nicked, the steel dirty, and the thong round the grip newer than the rest. The grand one is longer and wavy. The blood is painted (`spilt` in weather.py)."""
-    grip = [(0.45, -1.75, 0.5, 0.6), (-0.6, -1.75, 0.58, 0.8), (-2.2, -1.82, 0.64, 0.9), (-3.8, -1.98, 0.6, 0.84), (-5.4, -2.2, 0.52, 0.7), (-6.0, -2.3, 0.55, 0.74)]
+    """What they opened you up with, minutes ago: a slim old dagger, black iron and worn steel. The guard is a crescent with a
+    thorn on each side, and one of its horns has snapped off; the blade has a barb either side just above it, to make coming out
+    worse than going in; the pommel is a spike. The edge is nicked, and the thong round the grip newer than the rest. The grand
+    one is longer and wavy. The blood is painted (`spilt` in weather.py)."""
+    grip = [(0.45, -1.75, 0.34, 0.42), (-0.6, -1.75, 0.38, 0.5), (-2.2, -1.82, 0.44, 0.6), (-3.8, -1.98, 0.42, 0.57), (-5.4, -2.2, 0.35, 0.46), (-6.0, -2.3, 0.36, 0.47)]
     rows = curve(grip, 0.2)
     along = lambda z: [float(np.interp(z, [q[0] for q in rows], [q[k] for q in rows])) for k in (1, 2, 3)]
     parts = [panel(tube([(0, q[1], q[0]) for q in rows], [(q[2], q[3]) for q in rows], "leather", up=(0, 1, 0), exact=20), 60)]
@@ -464,15 +465,19 @@ def blade_parts(grand=False):
         y, across, up = along(z)
         a = math.tau * i / 14
         wound.append((math.cos(a) * (across + 0.02), y + math.sin(a) * (up + 0.02), z))
-        size.append((0.11, 0.19 + 0.03 * math.sin(t * 57)))
+        size.append((0.08, 0.18 + 0.03 * math.sin(t * 57)))
     parts.append(panel(tube(wound, size, "leather", up=(0, 0, 1), exact=8), 60))
-    # Black iron, hammered: a cap where the tang is peened over, and a slim bar for the guard.
-    parts += [turned((0, -2.29, -5.8), (0, -2.42, -6.75), [(0, 0.5), (0.1, 0.66), (0.34, 0.92), (0.6, 0.92), (0.8, 0.62), (0.86, 0.26), (0.95, 0.22), (0.98, 0.12)], "usediron", 8, 20)]
-    middle, tip = -1.75, 14.5 if grand else 11.0
-    guard = [(0, middle + h, z) for h, z in ((-1.95, 0.98), (-1.75, 0.84), (-1.2, 0.6), (-0.6, 0.5), (0, 0.48), (0.6, 0.5), (1.2, 0.58), (1.8, 0.82), (2.05, 1.0))]
-    parts.append(panel(tube(guard, [(0.36, 0.17), (0.4, 0.22), (0.25, 0.18), (0.29, 0.2), (0.42, 0.24), (0.29, 0.2), (0.26, 0.18), (0.4, 0.21), (0.34, 0.16)], "usediron", up=(1, 0, 0), exact=14), 60))
-    parts.append(panel(tube([(0, middle, 0.02), (0, middle, 0.2), (0, middle, 0.75), (0, middle, 1.0), (0, middle, 1.35)], [(0.4, 0.56), (0.48, 0.68), (0.46, 0.64), (0.3, 0.48), (0.13, 0.12)], "usediron", up=(0, 1, 0), exact=16), 50))
-    half = ((0.6, 0.5), (1.6, 0.56), (tip * 0.4, 0.74), (tip * 0.62, 0.76), (tip * 0.78, 0.62), (tip * 0.92, 0.3), (tip, 0.015))
+    # Black iron, hammered: a cap drawn out to a spike, and a guard no thicker than a finger bone.
+    parts.append(turned((0, -2.27, -5.75), (0, -2.5, -7.5), [(0, 0.36), (0.1, 0.5), (0.3, 0.6), (0.52, 0.56), (0.72, 0.34), (1.1, 0.2), (1.75, 0.015)], "usediron", 8, 20))
+    middle, tip = -1.75, 15.0 if grand else 11.6
+    horn = [(0, 0.15, 0.34), (0.7, 0.2, 0.32), (1.3, 0.5, 0.29), (1.75, 1.0, 0.24), (1.97, 1.65, 0.16), (1.9, 2.5, 0.012)]
+    for s, points in ((1, horn), (-1, [*horn[:3], (1.68, 0.92, 0.25), (1.8, 1.15, 0.2)])):
+        parts.append(panel(tube([(0, middle + s * h, z) for h, z, _ in points], [(r, 0.62 * r + 0.004) for *_, r in points], "usediron", up=(1, 0, 0), exact=10), 60))
+        parts.append(panel(tube([(0, middle + s * 1.35, 0.5), (0, middle + s * 1.9, 0.3), (0, middle + s * 2.4, -0.1)], [(0.24, 0.13), (0.13, 0.09), (0.012, 0.012)], "usediron", up=(1, 0, 0), exact=8), 60))
+        # The barb: flat like the blade it comes off, swept back at the guard.
+        parts.append(hull([(x, middle + s * h, z) for h, z, half in ((0.25, 4.7, 0.05), (0.25, 2.9, 0.07), (0.6, 3.25, 0.05), (1.05, 2.05, 0.008)) for x in (-half, half)], "usededge"))
+    parts.append(panel(tube([(0, middle, -0.1), (0, middle, 0.1), (0, middle, 0.6), (0, middle, 1.0)], [(0.3, 0.42), (0.36, 0.48), (0.3, 0.42), (0.14, 0.3)], "usediron", up=(0, 1, 0), exact=14), 50))
+    half = ((0.1, 0.38), (2.2, 0.4), (3.8, 0.54), (tip * 0.5, 0.46), (tip * 0.68, 0.52), (tip * 0.86, 0.29), (tip, 0.015))
     rows = curve(half, 0.08)
     wave = lambda z: 0.27 * math.sin(z * 1.5) * smoothstep(1.5, 4, z) * (1 - smoothstep(tip - 4, tip, z)) if grand else 0
     rng = random.Random(5)
@@ -480,9 +485,9 @@ def blade_parts(grand=False):
     chip = lambda z, s: max(d * max(0, 1 - abs(z - at) / w) for at, d, w in nicks[s]) + 0.008 * math.sin(z * 9 + s) + 0.006 * math.sin(z * 23 + 2 * s)
     body, edges = [], ([], [])
     for z, w in rows:
-        y, g, k = middle + wave(z), min(0.2, w * 0.4), min(1, w / 0.45)  # g: how far in the edge is ground
-        side = [(0.055 * k, w - g), (0.115 * k, 0.17 * k), (0.06 * k, 0.07 * k), (0.06 * k, -0.07 * k), (0.115 * k, -0.17 * k), (0.055 * k, g - w)]
-        body.append([(x, y + h, z) for x, h in side] + [(-x, y + h, z) for x, h in reversed(side)])
+        y, g, k = middle + wave(z), min(0.24, w * 0.48), min(1, w / 0.4)  # g: how far in the edge is ground
+        side = [(0.002, w - 0.03), (0.055 * k, w - g), (0.125 * k, 0), (0.055 * k, g - w)]  # a ridge down the middle
+        body.append([(x, y + h, z) for x, h in side] + [(-x, y - h, z) for x, h in side])
         for i, s in enumerate((1, -1)):
             out = w - chip(z, i) * k
             edges[i].append([(0.057 * k, y + s * (w - g - 0.01), z), (0.003, y + s * out, z), (-0.003, y + s * out, z), (-0.057 * k, y + s * (w - g - 0.01), z)])
@@ -492,7 +497,7 @@ def blade_parts(grand=False):
 
 def knife(grand=False):
     parts = blade_parts(grand)
-    parts += Hand((0, -1.95, -3.1), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.75, 1.0), (2.0, -4.2, -8), (4.5, -10.5, -20), sweep=(235, 245, 245, 235), start=58, thumb=(-55, -165),
+    parts += Hand((0, -1.95, -3.1), (0, -0.05, -1), (1, 0.3, 0), (0, -1, 0), (0.55, 0.72), (2.0, -4.2, -8), (4.5, -10.5, -20), sweep=(235, 245, 245, 235), start=58, thumb=(-55, -165),
                   thumb_rise=1.3).build("knife hand")
     finish({"Frame": join(parts, "Frame")}, "KnifeGrand" if grand else "Knife", 2048, at=(9.5, -7, 13))
 
