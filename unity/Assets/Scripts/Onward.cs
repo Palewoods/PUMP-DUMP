@@ -26,8 +26,6 @@ namespace PumpDump
             var goal = game.NextStop ?? level.exit;
             if (game.Shut is { } gate && gate && !(goal?.z < gate.plan.gate.z)) return gate.Carried ? gate.plan.gate : gate.plan.at;
             if (game.NextStop is not { } stop) return goal;
-            // The train's last checkpoint isn't its end: that's the handle in the cab.
-            if (game.City && game.City.Here == City.Place.Train && City.Where(stop) == City.Place.Office) return Levels.Aboard(5, 30, 0, 60);
             return stop;
         }
 

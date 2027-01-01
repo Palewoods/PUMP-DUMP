@@ -131,7 +131,7 @@ The demo was six places. The full game has the same six, each of them because of
 | City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
 | Tower | To finish it | As it is | The helicopter |
 
-Built so far: the Forest, the Suburbs, the Yard and the Ship. The other chapters below are still as the demo has them.
+Built so far: the Forest, the Suburbs, the Yard, the Ship and the City. The other chapters below are still as the demo has them.
 
 ## Level 1: The Forest
 
@@ -226,21 +226,35 @@ included, and nobody shoots straight.
 
 ## Level 5: The City
 
-Off the ship, through the docks, across the city, and by metro to the foot of Tom Morrow's tower.
+Tom Morrow's in his tower, and you can see it from the moment you walk off the ship. So you go and knock.
 Night, after the storm: wet streets, steam, lit windows, and one tower visible from everywhere, with the top floor on.
+
+**What you're after:** the front doors, until he shuts them. Then another way in, which only somebody like Lester would know:
+the old metro. Everybody's been told it closed in 1959 and never ran under the tower. It runs every night, for the night shift,
+and Lester used to sell them watches.
 
 1. **The landing.** You steered her straight into the pier. The bow is through a warehouse, and you walk off over the wreck.
 2. **The dock.** Cranes, a fish market and a customs shed. ANYTHING TO DECLARE. The last of the dockers.
-3. **The high street.** Every shop is a Morrow shop. People with umbrellas run from you and needn't die. The company's own
-   police come the other way. Fire escapes lead to a second way over the roofs.
-4. **The theatre.** The street is shut, so it's in at the stage door and out through the front, in the middle of the staff awards.
-5. **The square.** A statue of Tom Morrow, not quite finished. An armoured car blocks the way out, and the rocket launcher is
-   in the police van beside it.
-6. **The station.** Turnstiles, a tiled hall, a long escalator down. Hold the platform until the train comes.
-7. **The train.** On at the last carriage, and forward: commuters, the buffet, the post (people in canvas, on shelves), and the
-   guards' own carriage. Halfway, a locked door sends you over the roof, sliding under signals, while a second train draws level and
-   shoots across. The driver has left. There's a dead man's handle, and you're the man for it. It doesn't stop in time.
-8. **Head Office.** A marble station, up into the plaza, a last stand in front of the tower, and the doors.
+3. **The high street.** Every shop is a Morrow shop, but for a pawnbroker's with its blind down: it opens when everybody else
+   shuts. People with umbrellas run from you and needn't die. The company's own police come the other way. Fire escapes lead to a
+   second way over the roofs. There's an arcade at the end, shut for the staff awards.
+4. **The theatre.** So it's in at the stage door and out through the front, in the middle of the staff awards.
+5. **The square.** A statue of Tom Morrow, not quite finished, an armoured car parked on a station nobody'll admit to, and the
+   tower at the end of its own plaza.
+6. **The turn.** You get to the doors and a steel blind comes down in front of them. "NOBODY IN AND NOBODY OUT. AND DON'T GO
+   LOOKING FOR THE OTHER WAY IN. I HAD IT FILLED IN." A pause. "I SHOULDN'T HAVE SAID THAT."
+7. **Round again.** The city's shut, so everybody who works when it's shut comes on: the arcade opens from the square back to
+   the street, and so does the pawnbroker's. Two things to get, in either order:
+   - **Rockets,** for the armoured car. The police keep them at the back of their station, in the arcade, past the cells.
+   - **The stationmaster's hand,** for the gate. They arrested him for remembering a railway, and he pawned it for bail.
+   The arcade, the street, the theatre and the square make a ring, and there's somebody new on every side of it.
+8. **The station.** CLOSED 1959. Turnstiles, a tiled hall, a long escalator down. Hold the platform until the train comes.
+9. **The train.** It's a circle line: it goes the long way round and comes back underneath him. On at the last carriage, and
+   forward: commuters, the buffet, the post (people in canvas, on shelves), and the guards' own carriage. Halfway, a locked door
+   sends you over the roof, sliding under signals, while a second train draws level and shoots across. The driver has left.
+   There's a dead man's handle, and you're the man for it. It doesn't stop in time.
+10. **Under the tower.** A marble station with everybody in it, up the steps, and the staff lift. PLEASE BE ALIVE ON ARRIVAL.
+   It lets you out in reception, on the inside of the doors he shut.
 
 **The Loyal Customer (secret).** A very big man in a very big suit of armour, and a joke about devotion. The armour's his own idea:
 cream enamel and oxblood, like the firm's lorries, a tilting helm with a telephone receiver strapped to it, a filing cabinet on his

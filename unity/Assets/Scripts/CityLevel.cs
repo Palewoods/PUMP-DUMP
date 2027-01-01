@@ -4,8 +4,9 @@ using static PumpDump.LevelBuilder;
 
 namespace PumpDump
 {
-    /// The City: the landing, the dock, the high street, the theatre, the square, the station, the train and Head Office.
-    /// It's built in parts, because the train never moves and everything else has to: see City.
+    /// The City: the landing, the dock, the high street, the theatre and the square, the plaza in front of the tower, the arcade
+    /// back from the square to the street, and then the station, the train, and Head Office from underneath. It's built in
+    /// parts, because the train never moves and everything else has to: see City.
     public static partial class Levels
     {
         /// Where the high street starts and is shut, the theatre's front, and the way down into the station.
@@ -16,8 +17,16 @@ namespace PumpDump
         public const float Foot = -11100, Tail = -11500, PlatformEnd = -13300;
         /// The middles of the two tracks and of the tunnel round them, the edge of the platform, and one carriage to the next.
         public const float Track = -150, OtherTrack = 140, Tunnel = -5, Edge = -282, Pitch = 760;
-        /// Head Office: where its trains stop (or don't), its floor, the plaza, and the doors.
-        public const float Buffers = -17300, OfficeFloor = -208, Plaza = -18716, Doors = -20800;
+        /// Under Head Office: where its trains stop (or don't), its floor, the top of its steps, and the staff lift.
+        public const float Buffers = -17300, OfficeFloor = -208, Landing = -18716, StaffLift = Landing - 244 - Thick - PumpDump.Tower.Deep;
+        /// The plaza, off the side of the square: where it starts (x), the middle of it (as drawn), and how far it is to the doors.
+        public const float Plaza = 1260, PlazaMiddle = -7960, PlazaDeep = 2084;
+        /// A place in the plaza, as you come into it from the square: across, and how far in.
+        public static Vector3 Before(float across, float ahead, float y = 0) => new(Plaza + ahead, y, -PlazaMiddle - across);
+        /// The arcade's floor, from the street's end of it to the square's, and the middles of the ways in.
+        public const float ArcadeFrom = Shut - 200, ArcadeTo = ArcadeFrom - 1200, FromStreet = 165, FromSquare = 350;
+        /// The pawnbroker's door, and the middle of the gate at the foot of the station's steps.
+        public static readonly Vector3 Pawn = V(330, 0, -3957), StationGate = V(Gate, Hall, Down - 32 * 13 - 68);
         /// The court up the alley: the wall at the end of it, and the hall behind that, with how wide and high its door is.
         public const float CourtEnd = -2700, HallEnd = -4100, HallMiddle = -4800;
         public static readonly Vector2 HallDoor = new(110, 130);
@@ -32,24 +41,25 @@ namespace PumpDump
             var people = Citizens();
             return new Level
             {
-                name = "THE CITY", air = "Wind", toll = "STAFF KILLED", blurb = "Tom Morrow's city, on a wet night. Everything in it is a subsidiary. Their tower's at the far end, and the last train leaves soon.",
-                spawn = V(0, 152, 900), exit = V(0, 0, Doors + 60), way = null, leave = "NOBODY'S ON THE DOOR. GO UP", done = "HEAD OFFICE WILL SEE YOU NOW", city = true,
+                name = "THE CITY", air = "Wind", toll = "STAFF KILLED", blurb = "Tom Morrow's city, on a wet night. Everything in it is a subsidiary. He's in the tower, and he's seen what you did to his ship.",
+                spawn = V(0, 152, 900), exit = V(0, 0, StaffLift), way = null, leave = "YOU'RE UNDERNEATH HIM. TAKE THE STAFF LIFT", done = "HEAD OFFICE WILL SEE YOU NOW", city = true, errand = PumpDump.City.Begin, locks = PumpDump.City.Needs,
                 hunters = people.ConvertAll(p => p.at).ToArray(), looks = people.ConvertAll(p => p.look).ToArray(),
-                guns = new[] { (WeaponKind.Launcher, V(-160, 0, -8370)) },
+                guns = new[] { (WeaponKind.Launcher, V(684, 0, -6110)) },
                 secrets = new[] { ("FlareGun", V(280, Hall, -9650)) },
                 hearts = new[] { V(1010, 0, -1800), V(860, 580, -4640), V(-1700, 240, -6480) },
                 rockets = new[]
                 {
                     V(760, 0, -8700), V(-980, Hall, -10120), V(-720, Metro, -12600), Aboard(1, 80, 0, 110), Aboard(4, 60, 0, 200),
-                    V(620, OfficeFloor, -17860), V(-1150, 0, -19200), V(1150, 0, -19900),
+                    V(630, 0, -6050), V(620, OfficeFloor, -17860), Before(-1150, 480), Before(1150, 1180),
                 },
                 stops = new[]
                 {
                     V(166, 1, -560), V(166, 1, -1200), V(304, 1, -1900), V(0, 1, -2780), V(-92, 1, -3650), V(-213, 1, -4400), V(-1200, 1, -4880), // by the stage door, once the street's done
-                    V(-1004, 1, -5400), V(-1150, 3, -6700), V(-1150, 3, -7150), V(-700, 3, -8000), V(-60, 3, -8280), V(Gate, Hall + 1, -9480), V(-560, Hall + 1, -10150),
+                    V(-1004, 1, -5400), V(-1150, 3, -6700), V(-1150, 3, -7150), Before(0, 60, 1), Before(40, 1150, 1),
+                    V(FromSquare, 1, -6600), V(150, 1, -5750), V(1090, 1, -5870), V(220, 1, -4000), V(-700, 3, -8000), V(-60, 3, -8280), V(Gate, Hall + 1, -9740), V(-560, Hall + 1, -10150),
                     V(Gate, Metro + 1, -11300),
                     Aboard(0, 0, 1, -300), Aboard(1, 0, 1, -300), Aboard(2, 0, 1, -20), Aboard(3, 0, 166, -200), Aboard(4, 0, 166, -330), Aboard(4, 0, 1, -130),
-                    V(30, OfficeFloor + 1, Buffers - 210), V(120, OfficeFloor + 1, -18150), V(80, 1, -18850), V(40, 1, -19650), V(0, 1, -20300),
+                    V(30, OfficeFloor + 1, Buffers - 210), V(120, OfficeFloor + 1, -18150), V(80, 1, Landing - 80),
                 },
                 calls = new[]
                 {
@@ -58,8 +68,9 @@ namespace PumpDump
                     (2800f, "GOOD EVENING, SHOPPERS. A DEAD MAN IS ON THE HIGH STREET. DO NOT SERVE HIM"),
                     (5700f, "PLEASE BE UPSTANDING FOR EMPLOYEE OF THE NIGHT"),
                     (7000f, "TOM MORROW HERE. DO MIND THE STATUE. I'M NOT FINISHED"),
-                    (9450f, "THE NEXT TRAIN IS THE LAST TRAIN. THIS IS A GENERAL OBSERVATION"),
-                    (17500f, "HE'S IN THE BUILDING? WHICH BUILDING? OH. SEND EVERYBODY"),
+                    (9520f, "THERE IS NO TRAIN. THERE HASN'T BEEN A TRAIN SINCE 1959. IT'S DUE IN A MINUTE"),
+                    (13600f, "TOM MORROW HERE. THAT LINE GOES ROUND IN A CIRCLE, LESTER. IT DOESN'T GO UNDERNEATH ANYTHING"),
+                    (17500f, "HE'S UNDERNEATH? WHAT'S UNDERNEATH? OH. SEND EVERYBODY"),
                 },
                 mood = new Mood
                 {
@@ -115,17 +126,41 @@ namespace PumpDump
             Some(police, Aboard(2, 0, 0, 150), Aboard(3, 0, 166, 260), Aboard(4, 20, 0, 5), Aboard(4, -30, 0, 250));
             Some(riot, Aboard(4, 0, 0, 180));
             Some(police, V(OtherTrack - 40, Metro + 166, -13900), V(OtherTrack + 40, Metro + 166, -14150), V(OtherTrack - 30, Metro + 166, -14420), V(OtherTrack + 30, Metro + 166, -14700));
-            // Head Office, and what's in front of it.
-            Some(police, V(-450, OfficeFloor, -17900), V(450, OfficeFloor, -17800), V(-100, OfficeFloor, -18150), V(-500, 0, -19000), V(520, 0, -19200), V(-900, 0, -19700), V(850, 0, -19900), V(-250, 0, -20350), V(300, 0, -20350));
-            Some(riot, V(200, OfficeFloor, -18050), V(-300, 0, -19500), V(250, 0, -19600), V(0, 0, -20200));
-            Some(inspector, V(-150, OfficeFloor, -17760));
-            Some(knife, V(-600, 0, -20450), V(600, 0, -20450));
+            // Before the doors of the tower.
+            Some(police, Before(-500, 284), Before(520, 484), Before(-900, 984), Before(850, 1184), Before(-250, 1634), Before(300, 1634));
+            Some(riot, Before(-300, 784), Before(0, 1484));
+            Some(knife, Before(-600, 1734), Before(600, 1734));
+            // Under it: the hall, the steps, and who's minding the lift.
+            Some(police, V(-450, OfficeFloor, -17900), V(450, OfficeFloor, -17800), V(-100, OfficeFloor, -18150), V(560, OfficeFloor, -18230), V(-580, OfficeFloor, -18200), V(-400, 0, Landing - 120), V(420, 0, Landing - 120));
+            Some(riot, V(200, OfficeFloor, -18050), V(-360, OfficeFloor, -18230), V(0, 0, Landing - 90));
+            Some(inspector, V(-150, OfficeFloor, -17760), V(330, OfficeFloor, -17640));
+            Some(knife, V(-560, OfficeFloor, -18070), V(560, OfficeFloor, -18070), V(-150, 0, Landing - 190));
+            // Not about until the city's shut; then on duty, in the arcade, its police station, the street and the theatre. The
+            // first few come straight for you. See City.Late.
+            Some(riot, V(300, 0, -6980));
+            Some(police, V(400, 0, -6980), V(350, 0, -6720), V(-900, 0, -7500));
+            Some(police, V(0, 0, -6200), V(400, 0, -5350), V(700, 0, -5550), V(980, 0, -5600), V(900, 0, -5880));
+            Some(inspector, V(150, 0, -5900), V(-40, 0, -5260));
+            Some(riot, V(250, 0, -5480), V(690, 0, -5900));
+            Some(commuterA, V(20, 0, -5700), V(420, 0, -6100));
+            Some(commuterB, V(420, 0, -5820));
+            Some(police, V(-100, 0, -4600), V(160, 0, -3800), V(-480, 0, -4050), V(-150, 0, -3300));
+            Some(handler, V(-200, 0, -4200), V(180, 0, -3350));
+            Some(clerk, V(-1150, 0, -5480), V(-1300, -64, -6056));
+            Some(knife, V(-900, 0, -5350));
             return all;
         }
+
+        /// How many of them those last are.
+        public const int OnDuty = 25;
 
         static void BuildCity(LevelBuilder b)
         {
             BuildTown(b.Part("Town"));
+            BuildArcade(b.Part("Arcade"));
+            var plaza = b.Part("Plaza");
+            (plaza.turned, plaza.shift) = (Quaternion.Euler(0, 90, 0), Before(0, 0));
+            BuildPlaza(plaza);
             BuildStation(b.Part("Station"));
             BuildTrain(b.Part("Train"));
             var rival = b.Part("Rival");
@@ -137,21 +172,25 @@ namespace PumpDump
             BuildOffice(b.Part("Office"));
         }
 
-        static readonly string[] Terraces = { "TerraceA", "TerraceB", "TerraceC" }, Shops = { "ShopMeats", "ShopGowns", "ShopBread", "ShopUrns", "ShopPawn" };
+        static readonly string[] Terraces = { "TerraceA", "TerraceB", "TerraceC" }, Shops = { "ShopMeats", "ShopGowns", "ShopBread", "ShopUrns" };
 
         /// Three hundred of a street: a shop, flats over it, and a roof to stand on. `at`: the foot of its face; `yaw`: the way that
-        /// looks. `set`: how far back the shop is under it, behind an arcade.
-        static void Lot(LevelBuilder b, Vector3 at, float yaw, int which, float high, float deep = 600, float set = 0)
+        /// looks. `set`: how far back the shop is under it, behind an arcade. `open`: a shop front there's a way in through; what's
+        /// behind it is up to you.
+        static void Lot(LevelBuilder b, Vector3 at, float yaw, int which, float high, float deep = 600, float set = 0, string open = null)
         {
             const float Sill = 140, Storeys = 480, Parapet = 20;
             var turn = Quaternion.Euler(0, yaw, 0);
             Vector3 On(float across, float y, float back) => at + turn * new Vector3(across, y, -back);
             var tall = (high - Sill) / Storeys;
             b.Model(Terraces[which % 3], On(0, Sill - Sill * tall, 0), yaw, new Vector3(1, tall, 1));
-            b.Model(Shops[which % 5], On(0, 0, set), yaw);
+            b.Model(open ?? Shops[which % 5 is var k && k < 4 ? k : (which + 1) / 5 % 2], On(0, 0, set), yaw); // there's only the one pawnbroker
             b.Box(On(-150, Sill, 0), On(150, high - Parapet, deep), Surface.Brick, Surface.Roof, false);
-            b.Box(On(-150, 0, set), On(150, Sill, deep), Surface.Brick, Surface.Brick, false);
-            b.Solid(On(-150, 0, set - 18), On(150, Sill, set));
+            if (open == null)
+            {
+                b.Box(On(-150, 0, set), On(150, Sill, deep), Surface.Brick, Surface.Brick, false);
+                b.Solid(On(-150, 0, set - 18), On(150, Sill, set));
+            }
             b.Box(On(-150, high - Parapet, 0), On(150, high, 12), Surface.Brick, Surface.Concrete, false);
             b.Solid(On(-150, high - Parapet, deep - 10), On(150, 3000, deep)); // nothing's built behind it
             if (set == 0) return;
@@ -288,8 +327,9 @@ namespace PumpDump
             {
                 var z = Street - 150 - 300 * k;
                 Lot(b, V(-side, 0, z), 90, k * 2 + 1, heights[k].Item1, set: k is >= 3 and <= 4 ? 240 : 0);
-                Lot(b, V(side, 0, z), -90, k * 3 + 2, heights[k].Item2);
+                Lot(b, V(side, 0, z), -90, k * 3 + 2, heights[k].Item2, open: k == 4 ? "ShopPawnOpen" : null);
             }
+            BuildPawn(b);
             // What the arcade's ends come out against.
             foreach (var z in new[] { -3600, -4200 }) b.Trim(V(-side, 0, z + 3), V(-side - 240, 140, z - 3), Surface.Brick, Surface.Brick);
             // The way up: a dumpster, two landings, and a roof. From there it goes all the way along.
@@ -305,8 +345,11 @@ namespace PumpDump
             }) b.Thing(name, V(x, y, z), size);
             b.Box(V(700, 580, -4560), V(716, 700, -4800), Surface.Brick); // and somebody's washing-up behind here
             // Shut. There's a show on.
-            b.Box(V(-400, 0, Shut), V(1250, 620, Shut - 200), Surface.Brick, Surface.Roof); // right up against the theatre
-            foreach (var x in new[] { -165, 165 }) Lot(b, V(x, 0, Shut), 180, x > 0 ? 4 : 1, x > 0 ? 540 : 600, 150);
+            b.Ground(V(-400, 0, Shut), V(1250, 620, ArcadeFrom), Surface.Brick, Surface.Roof, (V(FromStreet - 125, 0, Shut), V(FromStreet + 125, 200, ArcadeFrom))); // right up against the theatre
+            Lot(b, V(-165, 0, Shut), 180, 1, 600, 150);
+            Mouth(b, FromStreet, Shut, -1);
+            Bill(b, V(-165, 70, Shut + 20), 180);
+            Bill(b, V(FromStreet + 138, 70, Shut + 13), 180);
             b.Box(V(side, 0, -4800), V(930, 760, Shut), Surface.Brick, Surface.Roof);
             foreach (var (x, yaw) in new[] { (-120, 6), (40, -4), (200, 9) }) b.Thing("Barrier", V(x, 0, -4860), new(130, 42, 20), yaw);
             for (var k = 0; k < 5; k++) StreetLamp(b, k % 2 == 0 ? -245 : 245, -2900 - 450 * k);
@@ -344,6 +387,122 @@ namespace PumpDump
             BuildTheatre(b);
             BuildSquare(b);
             BuildHall(b);
+        }
+
+        /// Something to read, pasted to a wall. The words are in Sealed.
+        static void Bill(LevelBuilder b, Vector3 at, float yaw)
+        {
+            var off = Quaternion.Euler(0, yaw + 180, 0) * Vector3.back;
+            b.Model("Bill", at, yaw);
+            b.Words("NOTICE", at + Vector3.up * 11 + off * 1.3f, off, 7, new Color(0.45f, 0.04f, 0.03f));
+        }
+
+        /// One end of the arcade: stone round the way in, its name over it, and windows over that. `s`: which way it looks.
+        static void Mouth(LevelBuilder b, float x, float z, int s)
+        {
+            Vector3 At(float across, float y, float proud) => V(x + across, y, z - s * proud);
+            foreach (var e in new[] { -1, 1 })
+            {
+                b.Box(At(e * 125, 0, 0), At(e * 150, 200, 12), Surface.Slabs, Surface.Slabs);
+                b.Trim(At(e * 121, 0, 0), At(e * 150, 22, 16), Surface.Marble, Surface.Marble);
+            }
+            b.Trim(At(-150, 200, 0), At(150, 262, 14), Surface.Slabs, Surface.Slabs);
+            b.Trim(At(-150, 262, 0), At(150, 272, 24), Surface.Marble, Surface.Marble);
+            b.Words("MORROW ARCADE", At(0, 238, 14), Vector3.forward * s, 24, new Color(0.8f, 0.6f, 0.28f));
+            b.Words("EVERYTHING MUST GO. SO MUST YOU", At(0, 214, 14), Vector3.forward * s, 9, new Color(0.7f, 0.62f, 0.45f));
+            b.Windows(At(-150, 0, 0), At(150, 0, 0), Vector3.forward * s, 360, 560, 7);
+            b.Light(At(0, 170, 50));
+        }
+
+        /// The pawnbroker's, on the right of the street. He takes arms and legs, and keeps them.
+        static void BuildPawn(LevelBuilder b)
+        {
+            const float near = -3916, far = -4184, left = 346, right = 640;
+            b.Solid(V(312, 0, -3999), V(330, 140, -4200));
+            b.Solid(V(312, 0, -3900), V(330, 140, -3915));
+            b.Solid(V(312, 110, -3915), V(330, 140, -3999));
+            b.Room(left, right, 0, 124, near, far, Surface.Planks, Surface.Veneer, Surface.Ceiling, new Way('w', Pawn.z * -1, 84, 108));
+            b.Box(V(528, 0, near), V(556, 42, far + 70), Surface.Veneer, Surface.Planks);
+            b.Thing("Shelf", V(612, 0, -4050), new(240, 84, 38), 90);
+            foreach (var (x, z, yaw) in new[] { (380, far + 24, 10), (416, far + 22, -14), (492, near - 26, 30) }) b.Thing("Parcel", V(x, 0, z), new(24, 18, 18), yaw);
+            b.Model("Jars", V(542, 42, -3990), -90);
+            b.Model("WallClock", V(470, 88, far), 180, 0.5f);
+            Bill(b, V(310, 66, -4012), -90);
+            b.Thing("Ledgers", V(542, 42, -4080), new(12, 6, 9), 75);
+            b.Words("UNREDEEMED", V(390, 96, far), Vector3.back, 12, new Color(0.8f, 0.6f, 0.28f));
+            b.Words("WATCHES  TEETH  HANDS  WIVES", V(right, 106, -4050), Vector3.left, 10, new Color(0.8f, 0.6f, 0.28f));
+            b.Light(V(440, 104, -4060));
+            b.Light(V(590, 108, -3960), 0.6f);
+        }
+
+        /// The way back: glass over it, shops down both sides, and the company police in the middle of the right-hand one.
+        static void BuildArcade(LevelBuilder b)
+        {
+            const float left = -100, right = 500, middle = 200, spring = 462, end = ArcadeTo - 40;
+            b.Trim(V(left, 0, ArcadeFrom), V(right, 1.5f, ArcadeTo), Surface.Marble, Surface.Marble);
+            b.Trim(V(FromStreet - 125, 0, Shut), V(FromStreet + 125, 1.5f, ArcadeFrom), Surface.Tiles, Surface.Tiles);
+            for (var k = 0; k < 4; k++)
+            {
+                var z = ArcadeFrom - 150 - 300 * k;
+                Lot(b, V(left, 0, z), 90, k * 2 + 1, 460, 40);
+                Lot(b, V(right, 0, z), -90, k * 3 + 1, 460, 60, open: k == 1 ? "PoliceFront" : null);
+                b.Model("ArcadeRoof", V(middle, spring, z));
+            }
+            b.Solid(V(left - 40, spring, ArcadeFrom), V(right + 60, spring + 18, end));
+            // The far end of it, and on out to the square.
+            (Vector3, Vector3) way = (V(FromSquare - 125, 0, ArcadeTo), V(FromSquare + 125, 200, end));
+            b.Ground(V(left - 40, 0, ArcadeTo), V(right + 60, 640, end), Surface.Brick, Surface.Roof, way);
+            b.Trim(V(FromSquare - 125, 0, ArcadeTo), V(FromSquare + 125, 1.5f, Front), Surface.Tiles, Surface.Tiles);
+            b.Words("WAY OUT", V(FromSquare, 224, ArcadeTo), Vector3.back, 20, new Color(0.8f, 0.6f, 0.28f));
+            b.Words("YOU CAN'T TAKE IT WITH YOU. WE CAN", V(FromStreet, 224, ArcadeFrom), Vector3.forward, 14, new Color(0.8f, 0.6f, 0.28f));
+            b.Model("ArcadeClock", V(middle, spring + 110, -5750));
+            b.Light(V(middle, 300, -5690));
+            foreach (var z in new[] { -5230, -6270 }) b.Light(V(middle, 230, z));
+            foreach (var (x, z, yaw) in new[] { (middle - 90, -5450, 90), (middle + 90, -5990, -90), (middle - 90, -6200, 90) }) b.Thing("Bench", V(x, 0, z), new(130, 34, 40), yaw);
+            foreach (var (x, z) in new[] { (middle, -5450), (middle, -5990), (-60, -5170), (460, -6330) }) b.Thing("OfficePlant", V(x, 0, z), new(24, 50, 24));
+            b.Thing("PhoneBox", V(-60, 0, -5600), new(54, 118, 54), 90);
+            foreach (var z in new[] { -5300, -5900 }) b.Model("Banner", V(middle, spring - 20, z), 0, 0.7f);
+            foreach (var z in new[] { -5150, -6350 }) b.Solid(V(left - 40, 460, z), V(right + 60, 640, z + (z < -6000 ? 10 : -10)));
+
+            // ---- the police station ----
+            const float a0 = -5440, a1 = -5760, c0 = -5792, c1 = -6190, x0 = 592, x1 = 1150, high = 170;
+            var ink = new Color(0.05f, 0.05f, 0.08f);
+            b.Solid(V(right - 17, 0, -5450), V(right, 140, -5555));
+            b.Solid(V(right - 17, 0, -5645), V(right, 140, -5750));
+            b.Ground(V(right, 0, -5450), V(x0 - Thick, 140, -5750), Surface.Brick, Surface.Brick, (V(right, 0, -5555), V(x0 - Thick, 112, -5645)));
+            b.Room(x0, x1, 0, high, a0, a1, Surface.Tiles, Surface.Tiles, Surface.Ceiling, new Way('w', -5600, 90, 112), new Way('f', 1090));
+            b.Room(x0, x1, 0, high, c0, c1, Surface.Concrete, Surface.Cabin, Surface.Ceiling, new Way('n', 1090));
+            b.Box(V(790, 0, -5570), V(822, 44, a1), Surface.Veneer, Surface.Planks);
+            b.Model("Telephone", V(806, 44, -5610), -90);
+            b.Thing("Ledgers", V(806, 44, -5680), new(12, 6, 9), 100);
+            b.Thing("OfficeChair", V(860, 0, -5660), new(20, 24, 20), -90);
+            b.Thing("Bench", V(680, 0, a0 - 24), new(130, 34, 40));
+            b.Model("WallClock", V(x1, 120, -5600), -90, 0.6f);
+            b.Model("PosterMan", V(900, 40, a0), 0);
+            b.Model("PosterHeart", V(1030, 40, a0), 0);
+            b.Words("LOST PROPERTY. LOST PERSONS. LOST TEMPERS", V(700, 138, a1), Vector3.back, 8, ink);
+            b.Words("CELLS", V(1090, 138, a1), Vector3.back, 16, ink);
+            foreach (var x in new[] { 700, 980 }) b.Strip(V(x, high, -5600));
+            foreach (var x in new[] { 690, 1000 }) b.Strip(V(x, high, -5890), 90);
+            // Three cells, and what they keep behind a wall with a way in it and no door, since nobody would.
+            const float bars = -5990;
+            foreach (var x in new[] { 842, 964, 1086 })
+            {
+                b.Model("CellBars", V(x, 0, bars), 180);
+                b.Model("Bench", V(x, 0, c1 + 26), 180, 0.8f);
+                if (x > 842) b.Box(V(x - 64, 0, bars), V(x - 58, high, c1), Surface.Cabin, Surface.Cabin);
+            }
+            b.Solid(V(781, 0, bars + 5), V(x1, high, bars - 5), true);
+            b.Family(V(964, 0, -6090), 170, 1);
+            b.Words("IIII IIII IIII II\nTHEY LET ME KEEP THE PENCIL", V(1086, 110, c1), Vector3.back, 7, ink);
+            b.Light(V(964, 130, -6100), 0.5f);
+            b.Box(V(776, 0, bars), V(784, high, c1), Surface.Cabin, Surface.Cabin);
+            b.Ground(V(x0, 0, bars + 5), V(776, high, bars - 5), Surface.Plates, Surface.Plates, (V(634, 0, bars + 5), V(734, 120, bars - 5)));
+            b.Words("ROCKETS", V(684, 144, bars + 5), Vector3.back, 14, new Color(0.75f, 0.68f, 0.55f));
+            b.Words("FOR CROWDS", V(684, 128, bars + 5), Vector3.back, 7, new Color(0.75f, 0.68f, 0.55f));
+            foreach (var y in new[] { 40, 84 }) b.Box(V(x0, y, c1 + 30), V(776, y + 4, c1), Surface.Planks, Surface.Planks, false);
+            for (var k = 0; k < 4; k++) b.Crate(616 + 42 * k, k % 2 == 0 ? 44 : 88, c1 + 15, 24);
+            b.Light(V(684, 120, -6090));
         }
 
         /// Through the door at the end of the court: where you wait to be served, for good. See Customer.
@@ -501,14 +660,18 @@ namespace PumpDump
             b.Light(V(-1150, 130, Front - 60));
             foreach (var x in new[] { -1650, -650 }) b.Model("Banner", V(x, 600, Front), 0, 1.2f);
             foreach (var x in new[] { -1780, -1520, -780, -520 }) b.Trim(V(x - 20, 0, Front), V(x + 20, 660, Front - 14), Surface.Slabs, Surface.Slabs);
-            for (var k = 0; k < 4; k++) Lot(b, V(-250 + 300 * k, 0, Front), 0, k + 2, 520 + 60 * (k % 3), 400);
+            for (var k = 0; k < 4; k++) if (k != 2) Lot(b, V(-250 + 300 * k, 0, Front), 0, k + 2, 520 + 60 * (k % 3), 400);
+            b.Ground(V(FromSquare - 150, 0, ArcadeTo - 40), V(FromSquare + 150, 640, Front), Surface.Brick, Surface.Roof, (V(FromSquare - 125, 0, ArcadeTo - 40), V(FromSquare + 125, 200, Front)));
+            Mouth(b, FromSquare, Front, 1);
             b.Box(V(800, 0, Front), V(1250, 640, Front - 160), Surface.Brick, Surface.Roof);
             b.Solid(V(right, 640, Front), V(right + 20, 3000, Down));
             for (var k = 0; k < 6; k++)
             {
                 Lot(b, V(left, 0, Front - 150 - 300 * k), 90, k * 2 + 3, 500 + 70 * (k * 2 % 3), 300);
-                Lot(b, V(right, 0, Front - 310 - 300 * k), -90, k + 1, 480 + 70 * (k % 3), 300);
+                if (k is not (2 or 3)) Lot(b, V(right, 0, Front - 310 - 300 * k), -90, k + 1, 480 + 70 * (k % 3), 300); // that's the way to the tower
             }
+            b.Box(V(right, -60, PlazaMiddle + 300), V(Plaza, 0, PlazaMiddle - 300), Surface.Concrete, Surface.Paving, false);
+            foreach (var z in new[] { PlazaMiddle + 270, PlazaMiddle - 270 }) StreetLamp(b, right + 40, z);
             foreach (var x in new[] { left, right }) // round the corners' roofs, and on past them
             {
                 var s = Mathf.Sign(x);
@@ -529,6 +692,8 @@ namespace PumpDump
             b.Solid(V(left, 0, Front + 10), V(left - 300, 3000, Front));
             b.Solid(V(right, 640, Front - 150), V(1250, 3000, Front - 160));
             b.Solid(V(Gate - 200, 480, Down), V(Gate + 200, 3000, Down - 300)); // over the way down to the trains
+
+            Bill(b, V(-745, 66, Down + 20), 180);
 
             // Tom Morrow, so far.
             const float sx = -500, sz = -7850;
@@ -572,6 +737,11 @@ namespace PumpDump
             b.Box(V(left - 40, Hall, foot), V(left, high, end), Surface.Tiles, Surface.Tiles, false);
             foreach (var (x0, x1) in new[] { (left, Gate - half), (Gate + half, right) }) b.Box(V(x0, Hall, foot + 40), V(x1, high, foot), Surface.Tiles, Surface.Tiles, false);
             b.Box(V(Gate - half, 100, foot + 6), V(Gate + half, high + 40, foot), Surface.Tiles, Surface.Tiles, false);
+            // And a wall across the foot of the steps, with a gate in it: see City.
+            foreach (var s in new[] { -1, 1 }) b.Box(V(Gate + s * half, Hall, foot), V(Gate + s * (half + 16), high, foot - 76), Surface.Tiles, Surface.Tiles, false);
+            b.Ground(V(Gate - half, Hall, foot - 60), V(Gate + half, high, foot - 76), Surface.Tiles, Surface.Tiles, (V(Gate - 90, Hall, foot - 60), V(Gate + 90, Hall + 140, foot - 76)));
+            b.Words("CLOSED 1959", V(Gate, Hall + 196, foot - 60), Vector3.back, 30, new Color(0.8f, 0.72f, 0.55f));
+            b.Words("THERE IS NO LINE. THERE WAS NEVER A LINE", V(Gate, Hall + 164, foot - 60), Vector3.back, 10, new Color(0.8f, 0.72f, 0.55f));
             // Lost property, through a hatch nobody's minding.
             b.Ground(V(right, Hall, foot), V(right + 30, high, end), Surface.Tiles, Surface.Tiles, (V(right, Hall + 44, -9560), V(right + 30, Hall + 130, -9700)));
             b.Box(V(right + 30, Hall - 40, -9450), V(right + 330, Hall, -9850), Surface.Concrete, Surface.Planks, false);
@@ -599,6 +769,7 @@ namespace PumpDump
             foreach (var z in new[] { -9520, -9590, -9660 }) b.Thing("TicketMachine", V(left + 17, Hall, z), new(52, 88, 34), 90);
             foreach (var (z, name) in new[] { (-9950, "PosterGap"), (-10080, "PosterMan") }) b.Model(name, V(left, Hall + 50, z), 90);
             b.Model("PosterHeart", V(right, Hall + 50, -10020), -90);
+            Bill(b, V(left, Hall + 66, -9790), 90);
             b.Model("TrainBoard", V(Gate, high - 10, -9900), 180);
             foreach (var (x, z) in new[] { (-500, -9560), (-850, -9900), (-150, -9900), (-500, -10120) }) b.Light(V(x, high - 60, z));
             foreach (var x in new[] { -1060, 60 }) b.Thing("Uplight", V(x, Hall, -10150), new(24, 80, 24));
@@ -752,13 +923,13 @@ namespace PumpDump
             b.Solid(V(Track - 150, Metro + roof, z2), V(OtherTrack + 150, Metro + 470, z2 - 10));
         }
 
-        /// The end of the line, up into the plaza, and the doors.
+        /// The end of the line, under the tower, and up the steps to the staff lift.
         static void BuildOffice(LevelBuilder b)
         {
-            const float wide = 700, top = OfficeFloor + 520, end = Plaza + 416, open = 1300, wall = 40;
+            const float wide = 700, top = OfficeFloor + 520, end = Landing + 416, back = Landing - 244, wall = 40;
             b.Box(V(-wide, OfficeFloor - 60, Buffers + 700), V(wide, OfficeFloor, end), Surface.Marble, Surface.Marble, false);
-            b.Box(V(-wide, top, Buffers + 700), V(wide, top + wall, end - 120), Surface.Slabs, Surface.Roof, false);
-            foreach (var s in new[] { -1, 1 }) b.Box(V(s * wide, OfficeFloor, Buffers + 700), V(s * (wide + wall), top, end), Surface.Slabs, Surface.Slabs, false);
+            b.Box(V(-wide, top, Buffers + 700), V(wide, top + wall, back), Surface.Slabs, Surface.Roof, false);
+            foreach (var s in new[] { -1, 1 }) b.Box(V(s * wide, OfficeFloor, Buffers + 700), V(s * (wide + wall), top, back), Surface.Slabs, Surface.Slabs, false);
             b.Box(V(-wide, OfficeFloor, Buffers + 740), V(wide, top, Buffers + 700), Surface.Tiles, Surface.Tiles, false);
             // It didn't stop.
             const float wreck = Buffers + 60;
@@ -795,41 +966,54 @@ namespace PumpDump
             b.Model("Chandelier", V(0, top, -17820), 0, 1.5f);
             b.Light(V(0, top - 260, -17820));
 
-            // Up, the whole width of it, and out.
+            // Up, the whole width of it, to where the staff come in.
             for (var k = 0; k < 13; k++) b.Box(V(-wide, OfficeFloor - 60, end - 32 * k), V(wide, OfficeFloor + 16 * (k + 1), end - 32 * (k + 1)), Surface.Slabs, Surface.Slabs, false);
+            b.Box(V(-wide, OfficeFloor - 60, Landing), V(wide, 0, back), Surface.Slabs, Surface.Marble, false);
+            b.Trim(V(-120, 0, Landing), V(120, 1.5f, back), Surface.Carpet, Surface.Carpet);
             foreach (var s in new[] { -1, 1 })
             {
-                b.Box(V(s * wide, OfficeFloor, end), V(s * (wide + wall), 60, Plaza), Surface.Slabs, Surface.Slabs, false);
-                b.Box(V(s * 240, OfficeFloor + 0, end - 120), V(s * 270, top, end - 150), Surface.Slabs, Surface.Slabs, false);
+                b.Box(V(s * 240, OfficeFloor, end - 120), V(s * 270, top, end - 150), Surface.Slabs, Surface.Slabs, false);
+                b.Thing("TicketMachine", V(s * 300, 0, back + 17), new(52, 88, 34), 180);
+                b.Model("PosterHeart", V(s * 460, 60, back), 180);
+                b.Light(V(s * 300, 200, Landing - 100));
             }
-            b.Box(V(-wide - wall, top - 60, end - 100), V(wide + wall, top + 90, end - 160), Surface.Slabs, Surface.Roof, false);
+            b.Ground(V(-wide - wall, 0, back), V(wide + wall, top, back - Thick), Surface.Slabs, Surface.Slabs, (V(-48, 0, back), V(48, 114, back - Thick)));
+            b.Model("LiftFrame", V(0, 0, back), 180);
+            b.Words("STAFF ENTRANCE", V(0, 196, back), Vector3.back, 34, new Color(0.62f, 0.42f, 0.13f));
+            b.Words("PLEASE BE ALIVE ON ARRIVAL", V(0, 160, back), Vector3.back, 12, new Color(0.1f, 0.07f, 0.05f));
+            b.Light(V(0, 150, back + 60));
+            Lift(b, StaffLift);
+            b.Solid(V(-96, 0, StaffLift - PumpDump.Tower.Deep), V(96, 132, StaffLift - PumpDump.Tower.Deep - Thick), true);
+        }
 
-            // The plaza.
-            b.Box(V(-open, -60, Plaza), V(open, 0, Doors), Surface.Concrete, Surface.Paving, false);
+        /// In front of the tower. It's drawn going away from you, and stood where it goes by BuildCity.
+        static void BuildPlaza(LevelBuilder b)
+        {
+            const float open = 1300, end = -PlazaDeep;
+            b.Box(V(-open, -60, 0), V(open, 0, end), Surface.Concrete, Surface.Paving, false);
             foreach (var s in new[] { -1, 1 })
             {
-                b.Box(V(s * wide, -60, Plaza + 420), V(s * open, 0, Plaza), Surface.Concrete, Surface.Paving, false);
-                for (var k = 0; k < 8; k++) Lot(b, V(s * open, 0, Plaza + 260 - 300 * k), -90 * s, k + s + 1, 500 + 70 * ((k + s + 3) % 3), 200);
-                b.Box(V(s * (wide + wall), 0, Plaza + 416), V(s * open, 460, Plaza + 440), Surface.Brick, Surface.Concrete);
-                b.Solid(V(s * open, 480, Plaza + 440), V(s * (open + 20), 3000, Doors - 60));
-                foreach (var z in new[] { -19150, -19750, -20350 }) StreetLamp(b, s * 640, z);
-                foreach (var z in new[] { -19300, -19950 })
+                for (var k = 0; k < 7; k++) Lot(b, V(s * open, 0, -150 - 300 * k), -90 * s, k + s + 1, 500 + 70 * ((k + s + 3) % 3), 200);
+                for (var k = 0; k < 4; k++) Lot(b, V(s * (450 + 300 * k), 0, 0), 0, k + s + 3, 480 + 60 * ((k + s + 3) % 3), 40);
+                b.Solid(V(s * open, 480, 40), V(s * (open + 20), 3000, end - 60));
+                b.Solid(V(s * 300, 440, 0), V(s * open, 3000, 20));
+                foreach (var z in new[] { -434, -1034, -1634 }) StreetLamp(b, s * 640, z);
+                foreach (var z in new[] { -584, -1234 })
                 {
                     b.Box(V(s * 330, 0, z + 90), V(s * 480, 30, z - 90), Surface.Slabs, Surface.Grass);
                     b.Box(V(s * 330, 30, z + 90), V(s * 342, 44, z - 90), Surface.Slabs);
                 }
-                foreach (var (x, z, yaw) in new[] { (150, -19050, 5), (420, -20150, -8), (900, -19500, 80), (180, -19880, 0) }) b.Thing("Barrier", V(s * x, 0, z), new(130, 42, 20), yaw * s);
-                b.Box(V(s * 600, 0, Doors), V(s * open, 620, Doors - 60), Surface.Slabs, Surface.Slabs);
-                b.Solid(V(s * 600, 620, Doors - 50), V(s * (open + 200), 3000, Doors - 60));
-                b.Box(V(s * open, 0, Plaza - 1990), V(s * (open + 60), 620, Doors - 60), Surface.Slabs, Surface.Slabs);
-                b.Model("Banner", V(s * 900, 580, Doors), 180, 1.4f);
+                foreach (var (x, z, yaw) in new[] { (150, -334, 5), (420, -1434, -8), (900, -784, 80), (180, -1164, 0) }) b.Thing("Barrier", V(s * x, 0, z), new(130, 42, 20), yaw * s);
+                b.Box(V(s * 600, 0, end), V(s * open, 620, end - 60), Surface.Slabs, Surface.Slabs);
+                b.Solid(V(s * 600, 620, end - 50), V(s * (open + 200), 3000, end - 60));
+                b.Box(V(s * open, 0, end + 94), V(s * (open + 60), 620, end - 60), Surface.Slabs, Surface.Slabs);
+                b.Model("Banner", V(s * 900, 580, end), 180, 1.4f);
             }
-            b.Thing("PoliceVan", V(700, 0, -18950), new(80, 88, 196), 200);
-            b.Solid(V(-open, 350, Plaza + 440), V(open, 3000, Plaza + 420));
-            b.Trim(V(-120, 0, Plaza), V(120, 1.5f, Doors), Surface.Carpet, Surface.Carpet);
-            b.Model("TowerDoors", V(0, 0, Doors), 180);
-            b.Solid(V(-600, 0, Doors + 6), V(600, 3000, Doors - 60));
-            foreach (var x in new[] { -200, 200 }) b.Light(V(x, 230, Doors + 110));
+            b.Thing("PoliceVan", V(700, 0, -234), new(80, 88, 196), 200);
+            b.Trim(V(-120, 0, 0), V(120, 1.5f, end), Surface.Carpet, Surface.Carpet);
+            b.Model("TowerDoors", V(0, 0, end), 180);
+            b.Solid(V(-600, 0, end + 6), V(600, 3000, end - 60));
+            foreach (var x in new[] { -200, 200 }) b.Light(V(x, 230, end + 110));
         }
     }
 }

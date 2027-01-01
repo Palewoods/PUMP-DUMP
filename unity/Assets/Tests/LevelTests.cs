@@ -476,7 +476,11 @@ namespace PumpDump
             Walk(platform, back, "you, aboard,");
             Walk(back, Levels.Aboard(2, 0, 0, 160), "you, to the post,");
             Walk(Levels.Aboard(4, 0, 0, -260), Levels.Aboard(5, 0, 0, 40), "you, to the cab,");
-            Walk(wreck, level.exit.Value, "you, to the doors,");
+            Walk(wreck, level.exit.Value, "you, to the staff lift,");
+            Walk(level.spawn, City.Sealed, "you, to the tower,");
+            Walk(City.Sealed, level.guns[0].at, "you, to the police station,");
+            Walk(level.guns[0].at, City.Needs[0].at, "you, to the pawnbroker's,");
+            Walk(City.Needs[0].at, City.Needs[0].gate, "you, to the gate,");
             for (var i = 0; i < level.hunters.Length; i++)
             {
                 var at = level.hunters[i];
@@ -491,7 +495,7 @@ namespace PumpDump
         [Test]
         public void The_city_has_everything_it_needs()
         {
-            foreach (var prop in new[] { "Tower", "Tunnel", "LowSignal", "Armoured", "ArmouredDead", "Barrier", "Customer", "ComplaintHis", "FoundComplaint", "PhoneBase", "Chairman", "Hatch", "Vigil" }) Assert.IsNotNull(Kit.I.Prop(prop));
+            foreach (var prop in new[] { "Tower", "Tunnel", "LowSignal", "Armoured", "ArmouredDead", "Barrier", "Customer", "ComplaintHis", "FoundComplaint", "PhoneBase", "Chairman", "Hatch", "Vigil", "ShopPawnOpen", "PoliceFront", "ArcadeRoof", "ArcadeClock", "CellBars", "Bill", "LiftLeaf", "ReaderHand" }) Assert.IsNotNull(Kit.I.Prop(prop));
             foreach (var sound in new[] { "Train", "Brakes", "Chime", "Dial", "SawIdle", "SawRun", "SawStart", "SawStall" }) Assert.IsTrue(System.Array.Exists(Kit.I.sounds, s => s.name.TrimEnd('1', '2', '3', '4') == sound), sound);
             Assert.IsTrue(Kit.I.paper);
             // The tunnel comes round again before you see the end of it.
@@ -505,6 +509,43 @@ namespace PumpDump
                 Assert.Greater(z, before, words);
                 before = z;
             }
+            Assert.LessOrEqual(level.stops.Length, 31, "they're kept as bits");
+        }
+
+        /// Until the doors shut there's no getting at what opens the old line; once they have, everything there is to read can be got
+        /// near. And nobody who isn't about yet is anywhere but the town.
+        [Test]
+        public void The_city_opens_when_the_tower_shuts()
+        {
+            Build(5);
+            var level = Levels.All[5];
+            Assert.AreEqual(level.hunters.Length, City.Needs[0].first + City.Needs[0].ambush.Length);
+            for (var i = City.Needs[0].first - Levels.OnDuty; i < level.hunters.Length; i++) Assert.AreEqual(City.Place.Town, City.Where(level.hunters[i]), $"{i} at {level.hunters[i]}");
+            void Hang(Vector3 foot, Vector3 size)
+            {
+                var go = new GameObject("Blind") { layer = World.Layer };
+                go.transform.SetParent(root.transform);
+                go.transform.position = foot + Vector3.up * size.y / 2;
+                go.AddComponent<BoxCollider>().size = size;
+            }
+            System.Collections.Generic.Dictionary<Vector3Int, int> Been()
+            {
+                Physics.SyncTransforms();
+                var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+                Holes(new() { level.spawn }, new Portal[0], been);
+                return been;
+            }
+            bool Near(System.Collections.Generic.Dictionary<Vector3Int, int> been, Vector3 at, float near) => been.Keys.Any(c => Vector3.Distance(new(c.x * Across, c.y * Up, c.z * Across), at) < near);
+            Hang(City.Needs[0].gate, new(180, 140, 12));
+            var open = Been();
+            foreach (var clue in City.Words) if (clue.at.y > 0) Assert.IsTrue(Near(open, clue.at + Vector3.down * 60, 110), clue.title);
+            Assert.IsTrue(Near(open, level.guns[0].at, 60) && Near(open, City.Needs[0].at, 60) && Near(open, City.Sealed, 120));
+            Hang(LevelBuilder.V(Levels.FromStreet, 0, Levels.Shut - 8), new(250, 200, 12));
+            Hang(LevelBuilder.V(Levels.FromSquare, 0, Levels.Front + 8), new(250, 200, 12));
+            Hang(Levels.Pawn + Vector3.right * 6, new(12, 108, 84));
+            var shut = Been();
+            Assert.IsTrue(Near(shut, City.Sealed, 120), "no getting to the tower");
+            Assert.IsFalse(Near(shut, level.guns[0].at, 60) || Near(shut, City.Needs[0].at, 60), "round the blinds");
         }
 
         [Test]
@@ -642,7 +683,7 @@ namespace PumpDump
 
         /// With a gate shut you can get to what opens it, and jump as you may, to nothing past it.
         [Test]
-        public void A_gate_keeps_you_from_what_is_past_it_and_not_from_its_key([Values(1, 2, 3, 4)] int index)
+        public void A_gate_keeps_you_from_what_is_past_it_and_not_from_its_key([Values(1, 2, 3, 4, 5)] int index)
         {
             Build(index);
             var level = Levels.All[index];

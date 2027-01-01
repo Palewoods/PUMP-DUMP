@@ -202,12 +202,17 @@ def terrace(name, brick, stone, seed, rows=3, arch=False):
     finish(parts, name, 2048, 0.8, 16, (0.45, 0.1, 1), [*marks, drip((141, 340, out + 10), 90, 5)], 2.2)
 
 
-def shopfront(name, sign, sub, paint_, stock, door=1, lit=True):
-    """A shop: 300 across, 140 high, its face 20 out. `stock(rng, x0, x1, y, z)`: what's in the window. `door`: which side."""
+def shopfront(name, sign, sub, paint_, stock, door=1, lit=True, open_=False):
+    """A shop: 300 across, 140 high, its face 20 out. `stock(rng, x0, x1, y, z)`: what's in the window. `door`: which side.
+    `open_`: no door, and a wider way in where it was, for a shop there's an inside to."""
     rng, out, parts = random.Random(len(name) * 7 + len(sign)), 16, []
     x0, x1 = (-138, 62) if door > 0 else (-62, 138)
     d0, d1 = (76, 128) if door > 0 else (-128, -76)
-    parts += [b_(-150, 150, 0, 140, -4, 0, "concrete", 0)]
+    if open_:
+        x0, d0, d1 = -36, -135, -51
+        parts += [b_(d1, 150, 0, 140, -4, 0, "concrete", 0), b_(-150, d0, 0, 140, -4, 0, "concrete", 0), b_(d0, d1, 110, 140, -4, 0, "concrete", 0)]
+    else:
+        parts += [b_(-150, 150, 0, 140, -4, 0, "concrete", 0)]
     for x in (-144, x1 + 7 if door > 0 else x0 - 7, 144):  # pilasters
         parts += [b_(x - 6, x + 6, 0, 112, 0, out + 3, paint_, 0.8), b_(x - 8, x + 8, 0, 14, 0, out + 5, paint_, 0.8), b_(x - 8, x + 8, 100, 113, 0, out + 6, paint_, 0.8)] + [b_(x - 3.6, x + 3.6, 20, 94, out + 3, out + 4.4, paint_, 0.4)]
     parts += [b_(-150, 150, 112, 136, 0, out + 4, paint_, 0.8), b_(-152, 152, 134, 141, 0, out + 12, paint_, 1.2), b_(-150, 150, 109, 113, 0, out + 7, paint_, 0.6)]
@@ -217,11 +222,13 @@ def shopfront(name, sign, sub, paint_, stock, door=1, lit=True):
     parts += [b_(lerp(x0, x1, k / 3) - 1.4, lerp(x0, x1, k / 3) + 1.4, 27, 110, out - 2, out + 1, "trim", 0.4) for k in range(4)] + [b_(x0, x1, 88, 91, out - 2, out + 0.6, "trim", 0.4)]
     parts += stock(rng, x0 + 6, x1 - 6, 27, 8)
     # The door, set back, with CLOSED on it.
-    parts += [b_(d0, d1, 0, 106, 0.4, 2.4, paint_, 0.4), b_(d0 + 8, d1 - 8, 40, 98, 2.4, 3.4, "glow_window" if lit else "glass", 0), b_(d0 + 8, d1 - 8, 8, 32, 2.4, 4, paint_, 0.5), b_(d0, d1, 0, 3, 0, out + 5, "concrete", 0.5)]
-    parts += [blob(((d1 - 5 if door > 0 else d0 + 5), 38, 5), 2.2, "brass", 10), box(((d0 + d1) / 2, 72, 4), (24, 13, 0.8), "enamel", rot=rz(-4), edge=0.2)]
+    shut = [b_(d0, d1, 0, 106, 0.4, 2.4, paint_, 0.4), b_(d0 + 8, d1 - 8, 40, 98, 2.4, 3.4, "glow_window" if lit else "glass", 0), b_(d0 + 8, d1 - 8, 8, 32, 2.4, 4, paint_, 0.5), b_(d0, d1, 0, 3, 0, out + 5, "concrete", 0.5)]
+    shut += [blob(((d1 - 5 if door > 0 else d0 + 5), 38, 5), 2.2, "brass", 10), box(((d0 + d1) / 2, 72, 4), (24, 13, 0.8), "enamel", rot=rz(-4), edge=0.2)]
+    parts += [b_(d0, d1, 0, 1.4, -4, out + 5, "concrete", 0.3)] if open_ else shut
     parts += [cable([(x, 138, out + 4), (x, 152, out + 14), (x, 150, out + 24)], 1.1, "darksteel", 0.25, 5) for x in (-90, 0, 90)] + [q for x in (-90, 0, 90) for q in (disc((x, 152, out + 24), (x, 142, out + 23), [(0, 2), (3, 4), (9, 9), (10, 9), (8, 7)], "darksteel", 14, (0, 0, 1)), disc((x, 145, out + 23.4), (x, 141.6, out + 23), [(0, 3), (2.4, 4), (3.4, 2)], "glow_lamp", 10, (0, 0, 1)))]
     words, small = text(sign, 40, 0.44), text(sub, 20, 0.4)
-    marks = [front(words, (0, 124, out + 4), min(250, 15 * words.shape[1] / words.shape[0]), (0.2, 0.05, 0.05) if paint_ == "paint_cream" else CREAM, depth=4, worn=0), front(text("SHUT", 20, 0.44), ((d0 + d1) / 2, 72, 4.4), 17, (0.45, 0.04, 0.03), depth=2, worn=0)]
+    marks = [front(words, (0, 124, out + 4), min(250, 15 * words.shape[1] / words.shape[0]), (0.2, 0.05, 0.05) if paint_ == "paint_cream" else CREAM, depth=4, worn=0)]
+    marks += [] if open_ else [front(text("SHUT", 20, 0.44), ((d0 + d1) / 2, 72, 4.4), 17, (0.45, 0.04, 0.03), depth=2, worn=0)]
     marks += [front(small, ((x0 + x1) / 2, 15, out + 1.6), min(x1 - x0 - 20, 6 * small.shape[1] / small.shape[0]), (0.2, 0.05, 0.05) if paint_ == "paint_cream" else CREAM, depth=4, worn=0), drip((-120, 134, out + 5), 40, 4), drip((130, 110, out + 6), 50, 4)]
     finish(parts, name, 1024, 0.7, 11, (0.4, 0.15, 1), marks, 1.5)
 
@@ -284,6 +291,90 @@ def urns(rng, x0, x1, y, z):
             if rng.random() < 0.85:
                 parts.append(disc((x, y + h, z), (x, y + h + 24, z), [(0, 4), (1.5, 5), (3, 2.6), (12, 7.4), (18, 6.4), (20, 3.4), (21, 4.4), (24, 0.6)], rng.choice(("brass", "marble", "paint_blue", "darksteel")), 18, (0, 0, 1)))
     return parts
+
+
+# ---- the arcade, and the police station in it ----
+
+def police_front():
+    """300 across and 140 high, its face 16 out, with a way in 90 wide and 112 high. Glazed brick, so that it hoses down."""
+    parts = []
+    for s in (-1, 1):
+        parts += [b_(*sorted((s * 45, s * 150)), 0, 140, -4, 10, "tilewhite", 0), b_(*sorted((s * 57, s * 150)), 0, 46, 8, 14, "tilegreen", 0.6), b_(*sorted((s * 57, s * 150)), 46, 51, 8, 17, "enamel", 0.8), b_(*sorted((s * 45, s * 57)), 0, 112, -4, 17, "paint_navy", 0.8)]
+        # A barred window either side, lit, with a ledge.
+        parts += [b_(*sorted((s * 76, s * 130)), 60, 100, 9, 11.4, "glow_window", 0), b_(*sorted((s * 72, s * 134)), 55, 60, 8, 19, "enamel", 0.8), b_(*sorted((s * 72, s * 134)), 100, 104, 8, 16, "paint_navy", 0.8)]
+        parts += [rod((s * (82 + 10.5 * k), 59, 15), (s * (82 + 10.5 * k), 101, 15), 1.3, "darksteel", 6) for k in range(5)]
+        # The lamps: lanterns on brackets, a helmet on top of each.
+        parts += [cable([(s * 51, 92, 16), (s * 51, 100, 26), (s * 51, 104, 32)], 1.6, "darksteel", 0.25, 6), b_(*sorted((s * 43, s * 59)), 76, 98, 26, 42, "glow_lamp", 1), b_(*sorted((s * 41.5, s * 60.5)), 73, 77, 24.5, 43.5, "paint_navy", 1), blob((s * 51, 99, 34), (10.5, 8, 10.5), "paint_navy", 10), blob((s * 51, 107.6, 34), (1.8, 2, 1.8), "brass", 8)]
+        parts += [b_(s * 51 + d - 1, s * 51 + d + 1, 76, 98, z - 1, z + 1, "paint_navy", 0.2) for d in (-8, 8) for z in (26, 42)]
+    parts += [b_(-45, 45, 112, 140, -4, 10, "tilewhite", 0), b_(-150, 150, 114, 134, 8, 17, "paint_navy", 1), b_(-152, 152, 133, 141, 6, 22, "enamel", 1.2), b_(-50, 50, 0, 2, -4, 22, "concrete", 0.5)]
+    words, small = text("COMPANY POLICE", 40, 0.44), text("PLEASE WAIT TO BE ARRESTED", 20, 0.4)
+    marks = [front(words, (0, 124, 17), 190, CREAM, depth=4, worn=0), front(small, (100, 49, 17), 84, (0.05, 0.05, 0.08), depth=3, worn=0), drip((-110, 133, 17), 40, 4), drip((96, 54, 18), 46, 4)]
+    finish(parts, "PoliceFront", 1024, 0.7, 11, (0.4, 0.15, 1), marks, 1.5)
+
+
+def arcade_roof():
+    """One bay of a glass roof: 600 across, 300 along, springing from y = 0 to 150 in the middle. Three panes have gone."""
+    n, r, rng = 8, 300, random.Random(9)
+    at = lambda k, grow=0: V(-math.cos(math.pi * k / n) * (r + grow), math.sin(math.pi * k / n) * (150 + grow), 0)
+    parts = []
+    for z in (-150, 0):  # ribs: two flanges and what's between them
+        for k in range(n):
+            a, b, c, d = at(k), at(k + 1), at(k, -13), at(k + 1, -13)
+            parts.append(hull([p + V(0, 0, z + w) for p in (a, b, c, d) for w in (-2, 2)], "iron", 0.4))
+            parts.append(hull([p + V(0, 0, z + w) for p in (c, d, at(k, -16), at(k + 1, -16)) for w in (-6, 6)], "paint_green", 0.6))
+        parts += [rod(at(1, -14) + V(0, 0, z), at(n - 1, -14) + V(0, 0, z), 2, "iron", 6), rod(at(n // 2, -14) + V(0, 0, z), (0, 40, z), 2, "iron", 6), disc((0, 62, z), (0, 36, z), [(0, 2), (6, 7), (13, 8), (20, 4), (26, 0.6)], "brass", 10)]
+    for k in range(n + 1):  # purlins
+        parts.append(rod(at(k, -2) + V(0, 0, -150), at(k, -2) + V(0, 0, 150), 2.6, "iron", 6))
+    for k in range(n):
+        for j in range(4):
+            if (k, j) in ((2, 1), (5, 3), (6, 0)):
+                # What's left of it, still in the putty.
+                e, f, z = at(k), at(k + 1), -150 + 75 * j
+                parts += [hull([e + V(0, o, z + d) for d in (4, 30 + 9 * i) for o in (0, 1.4)] + [e.lerp(f, t) + V(0, 0, z + 8 + 14 * i) for t in (0.34, 0.22)], "glass", 0) for i in range(2)]
+                continue
+            e, f, z = at(k), at(k + 1), -150 + 75 * j
+            parts.append(hull([p + V(0, o, z + d) for p in (e, f) for d in (2, 73) for o in (0, 1.6)], "glass", 0))
+            parts.append(rod(e + V(0, -1, z), f + V(0, -1, z), 1.2, "iron", 5))
+    parts += [b_(s * 300 - 10, s * 300 + 10, -14, 4, -150, 150, "sandstone", 1.4) for s in (-1, 1)]
+    finish(parts, "ArcadeRoof", 1024, 0.6, 14, (0.3, -0.5, 1), [], 3)
+
+
+def arcade_clock():
+    """What the arcade keeps time by: 150 across, a face on each side, hung by 90 of chain from the origin. Its hands are."""
+    c = V(0, -170, 0)
+    parts = [rod((x, 0, 0), (x * 1.4, -98, 0), 1.8, "darksteel", 6) for x in (-26, 26)] + [b_(-34, 34, -3, 3, -6, 6, "brass", 1)]
+    parts += [disc(c + V(0, 0, -15), c + V(0, 0, 15), [(0, 62), (2, 74), (10, 76), (20, 76), (28, 74), (30, 62)], "paint_green", 24, (0, 1, 0))]
+    parts += [disc(c + V(0, 74, 0), c + V(0, 92, 0), [(0, 20), (4, 22), (8, 10), (14, 8), (18, 2)], "brass", 12, (0, 0, 1)), disc(c + V(0, -74, 0), c + V(0, -100, 0), [(0, 14), (5, 16), (12, 7), (18, 8), (26, 1)], "brass", 12, (0, 0, 1))]
+    for s in (-1, 1):
+        face = lambda x, y, z: c + V(x * s, y, z * s)
+        parts.append(disc(face(0, 0, 14), face(0, 0, 16), [(0, 64), (1.6, 64), (2, 62)], "clockface", 24, (0, 1, 0)))
+        for k in range(12):
+            a = math.tau * k / 12
+            parts.append(box(face(math.sin(a) * 54, math.cos(a) * 54, 17), (3.4 if k % 3 else 6, 10 if k % 3 else 15, 1.6), "ink", rot=rz(-math.degrees(a) * s), edge=0))
+        # Ten past four, by somebody's left and somebody else's right: a bone each, and the hand still on the end of it.
+        for a, long, k in ((60, 34, 1.5), (125, 20, 1.7)):
+            way = V(math.sin(math.radians(a)) * s, math.cos(math.radians(a)), 0)
+            parts += bone(c + V(0, 0, 20 * s) - way * 12, c + V(0, 0, 20 * s) + way * long * 0.62, 2.4) + [disc(c + V(0, 0, 20 * s) + way * long * 0.45, c + V(0, 0, 20 * s) + way * long * 0.72, [(0, 4), (4, 4.6), (9, 4)], "peacoat", 10, (0, 0, 1))]
+            parts += limp_hand(c + V(0, 0, 20 * s) + way * long * 0.7, way, (0, 0, -s), 0.12, k)
+        parts.append(disc(face(0, 0, 18), face(0, 0, 25), [(0, 6), (5, 6), (7, 3)], "brass", 12, (0, 1, 0)))
+    words = lines(text("MORROW ARCADE", 26, 0.42), text("IT'S LATER THAN THAT", 16, 0.42), gap=0.5)
+    finish(parts, "ArcadeClock", 1024, 0.4, 8, (0.35, 0.05, 1), [front(words, (0, -146, 16.2), 52, INK, depth=2, worn=0), back(words, (0, -146, -16.2), 52, INK, depth=2, worn=0)], 1.4)
+
+
+def cell_bars():
+    """The front of a cell: 120 across and 168 high, flat bars and round ones, and a door in it that's locked. Somebody's
+    still asking."""
+    parts = [b_(-60, 60, y, y + 7, -3, 3, "darksteel", 0.6) for y in (0, 80, 161)] + [b_(s * 60 - (s > 0) * 6, s * 60 + (s < 0) * 6, 0, 168, -4, 4, "darksteel", 0.8) for s in (-1, 1)]
+    parts += [b_(x - 1.9, x + 1.9, *y, -1.9, 1.9, "iron", 0.5) for x in (-46, -35, -24, -4, 7, 18, 29, 40) for y in ((4, 58), (58, 164))]  # in two, or low.py finds both ends and the middle on a rail and takes it for trim
+    parts += [b_(-16, -11, 4, 132, 2, 7, "darksteel", 0.6), b_(47, 52, 4, 132, 2, 7, "darksteel", 0.6), b_(-16, 52, 128, 133, 2, 7, "darksteel", 0.6), b_(-20, -2, 66, 92, 2, 12, "iron", 1.2), disc((-11, 80, 12), (-11, 80, 14), [(0, 4), (2, 3.4)], "brass", 10), rod((-11, 74, 12.6), (-11, 84, 12.6), 1, "black", 5)]
+    parts += arm((21, 96, -10), (21, 86, 10), (20, 62, 17), (0, -1, 0.15), (0, 0, -1), "canvas", 0.5, 1.1)
+    parts += [b_(-58, -24, 104, 124, 3, 4.4, "enamel", 0.3)]
+    finish(parts, "CellBars", 512, 0.7, 8, (0.4, 0.15, 1), [front(lines(text("DO NOT", 20, 0.44), text("FEED", 20, 0.44), gap=0.4), (-41, 114, 4.4), 24, (0.45, 0.04, 0.03), depth=2, worn=0)], 1.0)
+
+
+def bill():
+    """A notice pasted up by the company, 26 across and 36 high, from its middle. CityLevel.cs puts the heading on."""
+    finish([b_(-13, 13, -18, 18, 0, 1.2, "enamel", 0.2)], "Bill", 256, 0.5, 4, (0.3, 0.2, 1), [front(lines(text("DO NOT READ", 20, 0.4), text("THIS OR ANY", 20, 0.4), text("OTHER NOTICE", 20, 0.4), gap=0.6), (0, -5, 1.2), 21, (0.12, 0.1, 0.1), depth=1, worn=0.1)], 1.0)
 
 
 def street_lamp():
@@ -438,5 +529,7 @@ ALL = {
     "shop_bread": lambda: shopfront("ShopBread", "YESTERDAY'S BREAD", "BAKED BY MORROW", "paint_ochre", loaves, -1),
     "shop_gowns": lambda: shopfront("ShopGowns", "MORROW BRIDAL", "WORN ONCE. MOSTLY", "paint_cream", gowns),
     "shop_pawn": lambda: shopfront("ShopPawn", "LIFELINE PAWN", "WE TAKE ARMS AND LEGS", "paint_green", pledges, -1),
+    "shop_pawn_open": lambda: shopfront("ShopPawnOpen", "LIFELINE PAWN", "WE TAKE ARMS AND LEGS", "paint_green", pledges, -1, open_=True),
+    "police_front": police_front, "arcade_roof": arcade_roof, "arcade_clock": arcade_clock, "cell_bars": cell_bars, "bill": bill,
     "shop_urns": lambda: shopfront("ShopUrns", "TOM MORROW & SON FUNERALS", "SEE YOU SOON", "paint_navy", urns),
 }

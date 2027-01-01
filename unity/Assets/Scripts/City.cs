@@ -4,10 +4,11 @@ using static PumpDump.LevelBuilder;
 
 namespace PumpDump
 {
-    /// What happens in the City: an armoured car in the way, a train to wait for, and the train itself.
+    /// What happens in the City: an armoured car in the way, a train to wait for, and the train itself. Why you're there, and
+    /// what you've to find first, is in Sealed.
     /// The train never moves, so nobody standing on it has to be carried: the station slides off behind it and the tunnel
     /// goes by, over and over. When it stops, it stops at Head Office, which was somewhere else all along.
-    public class City : MonoBehaviour
+    public partial class City : Errand
     {
         public enum Stage { Town, Waiting, Riding, Crashing, Office }
         /// Where somebody belongs, going by where they stand.
@@ -26,7 +27,7 @@ namespace PumpDump
         /// The other train: how long it takes to draw level.
         const float Level = 3.6f;
         /// The last of it: the brakes, the dark, and coming round.
-        const float Braking = 1.9f, Out = 3.2f, Round = 1.6f;
+        const float Braking = 1.9f, Waking = 3.2f, Round = 1.6f;
 
         public Stage Now { get; private set; }
         /// Underground, where the music's different.
@@ -34,10 +35,10 @@ namespace PumpDump
         /// What you need telling, if anything.
         public string Prompt { get; private set; }
 
-        Transform town, station, train, rival, office, tunnel, tower;
+        Transform town, arcade, plaza, station, train, rival, office, tunnel, tower;
         readonly List<Hunter>[] crowd = { new(), new(), new(), new(), new() };
-        /// The town this side of the theatre, and the other.
-        readonly List<Renderer> before = new(), beyond = new();
+        /// The town this side of the theatre, and the other, and the arcade between them.
+        readonly List<Renderer> before = new(), beyond = new(), between = new();
         readonly List<Transform> rings = new(), signals = new();
         Armoured armoured;
         AudioSource noise;
@@ -50,6 +51,7 @@ namespace PumpDump
         public static City Begin(Transform root)
         {
             var city = new GameObject("City").AddComponent<City>();
+            (city.arcade, city.plaza) = (root.Find("Arcade"), root.Find("Plaza"));
             (city.town, city.station, city.train, city.rival, city.office) = (root.Find("Town"), root.Find("Station"), root.Find("Train"), root.Find("Rival"), root.Find("Office"));
             foreach (var part in new[] { city.train, city.rival, city.office }) part.gameObject.SetActive(false);
             foreach (var hunter in Game.I.Crowd)
@@ -68,6 +70,8 @@ namespace PumpDump
                 if (r.bounds.min.z > -Levels.Front - 40) city.beyond.Add(r);
                 else if (r.bounds.max.z < -Levels.Shut + 240) city.before.Add(r);
             }
+            city.beyond.AddRange(city.plaza.GetComponentsInChildren<Renderer>());
+            city.between.AddRange(city.arcade.GetComponentsInChildren<Renderer>());
             city.Dig();
             city.armoured = Armoured.Put(city.town, V(Levels.Gate, 0, Levels.Down + 120));
 
@@ -87,6 +91,7 @@ namespace PumpDump
             city.noise = city.gameObject.AddComponent<AudioSource>();
             city.noise.loop = true;
             city.noise.clip = System.Array.Find(Kit.I.sounds, s => s.name == "Train");
+            city.Shutter();
             return city;
         }
 
@@ -155,8 +160,9 @@ namespace PumpDump
 
         // ---- the game's turn ----
 
-        public void Tick(float dt)
+        public override void Tick(float dt)
         {
+            base.Tick(dt);
             since += dt;
             Prompt = null;
             if (Cheats.Free && Blocked) armoured.Wreck();
@@ -165,8 +171,9 @@ namespace PumpDump
             switch (Now)
             {
                 case Stage.Town:
-                    if (armoured && armoured.Alive && Vector3.Distance(at, armoured.Feet) < 1300)
-                        Prompt = !Game.I.Weapons.Has(WeaponKind.Launcher) ? "IT'S ARMOURED. THE POLICE VAN NEXT TO IT ISN'T LOCKED" : Game.I.Weapons.Rockets > 0 ? "IT'S ARMOURED. YOU AREN'T, BUT YOU'VE GOT A ROCKET" : "THERE ARE MORE ROCKETS IN THE POLICE VAN";
+                    Close(dt, at);
+                    if (Has(Sealed) && Blocked && Reading == null && Vector3.Distance(at, armoured.Feet) < 1100)
+                        Prompt = !Game.I.Weapons.Has(WeaponKind.Launcher) ? "IT'S ARMOURED. THE POLICE KEEP SOMETHING FOR THAT. THEIR STATION'S IN THE ARCADE" : Game.I.Weapons.Rockets > 0 ? "IT'S ARMOURED. YOU AREN'T, BUT YOU'VE GOT A ROCKET" : "THERE ARE MORE ROCKETS IN THE POLICE VAN";
                     // There's no other way past it, so the van never runs out.
                     if (Blocked && !more && Game.I.Weapons.Has(WeaponKind.Launcher) && Game.I.Weapons.Rockets == 0) more = Found.Rockets(V(-160, 0, -8370));
                     if (at.y < Levels.Metro + 60) Go(Stage.Waiting);
@@ -182,6 +189,7 @@ namespace PumpDump
                     break;
                 case Stage.Office:
                     Game.I.Dark = Mathf.Clamp01(1.2f - since / Round);
+                    Rise(dt, at);
                     break;
             }
         }
@@ -214,7 +222,7 @@ namespace PumpDump
             Go(Stage.Riding);
             foreach (var place in new[] { Place.Town, Place.Platform }) foreach (var hunter in Of(place)) hunter.Leave();
             foreach (var hunter in Of(Place.Train)) if (hunter.Feet.y < Levels.Metro + 100) hunter.Rouse(false);
-            town.gameObject.SetActive(false);
+            foreach (var part in new[] { town, arcade, plaza }) part.gameObject.SetActive(false);
             station.Find("Solid").gameObject.SetActive(false);
             var door = new GameObject("Metal") { layer = World.Layer };
             door.transform.SetParent(train, false);
@@ -328,7 +336,7 @@ namespace PumpDump
                 Sfx.Play("Groan", 1, 0.05f, 0.4f);
                 noise.Stop();
             }
-            if (since < Out) return;
+            if (since < Waking) return;
             foreach (var place in new[] { Place.Train, Place.Rival }) foreach (var hunter in Of(place)) hunter.Leave();
             foreach (var part in new[] { train, rival, station, tunnel }) part.gameObject.SetActive(false);
             office.gameObject.SetActive(true);
@@ -360,7 +368,7 @@ namespace PumpDump
             }
             if (to != Stage.Office) return;
             Go(Stage.Crashing);
-            since = Out;
+            since = Waking;
         }
 
         // ---- every frame ----
@@ -412,18 +420,19 @@ namespace PumpDump
             const float Near = 4500, Big = 1.5f;
             var eye = Game.I.Player.Eye.position;
             if (Now < Stage.Riding) Hide(eye.z, eye.y < Levels.Metro + 200);
-            tower.gameObject.SetActive(Now == Stage.Office || eye.y > -150);
-            var there = V(0, 0, Levels.Doors - 62);
-            var share = Now == Stage.Office ? 1 : Mathf.Min(1, Near / Vector3.Distance(eye, there));
-            tower.position = Now == Stage.Office ? there : eye + (there - eye) * share;
-            tower.rotation = Quaternion.Euler(0, 180, 0);
-            tower.localScale = Vector3.one * (Now == Stage.Office ? 1 : share * Big);
+            tower.gameObject.SetActive(Now == Stage.Town && eye.y > -150);
+            var there = Levels.Before(0, Levels.PlazaDeep + 62);
+            var far = Vector3.Distance(eye, there);
+            var share = Mathf.Min(1, Near / far);
+            tower.SetPositionAndRotation(eye + (there - eye) * share, Quaternion.Euler(0, -90, 0));
+            tower.localScale = Vector3.one * (share * Mathf.Lerp(1, Big, Mathf.InverseLerp(Levels.PlazaDeep, Near, far))); // no bigger than it is by the time there's a door to go with it
         }
 
-        /// The theatre stands between the street and the square, so there's never a need to draw both.
+        /// The theatre stands between the street and the square, so there's never a need to draw both, until the arcade's open.
         void Hide(float z, bool under)
         {
-            foreach (var (all, wanted) in new[] { (before, z < -Levels.Shut + 1300 && !under), (beyond, z > -Levels.Shut + 400 && !under) })
+            var open = Has(Sealed);
+            foreach (var (all, wanted) in new[] { (before, z < -Levels.Shut + (open ? 3400 : 1300) && !under), (beyond, z > -Levels.Shut + (open ? -2000 : 400) && !under), (between, open && z > -Levels.Shut - 2000 && !under) })
                 if (all.Count > 0 && all[0] && all[0].enabled != wanted) foreach (var r in all) if (r) r.enabled = wanted;
         }
 
@@ -437,7 +446,7 @@ namespace PumpDump
     public class Armoured : Target
     {
         /// What of a bullet gets through, how far it sees, how long it takes to aim, and what it fires.
-        const float Full = 480, Through = 0.1f, Sight = 2300, Aiming = 0.9f, Again = 2.4f, Gap = 0.09f, Worth = 8;
+        const float Full = 480, Through = 0.1f, Sight = 1500, Aiming = 0.9f, Again = 2.4f, Gap = 0.09f, Worth = 8;
         const int Burst = 8;
         static readonly Vector3 Muzzle = new(0, 84, 46);
 

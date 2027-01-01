@@ -16,6 +16,8 @@ namespace PumpDump
         /// How near you have to be to read something, and how squarely you have to look at it.
         const float Near = 125, Squarely = 26;
 
+        /// How near you have to get to a checkpoint.
+        public virtual float Beside => 250;
         /// What's in front of you, if it can be read.
         public Clue Reading { get; private set; }
         /// When what you're after last changed.

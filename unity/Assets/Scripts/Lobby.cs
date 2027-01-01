@@ -35,7 +35,8 @@ namespace PumpDump
         {
             var brass = new Color(0.62f, 0.42f, 0.13f);
             var ink = new Color(0.06f, 0.05f, 0.05f);
-            // Off the street.
+            // Up from the trains, in the staff lift, and out on the inside of the doors he had shut.
+            b.Model("LiftFrame", V(0, 0, 200));
             b.Room(-340, 340, 0, 260, 200, HallFrom + 16, Surface.Marble, Surface.Slabs, Surface.Ceiling, new Way('f', 0, 340, 200));
             foreach (var x in new[] { -110, 0, 110 })
             {
@@ -49,7 +50,9 @@ namespace PumpDump
                 b.Box(V(s * 45, 0, GateAt + 6), V(s * 65, 90, GateAt - 6), Surface.Veneer, Surface.Marble, false);
                 b.Thing("OfficePlant", V(s * 300, 0, 150), new(24, 50, 24));
                 b.Thing("Bench", V(s * 300, 0, 0), new(130, 26, 30), -s * 90);
-                b.Picture("Door", V(s * 70, 80, 200), Vector3.forward, 84);
+                b.Model("LiftLeaf", V(s * 24, 0, 199), s > 0 ? 180 : 0);
+                b.Picture("Door", V(s * 215, 80, 200), Vector3.forward, 84);
+                b.Words("SEALED", V(s * 215, 176, 200), Vector3.forward, 14, new Color(0.45f, 0.04f, 0.03f));
             }
             b.Words("PLEASE PLACE ALL METAL, COINS\nAND ORGANS IN THE TRAY", V(0, 226, HallFrom + 16), Vector3.back, 13, ink);
             b.Strip(V(0, 260, 40));

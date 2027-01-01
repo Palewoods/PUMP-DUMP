@@ -61,7 +61,7 @@ namespace PumpDump
         /// And the Suburbs: a man to find.
         public Errand Errand { get; private set; }
         /// What you need telling right now, if anything.
-        public string Prompt => City ? City.Prompt : Tower ? Tower.Prompt : Asking ? Asking.Live ? $"LOCKED. IT WANTS {Asking.plan.Name}" : "THERE'S NO POWER TO IT" : null;
+        public string Prompt => City && City.Prompt != null ? City.Prompt : Tower ? Tower.Prompt : Asking ? Asking.Live ? $"LOCKED. IT WANTS {Asking.plan.Name}" : "THERE'S NO POWER TO IT" : null;
         /// The gate you're stood at without what it wants.
         public Gate Asking => gates.Find(g => g.Asking);
         /// The next one that's shut.
@@ -319,13 +319,10 @@ namespace PumpDump
             HeardAt = -9;
             if (Level.storm) Storm.Begin(Level.mood);
             Player.Place(saved?.at ?? Level.spawn);
-            if (Level.city)
-            {
-                City = City.Begin(built.root);
-                Customer = Customer.Begin(built.root);
-            }
             if (Level.tower) Tower = Tower.Begin(built);
             if (Level.errand != null) Errand = Level.errand(built.root);
+            City = Errand as City;
+            if (City) Customer = Customer.Begin(built.root);
             foreach (var i in saved?.dead ?? new()) hunters[i].Bury();
             if (Tower) Tower.Resume(Player.State.position);
             if (saved == null) return;
@@ -334,19 +331,17 @@ namespace PumpDump
 
         public void Forget() => saved = null;
 
-        /// How near you have to get to one in a place with no one way through it.
-        const float Beside = 250;
-
         /// The furthest checkpoint you've got to, if it's a new one.
         void Mark()
         {
             if (Level.errand != null)
             {
-                // In any order, and then once more each on the way out.
+                // In any order, and then once more each on the way out, if there's a way back to them.
+                var twice = Errand.Out && Level.stops.Length * 2 <= 31 ? Level.stops.Length : 0;
                 for (var i = 0; i < Level.stops.Length; i++)
                 {
-                    var (at, mark) = (Level.stops[i], 1 << (i + (Errand.Out ? Level.stops.Length : 0)));
-                    if ((stop & mark) != 0 || Vector3.Distance(Player.State.position, at) > Beside) continue;
+                    var (at, mark) = (Level.stops[i], 1 << (i + twice));
+                    if ((stop & mark) != 0 || Vector3.Distance(Player.State.position, at) > Errand.Beside || (City && City.Here != City.Where(at))) continue;
                     stop |= mark;
                     Save(at);
                     return;
@@ -356,7 +351,7 @@ namespace PumpDump
             for (var i = Level.stops.Length - 1; i >= stop; i--)
             {
                 var at = Level.stops[i];
-                if (Player.State.position.z < at.z || (City && City.Here != City.Where(at))) continue;
+                if (Player.State.position.z < at.z) continue;
                 stop = i + 1;
                 Save(at);
                 return;
@@ -553,7 +548,6 @@ namespace PumpDump
             }
             if (Unarmed) Player.Still();
             else Player.Tick(dt);
-            if (City) City.Tick(dt);
             if (Customer) Customer.Tick(dt);
             if (Tower) Tower.Tick(dt);
             if (Errand) Errand.Tick(dt);
