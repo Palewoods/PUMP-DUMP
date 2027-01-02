@@ -110,7 +110,7 @@ namespace PumpDump
             public int[] loaded, spare;
         }
 
-        public Kept Keep() => new() { current = current, owned = (bool[])owned.Clone(), loaded = System.Array.ConvertAll(guns, g => g.loaded), spare = System.Array.ConvertAll(guns, g => g.spare) };
+        public Kept Keep() => new() { current = current, owned = (bool[])(kept ?? owned).Clone(), loaded = System.Array.ConvertAll(guns, g => g.loaded), spare = System.Array.ConvertAll(guns, g => g.spare) };
 
         public Weapons(Kept had)
         {
@@ -131,6 +131,25 @@ namespace PumpDump
             if (more <= 0) return false;
             Tube.spare += more;
             return true;
+        }
+
+        /// Everything but the knife, in a cupboard somewhere. Nobody asked about the knife. It's kept as yours all the same.
+        bool[] kept;
+        public void Confiscate()
+        {
+            kept = (bool[])owned.Clone();
+            System.Array.Clear(owned, 0, owned.Length);
+            owned[(int)WeaponKind.Knife] = true;
+            Draw(WeaponKind.Knife);
+        }
+
+        public void Return()
+        {
+            if (kept == null) return;
+            kept.CopyTo(owned, 0);
+            kept = null;
+            Sfx.Play("Take");
+            if (!Game.I.Heart.held) Draw(Has(WeaponKind.Shotgun) ? WeaponKind.Shotgun : WeaponKind.Knife);
         }
 
         public bool Has(WeaponKind kind) => owned[(int)kind];

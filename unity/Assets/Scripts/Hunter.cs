@@ -47,6 +47,8 @@ namespace PumpDump
             (90, 0.85f, Kind.Shoot, 700, 900, 0.6f), (80, 0.8f, Kind.Shoot, 1100, 500, 0.7f), (160, 0.75f, Kind.Both, 700, 0, 0.15f),
             // A docker with a hook, and a stoker with his shovel; and Nick, who's only ever been good at leaving.
             (90, 1.2f, Kind.Rush, 0, 0, 0.45f), (100, 1.15f, Kind.Rush, 0, 0, 0.35f), (Soft, 1, Kind.Shoot, 0, 0, 1),
+            // The hospital: a ward sister, a surgeon with his saw, a porter who'll shoot you or move you, the gas man, and the consultant.
+            (80, 0.85f, Kind.Shoot, 750, 700, 0.6f), (90, 1.25f, Kind.Rush, 0, 0, 0.4f), (120, 0.85f, Kind.Both, 650, 0, 0.35f), (90, 0.8f, Kind.Shoot, 650, 600, 0.6f), (420, 1, Kind.Both, 600, 0, 0.08f),
         };
         public static Kind KindOf(int look) => Ways[look].kind;
         /// The paces are of this, out of what the movement's tuned to: see Slowed.
@@ -92,12 +94,14 @@ namespace PumpDump
             (new(4.5f, 47.4f, 24), 0.9f, 2), (new(8.5f, 48.5f, 19.7f), 0.7f, 1), (new(1.9f, 60.3f, 40.4f), 0.6f, 1),
             // The hook, and the shovel; and a suitcase.
             (new(0, 48, 16), 0.6f, 2), (new(0, 48, 16), 0.6f, 3), (new(0, 48, 16), 0.2f, 1),
+            // Sister, surgeon, porter, gas man, consultant.
+            (new(5.3f, 49.4f, 20.1f), 0.5f, 0), (new(2.5f, 48.3f, 28), 0.7f, 2), (new(2.2f, 47.8f, 35.1f), 0.7f, 3), (new(3.8f, 49.7f, 26.3f), 0.5f, 3), (new(1.2f, 48.4f, 40.8f), 0.6f, 1),
         };
 
         /// Neighbours: they notice you this close, walk out of the front door, stare, and only then start shooting,
         /// from close up, with bird shot.
         const float NoticeRange = 1900, WalkOut = 1.1f, Stare = 2.3f, Pellets = 5, PelletDamage = 5, PelletLife = 0.8f;
-        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Cook = 5, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20, Handler = 21, Stoker = 22;
+        const int Docker = 2, Fisherman = 3, FirstNeighbour = 4, Cook = 5, Association = 7, Knifer = 8, Clerk = 9, Sailor = 10, Deckhand = 11, Medic = 12, Constable = 13, Riot = 14, Inspector = 15, FirstCommuter = 16, Guard = 18, Auditor = 19, Manager = 20, Handler = 21, Stoker = 22, Sister = 24, Surgeon = 25, Gasser = 27, Consultant = 28;
         /// The man who sold you, at home.
         public const int Partner = 23;
         /// The staff: how long they gape at you first, how far they see by candlelight, and how the knife is used.
@@ -134,6 +138,8 @@ namespace PumpDump
         static readonly string[] Secure = { "SIR, YOU NEED A LANYARD", "NO HEARTS PAST THIS POINT", "HE HASN'T SIGNED IN", "I HAVE HIM ON CAMERA ONE. AND TWO. AND THERE HE IS", "THIS IS A SMOKE-FREE BUILDING", "VISITORS USE THE OTHER DOOR" };
         static readonly string[] Audited = { "YOU DON'T RECONCILE", "THAT'S GOING IN MY REPORT", "DO YOU HAVE A RECEIPT FOR THAT HEART?", "I'M WRITING YOU OFF", "ROUND HIM DOWN", "THIS IS NOT DEDUCTIBLE" };
         static readonly string[] Managed = { "LET'S TAKE THIS OFFLINE", "MY DOOR IS ALWAYS SHUT", "WHO APPROVED THIS?", "YOU'RE NOT A TEAM PLAYER", "I DON'T HAVE THE BANDWIDTH TO DIE", "LET'S CIRCLE BACK. YOU GO THAT WAY" };
+
+        static readonly string[] Nursing = { "BACK TO BED, MR. DAY", "HE'S NOT BEEN DISCHARGED", "VISITORS ONE AT A TIME", "WHO TOOK HIS DRIP OUT?", "YOU'LL OPEN YOUR STITCHES. GOOD", "THIS IS FOR YOUR OWN GOOD. WELL, SOMEBODY'S", "MIND THE FLOOR, IT'S CLEAN", "I NEED HELP IN HERE, AND A MOP" };
 
         /// The last thing anybody shouted, and when, for the HUD.
         public static string said;
@@ -190,7 +196,11 @@ namespace PumpDump
         /// Left behind, for good. You needn't go back for them.
         public bool Gone { get; private set; }
         /// Nobody with a gun: they come at you with something sharp, throw something, or run.
-        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard) or Handler or Stoker or Partner;
+        bool Staff => look is Knifer or Clerk or (>= Inspector and < Guard) or Handler or Stoker or Partner or Surgeon;
+        /// Something out of a bottle, and not out of a gun.
+        bool Chemist => look is Medic or Gasser or Consultant;
+        /// How much of them there is left, 0..1.
+        public float Share => Mathf.Clamp01(health / Ways[look].health);
         /// Bird shot, from close up.
         bool Pelting => (Neighbour && look != Cook) || look == Deckhand;
         /// Has had a needle in you, and your heart won't be right until they're dead.
@@ -220,7 +230,7 @@ namespace PumpDump
             hunter.warning = new GameObject("Warning").AddComponent<Light>();
             hunter.warning.transform.SetParent(go.transform, false);
             hunter.warning.transform.localPosition = hunter.muzzleAt + Vector3.forward * 6;
-            hunter.warning.color = look == Medic ? Dart : new Color(1, 0.45f, 0.12f);
+            hunter.warning.color = hunter.Chemist ? Dart : new Color(1, 0.45f, 0.12f);
             hunter.warning.range = 260;
             hunter.post = post;
             // Neighbours look out over the road, everyone else back the way you come.
@@ -234,7 +244,7 @@ namespace PumpDump
             hunter.strafe = index % 2 == 0 ? 1 : -1;
             hunter.respawns = respawns;
             hunter.path = new NavMeshPath();
-            hunter.shout = look switch { Association => Official, Docker or Fisherman or Handler => Shift, Sailor or Deckhand or Stoker => Afloat, Medic => Medical, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, Partner => null, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
+            hunter.shout = look switch { Association => Official, Docker or Fisherman or Handler => Shift, Sailor or Deckhand or Stoker => Afloat, Medic => Medical, >= Sister and <= Consultant => Nursing, Constable or Riot => Police, Inspector => Fares, Guard => Secure, Auditor => Audited, Manager => Managed, Partner => null, >= FirstCommuter => Passing, Clerk => Sorry, Knifer => Loyal, _ => null };
             hunter.Stand();
             return hunter;
         }
@@ -767,7 +777,7 @@ namespace PumpDump
             cooldown = StabAgain * (0.8f + 0.5f * quirk);
             body.kick = -1.6f; // the whole of them goes with it
             Sfx.At("Swish", Middle);
-            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(charge > 0 ? Butt : StabDamage, look switch { Inspector => "FARE DODGING", Knifer => "STABBED, AGAIN", Cook => "TESTED WITH A FORK", Handler => "HANDLED WITHOUT CARE", _ => "CLUBBED" });
+            if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(charge > 0 ? Butt : StabDamage, look switch { Inspector => "FARE DODGING", Knifer => "STABBED, AGAIN", Cook => "TESTED WITH A FORK", Handler => "HANDLED WITHOUT CARE", Surgeon => "ELECTIVE SURGERY", Consultant => "A SECOND OPINION", _ => "CLUBBED" });
             if (charge > 0) Calm();
         }
 
@@ -808,7 +818,7 @@ namespace PumpDump
 
         void Fire(Player player)
         {
-            if (look is Constable or Guard or Auditor)
+            if (look is Constable or Guard or Auditor or Sister or Consultant)
             {
                 (burst, burstIn) = (Burst, 0);
                 return;
@@ -826,6 +836,14 @@ namespace PumpDump
             if (!foe) aim = Here(aim);
             var way = ((aim - muzzle).normalized + Random.insideUnitSphere * wild).normalized;
             if (there != null) (way, muzzle) = (there(muzzle + way) - there(muzzle), there(muzzle));
+            if (look == Gasser)
+            {
+                Slug.Throw(muzzle, low + Vector3.up * 8 + going * 0.3f, this, true);
+                body.kick = 1;
+                Fx.I.Smoke(muzzle, 14);
+                Sfx.At("Launch", muzzle, 0.6f);
+                return;
+            }
             if (look == Clerk)
             {
                 var hand = state.position + Quaternion.Euler(0, yaw * Mathf.Rad2Deg, 0) * new Vector3(8, 66, 14);
@@ -834,7 +852,7 @@ namespace PumpDump
                 Sfx.At("Swish", hand);
                 return;
             }
-            if (look == Medic)
+            if (look is Medic or Consultant)
             {
                 Slug.Fire(muzzle, way, DartDamage, 4, this, this);
                 body.kick = 0.4f;
@@ -874,7 +892,7 @@ namespace PumpDump
             body.Flash(flash * 0.8f);
             body.Seen = Alive && !Harmless && Game.I.Hearing;
             if (Staff || !muzzleGlow) return;
-            muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), look == Medic ? Dart * 9 : new Color(9, 4, 1.2f), glow * glow));
+            muzzleGlow.SetColor("_EmissionColor", Color.Lerp(new Color(0.25f, 0.08f, 0.03f), Chemist ? Dart * 9 : new Color(9, 4, 1.2f), glow * glow));
             warning.enabled = glow > 0;
             warning.intensity = Fx.Bright(0.5f * glow);
         }
@@ -885,7 +903,12 @@ namespace PumpDump
     {
         public const float Speed = 1300, Damage = 15, Radius = 7;
 
+        /// The biggest magnet in the country, while it's on: whatever's shot in there goes round to it.
+        public static Vector3? Drawn;
+        const float Bends = 4.5f, Pulls = 1500;
+
         float damage, drop;
+        bool ether;
         Hunter surgeon, shooter;
 
         Vector3 velocity;
@@ -915,14 +938,15 @@ namespace PumpDump
         }
 
         /// Something lit off the nearest table, in an arc. Slow, and it goes where you were.
-        public static void Throw(Vector3 from, Vector3 to, Hunter by)
+        public static void Throw(Vector3 from, Vector3 to, Hunter by, bool ether = false)
         {
             const float gravity = 900, speed = 800, heat = 12;
             var time = Mathf.Clamp(Vector3.Distance(from, to) / speed, 0.5f, 1.6f);
             var arc = Hunter.Arc(from, to, time, gravity);
             var jar = Fire(from, arc / Speed, heat, 4, null, by);
             jar.drop = gravity;
-            jar.look.SetColor("_BaseColor", new Color(3, 1.5f, 0.5f));
+            jar.ether = ether;
+            jar.look.SetColor("_BaseColor", ether ? Hunter.Dart * 2 : new Color(3, 1.5f, 0.5f));
             jar.transform.localScale *= 1.4f;
         }
 
@@ -930,6 +954,13 @@ namespace PumpDump
         void Smash(Vector3 at)
         {
             if (drop == 0) return;
+            if (ether)
+            {
+                Ether.Put(at);
+                Sfx.At("Fizz", at);
+                Sfx.At("Clank", at, 0.5f);
+                return;
+            }
             Fx.I.Flash(at, new Color(1, 0.5f, 0.15f), 320, 0.25f, 1.4f);
             for (var i = 0; i < 5; i++) Fx.I.Smoke(at + Random.insideUnitSphere * 18, 16);
             Sfx.At("Clank", at, 0.7f);
@@ -940,6 +971,7 @@ namespace PumpDump
             var dt = Time.fixedDeltaTime;
             var player = Game.I.Player;
             velocity += Vector3.down * drop * dt;
+            if (Drawn is { } magnet && drop == 0) velocity = Vector3.RotateTowards(velocity, magnet - transform.position, Bends * dt * Mathf.Clamp01(1 - Vector3.Distance(magnet, transform.position) / Pulls), 0);
             var travel = velocity * dt;
             var from = transform.position;
             if (Portal.Carry(ref from, ref velocity, dt))
@@ -956,7 +988,7 @@ namespace PumpDump
                 var along = Mathf.Clamp01(Vector3.Dot(at - low, high - low) / (high - low).sqrMagnitude);
                 if (Vector3.Distance(at, Vector3.Lerp(low, high, along)) >= 16 + Radius || player.State.dash != null) continue;
                 if (surgeon) surgeon.Operate();
-                Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : drop > 0 ? "CANDLE" : "GUNSHOT");
+                Game.I.HurtPlayer(damage, surgeon ? "SURGICAL COMPLICATIONS" : ether ? "ANAESTHETIC" : drop > 0 ? "CANDLE" : "GUNSHOT");
                 Smash(at);
                 Destroy(gameObject);
                 return;

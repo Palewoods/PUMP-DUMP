@@ -70,7 +70,7 @@ namespace PumpDump
     /// won't stop them. Training is a test yard: hunters come back, and there's no exit.
     public static partial class Levels
     {
-        public const int Training = 0, Forest = 1;
+        public const int Training = 0, Forest = 1, Hospital = 7;
         /// The middle of the altar's foot.
         public static readonly Vector3 Altar = V(0, 0, 150);
         /// The steering wheel's foot, as the levels are drawn (-Z ahead).
@@ -98,6 +98,7 @@ namespace PumpDump
             Passage.Level(),
             City(),
             MorrowsTower(),
+            Infirmary.Level(),
         }, Manned);
 
         /// With everybody who's lying in wait added on the end.

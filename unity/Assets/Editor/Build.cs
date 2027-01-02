@@ -218,6 +218,7 @@ namespace PumpDump.EditorTools
                     {
                         "glow_lamp" => Glowing($"{name}_glow_lamp", name, new Color(4.2f, 3, 1.6f)),
                         "glow_window" => Glowing($"{name}_glow_window", name, new Color(1.9f, 1.35f, 0.75f)),
+                        "glow_cold" => Glowing($"{name}_glow_cold", name, new Color(2.1f, 2.4f, 2.5f)),
                         "glow_eye" => Glowing($"{name}_glow_eye", name, new Color(3, 2.4f, 0.8f)),
                         "glow_muzzle" => Glowing($"{name}_glow_muzzle", name, new Color(1.5f, 0.5f, 0.1f)),
                         _ => Glowing($"{name}_glow_fire", name, new Color(4.5f, 1.8f, 0.5f)),
@@ -290,7 +291,7 @@ namespace PumpDump.EditorTools
             kit.look = AssetDatabase.LoadAssetAtPath<VolumeProfile>(Data + "Look.asset");
             kit.sounds = All<AudioClip>("Assets/Audio", "*.wav");
             kit.music = All<AudioClip>("Assets/Music", "*.ogg");
-            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH"), Model("DevoutA"), Model("DevoutB"), Model("Sailor"), Model("Deckhand"), Model("Medic"), Model("Constable"), Model("Riot"), Model("Inspector"), Model("CommuterA"), Model("CommuterB"), Model("Guard"), Model("Auditor"), Model("Manager"), Model("Handler"), Model("Stoker"), Model("Nick") };
+            kit.hunters = new[] { Model("HunterA"), Model("HunterB"), Model("HunterC"), Model("HunterD"), Model("HunterE"), Model("HunterF"), Model("HunterG"), Model("HunterH"), Model("DevoutA"), Model("DevoutB"), Model("Sailor"), Model("Deckhand"), Model("Medic"), Model("Constable"), Model("Riot"), Model("Inspector"), Model("CommuterA"), Model("CommuterB"), Model("Guard"), Model("Auditor"), Model("Manager"), Model("Handler"), Model("Stoker"), Model("Nick"), Model("Sister"), Model("Surgeon"), Model("Porter"), Model("Gasser"), Model("Doctor") };
             kit.morrow = Model("Morrow");
             kit.thrasher = Model("Thrasher");
             kit.zombie = Model("Zombie");
@@ -298,7 +299,7 @@ namespace PumpDump.EditorTools
             kit.gibs = Model("Gibs");
             kit.rocket = Model("RocketShot");
             kit.bits = Model("Bits");
-            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "HunterE", "HunterF", "HunterG", "HunterH", "DevoutA", "DevoutB", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "Inspector", "CommuterA", "CommuterB", "Guard", "Auditor", "Manager", "Handler", "Stoker", "Nick", "Thrasher", "Morrow", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
+            var people = new[] { "HunterA", "HunterB", "HunterC", "HunterD", "HunterE", "HunterF", "HunterG", "HunterH", "DevoutA", "DevoutB", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "Inspector", "CommuterA", "CommuterB", "Guard", "Auditor", "Manager", "Handler", "Stoker", "Nick", "Sister", "Surgeon", "Porter", "Gasser", "Doctor", "Thrasher", "Morrow", "Zombie", "Dummy", "Gibs", "RocketShot", "Bits" };
             // A model with poses written beside it is one you hold.
             kit.held = All<TextAsset>("Assets/Models", "*.json").Select(poses => new Kit.HeldAsset { name = poses.name, model = Model(poses.name), poses = poses }).ToArray();
             kit.props = All<GameObject>("Assets/Models", "*.fbx").Where(m => !people.Contains(m.name) && !kit.held.Any(h => h.name == m.name)).ToArray();
@@ -307,7 +308,7 @@ namespace PumpDump.EditorTools
             {
                 Surface("Asphalt", 0.3f), Surface("Ballast", 0.12f), Surface("Brick", 0.22f), Surface("Concrete", 0.2f), Surface("Corrugated", 0.38f, 0.2f), Surface("Grating", 0.5f, 0.7f), Surface("Hazard", 0.4f, 0.2f), Surface("Grass", 0.06f), Surface("Dirt", 0.08f),
                 Surface("Hull", 0.5f, 0.15f), Surface("Deck", 0.42f, 0.1f), Surface("Cabin", 0.45f), Surface("Tiles", 0.62f), Surface("Marble", 0.75f), Surface("Slabs", 0.55f), Surface("Carpet", 0.06f),
-                Surface("Wall", 0.2f), Surface("Ceiling", 0.1f), Surface("Veneer", 0.45f), Surface("Weave", 0.06f), Surface("White", 0.4f),
+                Surface("Wall", 0.2f), Surface("Ceiling", 0.1f), Surface("Veneer", 0.45f), Surface("Weave", 0.06f), Surface("White", 0.4f), Surface("Lino", 0.55f), Surface("Mint", 0.65f), Surface("Plaster", 0.15f),
                 Surface("Paving", 0.28f), Surface("Planks", 0.22f), Surface("Plates", 0.5f, 0.65f), Surface("Roof", 0.25f),
                 Surface("Door", 0.35f), Surface("Shutter", 0.45f, 0.5f), Surface("WindowDark", 0.85f, 0.4f),
                 Flat("WindowLit", "WindowLit", colour: new Color(1.7f, 1.35f, 0.9f), solid: true), Surface("Billboard", 0.3f),
@@ -334,7 +335,9 @@ namespace PumpDump.EditorTools
             kit.pulse = Flat("Pulse", "Pulse");
             kit.beacon = Flat("Beacon", "Beam", true);
             kit.seen = Look("Seen", "PumpDump/Seen");
-            kit.splat = Mark("Splat", 0.35f);
+            kit.splat = Mark("Splat", 0.1f);
+            kit.splat.SetFloat("_SpecularHighlights", 0); // in a well-lit room the shine on it was pink
+            kit.splat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
             kit.hole = Mark("Hole", 0.2f);
             kit.sky = Look("Sky", "PumpDump/Sky");
             kit.sea = Look("Sea", "PumpDump/Sea");

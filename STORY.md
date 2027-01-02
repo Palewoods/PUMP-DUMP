@@ -129,9 +129,10 @@ The demo was six places. The full game has the same six, each of them because of
 | Yard | To stop that ship | The gangway's guarded, so get yourself shipped: the tracks, the crane, a crate | You're loaded as cargo |
 | Ship | Tom's aboard | Start at the bottom of the hold and fight up | He's taken the lifeboat. Turn her round and ram the city |
 | City | He's in the tower, and it's sealed | Find another way in: Lester knows the old metro | Up, from underneath it |
-| Tower | To finish it | As it is | The helicopter |
+| Tower | To finish it | As it is | The helicopter, and the roof next door |
+| Hospital | Somebody found you under it | Get your guns back, find where hearts are sent, and be sent there | An ambulance that knows where Tom is |
 
-Built so far: the Forest, the Suburbs, the Yard, the Ship and the City. The other chapters below are still as the demo has them.
+Built so far: all of them. The Tower is still as the demo has it.
 
 ## Level 1: The Forest
 
@@ -280,7 +281,7 @@ burning shot that sets people alight.
 ## Level 6: Morrow's Tower
 
 Head office. Seven floors, and a lift from each to the next, with the company jingle on an organ and Tom Morrow on the speaker.
-Every department has its own way of doing things. This is where the demo ends.
+Every department has its own way of doing things. This is where the demo ends, and the full game doesn't.
 
 1. **Reception.** The metal detector finds your heart. Everybody shoots, and the marble comes off the pillars.
 2. **The office.** White corridors that aren't where you left them. Every door leads somewhere, only one leads on, and the
@@ -301,9 +302,42 @@ round his neck. He quotes the brochure, runs in eco mode, and when he gets low h
 **The end of the demo.** Tom Morrow leaves by helicopter. You jump, and catch a skid. He stamps on your fingers. "I'll see you
 tomorrow." You go through the roof next door, and it goes dark.
 
+## Level 7: Morrow General
+
+The firm's clean, public face, in the middle of a lovely morning. Glazed tiles, sun through the glass, and skeletons in
+Admissions who've been very good about waiting. It's the first place in the game where anybody's nice to you.
+
+**How you get there**, out of your own eyes, with nothing to do but watch until there is:
+
+1. **The rubble.** One good leg, one hand holding yourself together and the other on whatever's still standing. You get as far as
+   the road.
+2. **Headlamps.** "Is he alive?" "No. Bring him anyway." "Easy now, love. We've got you."
+3. **The corridor**, on your back.
+4. **A nice room.** Sun, flowers, balloons that say GET UP. Dr. Will Seymour says you've had a fall and you're quite safe. The
+   flowers are from Mr. Morrow. He only asks for one thing, and it's about the size of a fist.
+5. **The theatre.** They take your heart out. You take hold of it too, and you pull.
+
+**What you're after.** They've got your guns, so first it's Patients' Property with a knife. Then: they were going to send your
+heart to Tom, so somebody here knows where he is. Hearts leave from the basement, and its gate wants the consultant's eye.
+
+**How it goes round.** The wards are up on a gallery over the great hall. Dr. Seymour is on the Long Ward, in bed nine, with the
+sheet over his head. Once you've got his eye they lock the ward, so you leave the way the sheets do: down the chute, through the
+laundry and the cold room, and along under the hall to Dispatch. Your box is there already, with a label: *T. Morrow, by hand, keep
+beating*. There's no address. The ambulance knows the way.
+
+**The turn.** You've opened the box, and Tom finds out you weren't a donation. He shuts the doors, and the roof, and has somebody
+turn the sun off. The hall you crossed in daylight is red and full when you come back up into it. The doors are steel; and up in
+Imaging there's the biggest magnet in the country, with a sign asking staff to leave the shutters alone. You switch it on and
+stay alive while it winds up. Bullets bend towards it. So do trolleys. Then the front doors come off.
+
+**The way out** is the ambulance, in the back, as the parcel. "Is it still beating?" "You can hear it from here."
+
+**Who works there.** The ward sister, with a machine pistol out of her apron and her watch pinned to it; the surgeon, who runs; porters, who'll shoot you or shift you; the
+gas man, whose glass bulbs leave a cloud your heart can't keep going in; the medic from the ship; and the consultant.
+
 ## After that (ideas, pick any)
 
-- **The Hospital.** Morrow's clean, public face. Upstairs is spotless, downstairs isn't.
+- **Wherever the ambulance goes.** Tom Morrow's there, waiting for a heart. Nobody's said where it is.
 - **Disposals.** Where the ones that didn't wake up go. The "dump".
 - **Tom Morrow's last meeting.** They've had the procedure done on themself, by people who were in a hurry.
 

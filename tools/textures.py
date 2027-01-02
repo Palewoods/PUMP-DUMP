@@ -331,6 +331,7 @@ def office():
     big, mid = field(3, 3, 2, 5), field(14, 14, 3, 4)
     runs = field(2, 40, 4, 4)
     flat = lambda colour, light: np.asarray(colour) * light[..., None]
+    lines = lambda cells_, seed, thin: np.clip(1 - np.abs(field(cells_, cells_, seed, 5) - 0.5) * thin, 0, 1)
 
     # Woodchip under twelve coats of cream, and fifty years of everybody's cigarettes.
     chips = step(0.6, 0.72, field(110, 110, 101, 2))
@@ -370,6 +371,38 @@ def office():
     rgb = flat((0.8, 0.8, 0.77), 0.95 + 0.05 * (big - 0.5) + 0.03 * (grit - 0.5))
     rgb = lay(rgb, (0.55, 0.55, 0.52), 0.6 * (1 - step(0.15, 0.5, edge)))
     believable("White", rgb, 0.6 * step(0.15, 0.5, edge))
+
+    # A hospital's floor: squares of green and cream lino, polished every night down the middle by somebody who hates it.
+    edge, one, two = cells(u, v, 32, 32, 0, 110)
+    turn = (np.floor(u / 32) + np.floor(v / 32)) % 2 > 0
+    swirl = step(0.52, 0.7, field(40, 22, 111, 3))
+    rgb = np.where(turn[..., None], np.array((0.74, 0.73, 0.66)), np.array((0.38, 0.45, 0.41))) * (0.86 + 0.14 * one + 0.1 * (mid - 0.5))[..., None]
+    rgb = lay(rgb, np.where(turn[..., None], np.array((0.6, 0.6, 0.53)), np.array((0.48, 0.55, 0.5))), 0.5 * swirl)
+    scuff = lines(8, 112, 60) * step(0.5, 0.66, field(6, 6, 113))
+    rgb = lay(rgb, (0.13, 0.13, 0.11), np.maximum(0.6 * (1 - step(0.2, 0.7, edge)), 0.45 * scuff))
+    rgb = lay(rgb, (0.24, 0.2, 0.12), 0.35 * step(0.62, 0.78, big))
+    believable("Lino", rgb, 1.2 * step(0.1, 0.7, edge) + 0.3 * one)
+
+    # And its walls, as high as anything might splash: glazed tiles, mint, each fired on a different day.
+    edge, one, two = cells(u, v, 32, 16, 16, 114)
+    joint = 1 - step(0.2, 0.6, edge)
+    craze = lines(10, 115, 70) * step(0.52, 0.64, field(5, 5, 116))
+    lost = (two > 0.975) & (one > 0.3)
+    rgb = flat((0.49, 0.61, 0.55), 0.84 + 0.22 * one + 0.1 * (mid - 0.5))
+    rgb = lay(rgb, (0.7, 0.77, 0.72), 0.35 * step(0.6, 0.95, one) * step(0.3, 0.7, edge / 4))
+    rgb = lay(rgb, (0.16, 0.22, 0.17), np.maximum(0.45 * craze, 0.8 * joint))
+    rgb = lay(rgb, (0.35, 0.25, 0.14), 0.4 * step(0.6, 0.82, runs) * step(0.45, 0.68, big))
+    rgb = lay(rgb, flat((0.6, 0.57, 0.5), 0.6 + 0.5 * grit), 1.0 * lost)
+    believable("Mint", rgb, 3 * (1 - joint) * (1 - lost) + 0.8 * one - 0.7 * craze + lost * grit)
+
+    # Above that, plaster: cream, rolled on over the last colour, which was cream.
+    rgb = flat((0.84, 0.82, 0.76), 0.94 + 0.1 * (mid - 0.5) + 0.12 * (big - 0.5))
+    crack = lines(7, 117, 90) * step(0.56, 0.68, field(4, 4, 118))
+    bare = step(0.7, 0.73, 0.55 * big + 0.45 * mid)
+    rgb = lay(rgb, (0.56, 0.5, 0.38), 0.2 * step(0.58, 0.85, runs) * step(0.45, 0.7, big))
+    rgb = lay(rgb, (0.4, 0.5, 0.43), 0.85 * bare)
+    rgb = lay(rgb, (0.2, 0.18, 0.14), 0.7 * crack)
+    believable("Plaster", rgb, 1.2 * (1 - bare) - 1.6 * crack + 0.5 * grit)
 
 
 def cut_outs():

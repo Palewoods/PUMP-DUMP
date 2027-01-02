@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace PumpDump
 {
     /// What a plain surface is made of. Each has a texture of the same name.
-    public enum Surface { Asphalt, Ballast, Brick, Cabin, Carpet, Ceiling, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Marble, Paving, Planks, Plates, Roof, Slabs, Tiles, Veneer, Wall, Weave, White, Count }
+    public enum Surface { Asphalt, Ballast, Brick, Cabin, Carpet, Ceiling, Concrete, Corrugated, Deck, Dirt, Grass, Grating, Hazard, Hull, Lino, Marble, Mint, Paving, Planks, Plaster, Plates, Roof, Slabs, Tiles, Veneer, Wall, Weave, White, Count }
 
     /// Puts a level together: boxes to collide with, and either painted sides for them or a model in
     /// their place. All the plain surfaces of a kind end up in one mesh.

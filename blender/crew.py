@@ -156,13 +156,13 @@ def two_hands(name, arms, back, beyond, fore, hold, living):
     return hands + Hand((0, -1.0 if hold else -0.8, fore), (0, 0, -1), (-0.55, -0.85, 0), (0.85, -0.55, 0), (1.05, 1.05), back(arms[-1][2]), beyond(-1), sweep=(155, 160, 160, 155), start=42, thumb=(-60, -128), thumb_rise=0.4, scale=0.94).build(name + " left", **living)
 
 
-def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=None, cloth=None, neck=None, shield=None, belt=(), fore=None, sleeve=0.93, soft=False, lapels_=True, over=None, shoes=None, sight=1.55, marks=None):
+def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=None, cloth=None, neck=None, shield=None, belt=(), fore=None, sleeve=0.93, soft=False, lapels_=True, over=None, shoes=None, sight=1.55, marks=None, skin="living", her=False):
     """`coat`: what the jacket is made of. `hem`: how low it comes. `hold`: (where the grip is, which way it points), or None
     to have it at the shoulder with an eye behind it. `shield`: (what makes it, where its handle is): then the gun's a pistol,
     in one hand. `hat`, `cloth`, `neck`: what goes on the head, the legs and round the neck, if it's not what the crew wear.
     `belt`: what hangs on one. `fore`: how far along the gun the left hand is. `sleeve`: how far down the forearm they come;
     the rest is bare. `soft`: a small turned-down collar and an open neck. `over`: makes what's worn on top of it all.
-    `shoes`: in place of boots. `sight`: how high over the barrel. `marks`: what's printed on it. A `hem` below the knee goes where the knees push it."""
+    `shoes`: in place of boots. `sight`: how high over the barrel. `marks`: what's printed on it. `skin`: what's on their hands. `her`: a woman's build, and legs in stockings. A `hem` below the knee goes where the knees push it."""
     body.use(shape)
     put, arms = shape.torso, {}
     parts, end = gun()
@@ -188,7 +188,7 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
         print("ARM", s, "reach", round((wrist - shoulder).length, 1), "of 22")
     print("MUZZLE", name, tuple(round(c, 1) for c in origin + along * end))
     beyond = lambda s: back(arms[s][2].lerp(arms[s][1], 1.25))
-    living = dict(sleeve=None, rotten=False, skin="living")
+    living = dict(sleeve=None, rotten=False, skin=skin)
     if shield:
         at = V(*shield[1])
         carried = [moved(o, by=at) for o in shield[0]()] + Hand(at, (0, -1, 0), (-1, 0, -0.35), (0, 0, 1), (0.72, 0.72), arms[-1][2], arms[-1][2].lerp(arms[-1][1], 1.25), sweep=(205, 210, 212, 205), start=50, thumb=(-55, -140), thumb_rise=0.9, scale=0.94).build(name + " left", **living)
@@ -206,6 +206,8 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
     # What it all hangs on, then the jacket: closed up the front.
     vest, doctor = coat == "oilskin", coat == "whitecoat"
     chest = trunk(belly)
+    if her:
+        chest.add(body.body_egg((2.5, 50.2, 2.6), (2.5, 2.6, 2.5)), 1.0, True).cut(body.body_egg((8.6, 44.6, 0), (2.4, 4.2, 6)), 1.6, True)
     under = chest.mesh(LO, HI, 0.34, "living", grow=0.3)
     limbs, sleeves = Lump(), Lump()
     for shoulder, elbow, wrist in arms.values():
@@ -229,10 +231,12 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
 
     legs = Lump().add(egg(put((0, 37.5, -0.4)), (6.2, 4.5, 4.4)))
     for s in (-1, 1):
-        legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 2.3), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 2.3, 1.9), 0.6)
+        legs.add(cone(put((s * 3.6, 35, 0)), put((s * 4.6, 20, 0.7)), 3.2, 1.9 if her else 2.3), 0.6).add(cone(put((s * 4.6, 20, 0.7)), put((s * 4.75, 3, -0.7)), 1.7 if her else 2.3, 1.05 if her else 1.9), 0.6)
+        if her:
+            legs.add(egg(put((s * 4.7, 14.5, -0.5)), (1.75, 4.2, 1.9)), 0.8)
     cloth = cloth or ("oilskin" if vest else "scrubs" if doctor else "denim")
     shins = legs.mesh((-11, 2, -7), (11, 43, 7), 0.4, cloth)
-    trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, cloth, grow=0.5)
+    trousers = legs.mesh((-11, 1, -7), (11, 45, 7), 0.42, cloth, grow=0.12 if her else 0.5)
     waist = put((0, 41.2, 0)).y
     snip(trousers, lambda p: np.minimum(42 - p[:, 1], p[:, 1] - 2.6))
     drape(trousers, [shins], lambda p: ease(waist - 5, waist - 2, p[:, 1]), 36, 0.07, 2)
@@ -337,9 +341,9 @@ def crew(name, shape, belly, coat, hem, gun, hold, look, stand, spilt=(), hat=No
         worn.append(bare)
     for o in (under, shins, *clear, *([] if sleeve < 0.9 else [bare])):
         bpy.data.objects.remove(o)
-    skin, skull = face(**look)
-    skin += hat(skull) if hat else [] if vest else scrubbed(skull) if doctor else cap(skull) + beard(skull)
-    assemble(name, [*fixed(worn), *feet, *skin, *up_top, *held], shape, [(put(p) if y else V(*p), r, much) for p, y, r, much in spilt] + (marks(put) if marks else []), stand, real=True)
+    head, skull = face(**look)
+    head += hat(skull) if hat else [] if vest else scrubbed(skull) if doctor else cap(skull) + beard(skull)
+    assemble(name, [*fixed(worn), *feet, *head, *up_top, *held], shape, [(put(p) if y else V(*p), r, much) for p, y, r, much in spilt] + (marks(put) if marks else []), stand, real=True)
 
 
 ALL = {

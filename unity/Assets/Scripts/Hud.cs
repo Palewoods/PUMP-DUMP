@@ -57,13 +57,13 @@ namespace PumpDump
         }
 
         /// Somebody who has to be got through, and how much of them's left.
-        static void Bar(string name, float share)
+        static void Bar(string name, float share, float y)
         {
             var middle = Mathf.Round(Paint.Width / 2);
-            Paint.Text(name, middle, 40, "Body", Bone, 0.5f, Dark);
-            Paint.Fill(middle - 131, 54, 262, 7, Dark);
-            Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(share)), 5, Blood);
-            Paint.Fill(middle - 130, 55, Mathf.Round(260 * Mathf.Clamp01(share)), 1, new Color(0.8f, 0.2f, 0.16f));
+            Paint.Text(name, middle, y, "Body", Bone, 0.5f, Dark);
+            Paint.Fill(middle - 131, y + 14, 262, 7, Dark);
+            Paint.Fill(middle - 130, y + 15, Mathf.Round(260 * Mathf.Clamp01(share)), 5, Blood);
+            Paint.Fill(middle - 130, y + 15, Mathf.Round(260 * Mathf.Clamp01(share)), 1, new Color(0.8f, 0.2f, 0.16f));
         }
 
         void OnGUI()
@@ -80,7 +80,11 @@ namespace PumpDump
             if (game.Unarmed)
             {
                 if (game.Dark > 0) Paint.Fill(0, 0, Paint.Width, Paint.Height, new Color(0, 0, 0, game.Dark));
-                if (game.Errand) Said(game);
+                if (game.Errand)
+                {
+                    game.Errand.Draw();
+                    Said(game);
+                }
                 return;
             }
             if (game.Player.Rush > 0.02f) Paint.Cover("Streaks", game.Player.Rush * 0.7f);
@@ -259,7 +263,7 @@ namespace PumpDump
             if (game.Errand && !game.Ritual) Home(game, Say);
             if (game.Prompt is { } prompt) Say(prompt, 20, new Color(1, 0.72f, 0.3f));
             if (game.Asking is { } shut && shut) Say(shut.Live ? shut.plan.hint : shut.plan.dead, 34, Bone);
-            if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : null) is { } bar) Bar(bar.name, bar.share);
+            if ((game.Tower ? game.Tower.Now.Bar : game.Customer ? game.Customer.Bar : game.Errand ? game.Errand.Bar : null) is { } bar) Bar(bar.name, bar.share, game.Errand ? 50 : 40); // under what you're told to do
             if (game.Hearing && game.Clock - game.HeardAt < IntroTime) Say("YOU CAN HEAR THEIR HEARTS", game.Tower && game.Tower.Now.Bar != null ? 66 : 52, new Color(0.95f, 0.2f, 0.16f));
             if (game.Heart.sinceTended < FoundTime)
             {

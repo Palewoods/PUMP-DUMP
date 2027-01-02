@@ -10,7 +10,7 @@ namespace PumpDump
         /// Any faster than this and the guitars get filthy.
         const int Racing = 100;
         /// By level. Training has the first one to itself.
-        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops", "Foundry" };
+        public static readonly string[] Sets = { "Foundry", "Forest", "Suburbs", "Yard", "Ship", "Rooftops", "Foundry", "Foundry" };
 
         AudioSource calm, fight;
         AudioLowPassFilter calmWall, fightWall;

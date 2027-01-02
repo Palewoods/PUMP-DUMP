@@ -93,7 +93,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 6)] int index)
+        public void Every_level_has_a_calm_and_a_fight_tune_that_stay_in_step([NUnit.Framework.Range(0, 7)] int index)
         {
             AudioClip Find(string part) => System.Array.Find(Kit.I.music, m => m.name == Music.Sets[index] + part);
             Assert.IsNotNull(System.Array.Find(Kit.I.sounds, s => s.name == Levels.All[index].air));
@@ -103,7 +103,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 6)] int index)
+        public void Everyone_stands_on_something_with_room_round_them([NUnit.Framework.Range(0, 7)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -138,7 +138,7 @@ namespace PumpDump
 
         /// They come for you on foot, and the way out can be walked to. The roofs are the exception: up there you jump.
         [Test]
-        public void Everybody_can_walk_to_you_and_you_to_the_way_out([Values(0, 1, 2, 3, 4)] int index)
+        public void Everybody_can_walk_to_you_and_you_to_the_way_out([Values(0, 1, 2, 3, 4, 7)] int index)
         {
             Build(index);
             var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -165,7 +165,7 @@ namespace PumpDump
             if (level.exit is { } exit) Walk(level.spawn, exit, "you");
             foreach (var (gun, at) in level.guns) Walk(level.spawn, at, $"you, to the {gun},");
             foreach (var (odd, at) in level.secrets) Walk(level.spawn, at, $"you, to the hidden {odd},");
-            foreach (var at in level.hearts) Walk(level.spawn, at, "you, to the heart,");
+            foreach (var at in level.hearts) if (index != Levels.Hospital || at.y < 300) Walk(level.spawn, at, "you, to the heart,"); // over the front doors you jump
             foreach (var plan in level.locks) Walk(level.spawn, plan.at, $"you, to {plan.Name},");
             Assert.IsEmpty(lost);
         }
@@ -184,7 +184,7 @@ namespace PumpDump
 
         /// Come back at any of them and you've something to stand on and a way on from it.
         [Test]
-        public void Every_checkpoint_is_somewhere_you_can_carry_on_from([Values(1, 2, 3, 4, 5, 6)] int index)
+        public void Every_checkpoint_is_somewhere_you_can_carry_on_from([Values(1, 2, 3, 4, 5, 6, 7)] int index)
         {
             Build(index);
             Routes.Lay(root.transform);
@@ -381,13 +381,13 @@ namespace PumpDump
         }
 
         [Test]
-        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 24)] int who)
+        public void Everybody_can_bend_and_stands_six_feet_tall([NUnit.Framework.Range(0, 30)] int who)
         {
-            root = Object.Instantiate(who < 23 ? Kit.I.hunters[who] : who == 23 ? Kit.I.morrow : Kit.I.zombie);
+            root = Object.Instantiate(who < Kit.I.hunters.Length ? Kit.I.hunters[who] : who == Kit.I.hunters.Length ? Kit.I.morrow : Kit.I.zombie);
             var skin = root.GetComponentInChildren<SkinnedMeshRenderer>();
             Assert.IsTrue(skin, "no skin");
             foreach (var bone in new[] { "Hips", "Chest", "Head", "ThighL", "FootR" }) Assert.IsTrue(System.Array.Exists(skin.bones, b => b.name == bone), bone);
-            Assert.IsTrue(who is 5 or >= 15 and < 18 or > 20 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
+            Assert.IsTrue(who is 5 or >= 15 and < 18 or >= 21 and < 24 or 25 or > 28 || System.Array.Exists(skin.sharedMaterials, m => m.name.Contains("glow_muzzle")), "nothing glows before a shot");
             // The renderer's own bounds are padded, so measure the mesh.
             var mesh = new Mesh();
             skin.BakeMesh(mesh, true);
@@ -434,7 +434,7 @@ namespace PumpDump
         }
 
         [Test]
-        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 6)] int index)
+        public void The_player_settles_at_every_start([NUnit.Framework.Range(0, 7)] int index)
         {
             Build(index);
             var tuning = ScriptableObject.CreateInstance<MovementTuning>();
@@ -548,6 +548,51 @@ namespace PumpDump
             Assert.IsFalse(Near(shut, level.guns[0].at, 60) || Near(shut, City.Needs[0].at, 60), "round the blinds");
         }
 
+        /// Up to the wards, down the chute and back up into the hall: what's shut, each time, is the other ways of doing it. And
+        /// everything there is to read can be got near.
+        [Test]
+        public void The_hospital_only_goes_round_one_way()
+        {
+            Build(Levels.Hospital);
+            var level = Levels.All[Levels.Hospital];
+            Assert.AreEqual(level.hunters.Length, Hospital.Needs[0].first + Hospital.Needs[0].ambush.Length);
+            Assert.AreEqual(Infirmary.Staff.Count, Hospital.Needs[0].first);
+            var gate = Put(Infirmary.Gate, 0, new(150, 140, 12));
+            var blinds = Hospital.Blinds.Select(b => Put(b.foot, b.yaw, new(b.wide, b.high, 12))).ToArray();
+            System.Func<Vector3, float, bool> Been(Vector3 from, params int[] shut)
+            {
+                for (var i = 0; i < blinds.Length; i++) blinds[i].SetActive(shut.Contains(i));
+                Physics.SyncTransforms();
+                var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+                Holes(new() { from }, new Portal[0], been);
+                return (at, near) => been.Keys.Any(c => Vector3.Distance(new(c.x * Across, c.y * Up, c.z * Across), at) < near);
+            }
+            var laundry = level.stops[6];
+            var near = Been(level.spawn, 3, 4);
+            Assert.IsTrue(near(Hospital.Things, 60) && near(Infirmary.Nine + Vector3.forward * -90, 80), "no way to your things, or to him");
+            Assert.IsFalse(near(laundry, 200) || near(Hospital.Label, 120), "down there without his eye");
+            foreach (var heart in level.hearts) if (heart.y > -60) Assert.IsTrue(near(heart, 60), $"no way to the heart at {heart}");
+            foreach (var clue in Hospital.Reads) if (clue.at.y > 0 && clue.title != "LINEN") Assert.IsTrue(near(clue.at + Vector3.down * 60, 115), clue.title);
+            near = Been(Hospital.Needs[0].at, 2);
+            Assert.IsTrue(near(Infirmary.Chute, 60), "no way to the chute");
+            Assert.IsTrue(near(laundry, 60), "no way down it");
+            Assert.IsTrue(near(Infirmary.Gate + Vector3.back * 60, 60), "no way along to the gate");
+            gate.SetActive(false);
+            near = Been(level.stops[6], 0, 1);
+            Assert.IsTrue(near(Hospital.Label, 120) && near(level.stops[10], 60), "no way to the label, or from it to the scanner");
+            Assert.IsFalse(near(level.exit.Value, 200), "out past the front doors while they're shut");
+        }
+
+        /// Where you stop for breath on the way there, your hand's on something.
+        [Test]
+        public void There_is_something_to_lean_on_in_the_rubble()
+        {
+            Build(Levels.Hospital);
+            foreach (var name in new[] { "Dangling", "Ambulance", "Gurney", "Seymour", "SisterPush", "Taking", "FoundHeart" }) Assert.IsNotNull(Kit.I.Prop(name));
+            var post = Admission.Post;
+            Assert.IsTrue(root.GetComponentsInChildren<Renderer>().Any(r => r.bounds.Contains(post) || Vector3.Distance(r.bounds.ClosestPoint(post), post) < 9), "nothing to hold on to");
+        }
+
         [Test]
         public void A_low_signal_only_misses_you_if_you_slide_or_stand_aside()
         {
@@ -656,7 +701,7 @@ namespace PumpDump
         /// Fills each level the way you could get about it, jumping as high as you can and as far as you like, and looks for
         /// anywhere there's nothing under you, for ever.
         [Test]
-        public void There_is_nowhere_to_fall_out_of_the_world([NUnit.Framework.Range(1, 6)] int index)
+        public void There_is_nowhere_to_fall_out_of_the_world([NUnit.Framework.Range(1, 7)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -683,7 +728,7 @@ namespace PumpDump
 
         /// With a gate shut you can get to what opens it, and jump as you may, to nothing past it.
         [Test]
-        public void A_gate_keeps_you_from_what_is_past_it_and_not_from_its_key([Values(1, 2, 3, 4, 5)] int index)
+        public void A_gate_keeps_you_from_what_is_past_it_and_not_from_its_key([Values(1, 2, 3, 4, 5, 7)] int index)
         {
             Build(index);
             var level = Levels.All[index];
@@ -708,7 +753,7 @@ namespace PumpDump
                 var places = been.Keys.Select(c => new Vector3(c.x * Across, c.y * Up, c.z * Across)).ToArray();
                 if (!places.Any(p => Vector3.Distance(p, plan.at) < 60)) wrong += $"no way to {plan.Name}\n";
                 // Beside the gate's wall there may be more deck to walk on. What counts is where you'd be going.
-                var goals = level.stops.Append(level.exit.Value).Append(Woods.Road).Append(Freight.Points).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => index == 2 ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : index == 1 ? at == Woods.Road && plan.wide > 0 : index == 3 ? at == Freight.Points && plan.wide > 0 : at.z > plan.gate.z);
+                var goals = level.stops.Append(level.exit.Value).Append(Woods.Road).Append(Freight.Points).Append(Hospital.Label).Concat(level.locks.Skip(i + 1).Select(next => next.at)).Where(at => index == 2 ? at == level.exit || (Mathf.Abs(at.x) < 1500 && at.z > plan.gate.z) : index == 1 ? at == Woods.Road && plan.wide > 0 : index == 3 ? at == Freight.Points && plan.wide > 0 : index == 7 ? at == Hospital.Label : at.z > plan.gate.z);
                 foreach (var at in goals) if (places.Any(p => Vector3.Distance(p, at) < 60)) wrong += $"no need of {plan.Name} to get to {at}\n";
                 gates[i].SetActive(false);
             }
@@ -721,12 +766,13 @@ namespace PumpDump
             foreach (var leaf in leaves) Put(leaf.at, leaf.across ? 0 : 90, new(leaf.wide, leaf.high, 12));
         }
 
-        void Put(Vector3 at, float yaw, Vector3 size)
+        GameObject Put(Vector3 at, float yaw, Vector3 size)
         {
             var shut = new GameObject("Shut") { layer = World.Layer };
             shut.transform.SetParent(root.transform);
             shut.transform.SetPositionAndRotation(at + Vector3.up * size.y / 2, Quaternion.Euler(0, yaw, 0));
             shut.AddComponent<BoxCollider>().size = size;
+            return shut;
         }
 
         /// What you're told about him is true of one house on the close and no other, and it's his.
@@ -878,7 +924,7 @@ namespace PumpDump
 
         /// Somebody to run at you and somebody to shoot, everywhere. All of one or the other is a crowd.
         [Test]
-        public void Every_level_has_some_who_rush_you_and_some_who_keep_away([Values(1, 2, 3, 4, 5)] int index)
+        public void Every_level_has_some_who_rush_you_and_some_who_keep_away([Values(1, 2, 3, 4, 5, 7)] int index)
         {
             var kinds = Levels.All[index].looks.Where(look => look is not (16 or 17)).Select(Hunter.KindOf).ToArray();
             Assert.That(kinds.Count(k => k == Hunter.Kind.Rush) / (float)kinds.Length, Is.InRange(0.1f, 0.7f), "rush");
@@ -1166,7 +1212,7 @@ namespace PumpDump
 
         /// Going where it says, a bit at a time, gets you from every place you come back to to the next one.
         [Test]
-        public void Your_heart_knows_the_way_from_every_checkpoint([Values(1, 2, 3, 4, 5)] int index)
+        public void Your_heart_knows_the_way_from_every_checkpoint([Values(1, 2, 3, 4, 5, 7)] int index)
         {
             Build(index);
             Routes.Lay(root.transform);
@@ -1197,7 +1243,7 @@ namespace PumpDump
 
         /// The game multiplies a glowing part's light by its picture, so black paint there puts it out.
         [Test]
-        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "TerraceA", "ShopMeats", "Marquee", "CarCommuter", "Tower", "TowerDoors", "StreetLamp", "Foremast")] string name)
+        public void Nothing_that_glows_is_painted_black([Values("Torch", "Jars", "Altar", "Lamp", "Clock", "Furnace", "HouseMint", "HouseBlue", "DevoutA", "Zombie", "Sailor", "Deckhand", "Medic", "Constable", "Riot", "TerraceA", "ShopMeats", "Marquee", "CarCommuter", "Tower", "TowerDoors", "StreetLamp", "Foremast", "Monitor", "LightBox", "TheatreLamp", "Ambulance", "Sister", "Porter", "Doctor")] string name)
         {
             var model = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/{name}.fbx");
             var picture = new Texture2D(2, 2);
@@ -1252,7 +1298,8 @@ namespace PumpDump
             Assert.AreEqual(4, Levels.Next(3));
             Assert.AreEqual(5, Levels.Next(4));
             Assert.AreEqual(6, Levels.Next(5));
-            Assert.AreEqual(0, Levels.Next(6));
+            Assert.AreEqual(7, Levels.Next(6));
+            Assert.AreEqual(0, Levels.Next(7));
             Assert.AreEqual(0, Levels.Next(Levels.Training));
         }
 
@@ -1275,7 +1322,7 @@ namespace PumpDump
         {
             foreach (var body in Resources.Load<Kit>("Kit").hunters)
             {
-                if (body.name.StartsWith("Commuter") || body.name is "HunterF" or "Handler" or "Stoker" or "Nick") continue; // no gun
+                if (body.name.StartsWith("Commuter") || body.name is "HunterF" or "Handler" or "Stoker" or "Nick" or "Surgeon") continue; // no gun
                 var skins = body.GetComponentsInChildren<SkinnedMeshRenderer>();
                 var skin = System.Array.FindLast(skins, s => s.name != "Shield");
                 Assert.That(skin.sharedMaterials, Has.Some.Matches<Material>(m => m && m.name.Contains("glow_muzzle")), $"{body.name}: {string.Join(", ", System.Array.ConvertAll(skins, k => $"{k.name} [{string.Join(", ", System.Array.ConvertAll(k.sharedMaterials, m => m ? m.name : "none"))}]"))}");

@@ -129,6 +129,10 @@ namespace PumpDump
         public void Smoke(Vector3 at, float size = 14) =>
             Emit(puffs, at, Vector3.up * 18 + Random.insideUnitSphere * 10, size * 1.4f, 0.6f, new Color(0.6f, 0.55f, 0.53f), Lean);
 
+        /// Something you shouldn't be breathing in.
+        public void Vapour(Vector3 at, float size) =>
+            Emit(puffs, at, Vector3.up * 9 + Random.insideUnitSphere * 14, size, 1.3f, new Color(0.5f, 0.85f, 0.6f, 0.45f), 0);
+
         /// One lick of it.
         public void Fire(Vector3 at, float size, float life) =>
             Emit(flames, at + Vector3.up * size * 0.3f, Vector3.up * 40 + Random.insideUnitSphere * 10, size, life, Color.white, Lean * 0.5f);

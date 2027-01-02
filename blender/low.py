@@ -336,15 +336,15 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
 
 
 # Who you see up close, or for long: triangles, pixels.
-CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), **{"Hunter" + k: (1500, 512) for k in "EFGH"}, "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
-INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGuards", "CarCab")  # you stand in these, with a wall at your elbow
+CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), **{k: (1500, 512) for k in ("Seymour", "Doctor", "Sister", "Surgeon", "Porter", "Gasser", "SisterPush")}, **{"Hunter" + k: (1500, 512) for k in "EFGH"}, "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
+INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGuards", "CarCab", "Ambulance")  # you stand in these, with a wall at your elbow
 
 
 # Lumps of flesh, stone and leaves, with no plain shapes in them to build again: triangles for each piece, or for all.
 STATUES = {
     "Laid": 1800, "Gibs": 120, "Dummy": 400, "Stuck": 550, "Effigy": 1800, "Chairman": 1100, "Boulder": 60, "Menhir": 70,
     "GiantBody": 1400, "GiantFore": 500, "GiantHand": 900, "GiantHead": 1400, "GiantUpper": 500, "Ox": 900, "Walrus": 900, "Pelican": 900,
-    "Heart": {"Heart": 700, "HeartHand": 480}, "Flamingo": 260,
+    "Heart": {"Heart": 700, "HeartHand": 480}, "Flamingo": 260, "InHands": 3200, "Taking": 1000,
 }
 
 
@@ -367,7 +367,8 @@ def statue(name):
         lows.append(low)
     inches = sum(p.area for o in lows for p in o.data.polygons)
     held = name in ("Stuck", "Heart")
-    pixels = 256 if held or name == "Laid" else min(512, max(64, 2 ** round(math.log2(1.9 * math.sqrt(inches)))))
+    close = held or name in ("Laid", "Taking")
+    pixels = 256 if close else min(512, max(64, 2 ** round(math.log2(1.9 * math.sqrt(inches)))))
     for o in highs.values():
         o.name = o.name.split("_high")[0] + "_high"
     picture(name, lows, highs, pixels, reach=max(max(o.dimensions) for o in lows) * 0.025, along=2 if held else 1, below=1.0)
@@ -419,6 +420,38 @@ def found(name, objs):
     game("Found" + name, [gun], None)
 
 
+def right_way_out(mesh):
+    """Turn round whatever piece of it is inside out: it'd be painted black. Blender's own way of doing it can be fooled by a
+    coat, which has an inside of its own."""
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    left = set(bm.faces)
+    while left:
+        piece, edge = [], [left.pop()]
+        while edge:
+            face = edge.pop()
+            piece.append(face)
+            near = {f for e in face.edges for f in e.link_faces} & left
+            left -= near
+            edge += near
+        holds = sum(f.verts[0].co.dot(a.co.cross(b.co)) for f in piece for a, b in zip(f.verts[1:], f.verts[2:]))
+        if holds < 0:
+            print("INSIDE OUT", len(piece))
+            bmesh.ops.reverse_faces(bm, faces=piece)
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def together(lows):
+    """A cap and a mask are part of whoever's wearing them: the game lights up, and sees through walls, one skin of his."""
+    mine = [o for o in lows if o.name.split(".")[0] != "Shield"]
+    body = next(o for o in mine if o.name.split(".")[0] == "Body")
+    if len(mine) > 1:
+        activate(body, [o for o in mine if o != body])
+        bpy.ops.object.join()
+    return [body] + [o for o in lows if o not in mine]
+
+
 def somebody(name):
     """Anyone with bones, from the file their sculpt was saved in."""
     bpy.ops.wm.open_mainfile(filepath=os.path.join(lib.SOURCES, name + ".blend"))
@@ -430,6 +463,7 @@ def somebody(name):
     for high in [o for o in bpy.data.objects if o.type == "MESH" and o.vertex_groups]:  # not what was left lying about in the file
         for m in high.modifiers:
             m.show_viewport = m.show_render = False
+        right_way_out(high.data)
         called = high.name
         high.name += "_high"
         bone = rig.data.bones["Neck"]
@@ -464,6 +498,7 @@ def somebody(name):
             for v in eye:
                 v.co = to + (v.co - middle) * 1.5
     picture(name, lows, highs, pixels, 64 if name in CLOSE else 44, 1.1, below=1.25, face=((-hd.x, hd.z + 2.9, -hd.y), 4.4, (1.0, 1.02, 0.86) if name == "Zombie" else (1, 1, 1)))  # nobody's face is in the dark under their hat
+    lows = together(lows)
     print("LOW", name, sum(len(p.vertices) - 2 for o in lows for p in o.data.polygons), "triangles")
     for o in highs.values():
         o.hide_render = True
@@ -693,6 +728,10 @@ def picture(name, lows, highs, pixels, colours=44, reach=None, along=1, below=0.
         except TypeError:
             pass
     studio(below=below)
+    if name == "Ambulance":  # the last thing you see is the inside of it
+        bulb = bpy.data.objects.new("bulb", bpy.data.lights.new("bulb", "POINT"))
+        bulb.data.energy, bulb.data.shadow_soft_size, bulb.location = 30000, 8, (0, 40, 62)
+        scene.collection.objects.link(bulb)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     nt = mat.node_tree
@@ -736,7 +775,7 @@ def picture(name, lows, highs, pixels, colours=44, reach=None, along=1, below=0.
             px = np.empty(big * big * 4, dtype=np.float32)
             img.pixels.foreach_get(px)
             px = px.reshape(big, big, 4)
-            blank = (mine[..., 3:] < 0.5) | (mine[..., :3].max(-1, keepdims=True) < 0.035)
+            blank = (mine[..., 3:] < 0.5) | ((mine[..., :3].max(-1, keepdims=True) < 0.035) & (name not in INSIDE))  # in there it's only dark
             mine = np.where(blank & (px[..., 3:] > 0.5), np.maximum(px, mine), mine)
         out = np.where((mine[..., 3:] > 0.5) & (out[..., 3:] < 0.5), mine, out)
         low.hide_render = high.hide_render = True
@@ -848,7 +887,7 @@ def take_over():
 
 # How forgiving, and how big a picture. People: seventy at a time, so small.
 SIZES = {"held": (0.14, 256), "prop": (1.0, 128)}
-MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "homes", "yard", "ship", "places", "metro", "tower", "upstairs", "keys", "car", "ritual", "customer")
+MODULES = ("weapons", "variants", "city", "props", "scenery", "suburb", "homes", "yard", "ship", "places", "metro", "tower", "upstairs", "hospital", "keys", "car", "ritual", "customer")
 
 
 def build(name, models):
@@ -881,7 +920,7 @@ def build(name, models):
         highs = detailed(label)
         if kind == "prop":  # so a crate and a house front have pixels about the same size
             pixels = min(512, max(64, 2 ** round(math.log2(1.7 * math.sqrt(sum(p.area for o in meshes for p in o.data.polygons))))))
-            pixels = 1024 if label in INSIDE else pixels
+            pixels = 1024 if label in INSIDE else 256 if label == "HeartBox" else pixels  # you have to be able to read it
             print("PIXELS", label, pixels)
         picture(label, meshes, highs, pixels, reach=max(proud * 1.5, {"held": 0.35, "prop": 2}[kind]), along=2 if kind == "held" else 1)
         for o in highs.values():
@@ -1090,7 +1129,7 @@ def foliage(name):
     done.save()
 
 
-SURFACES = "Asphalt Ballast Brick Cabin Carpet Ceiling Concrete Corrugated Deck Dirt Grass Grating Hull Marble Paving Planks Plates Roof Slabs Tiles Veneer Wall Weave White".split()
+SURFACES = "Asphalt Ballast Brick Cabin Carpet Ceiling Concrete Corrugated Deck Dirt Grass Grating Hull Lino Marble Mint Paving Planks Plaster Plates Roof Slabs Tiles Veneer Wall Weave White".split()
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

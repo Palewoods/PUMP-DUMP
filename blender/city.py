@@ -423,23 +423,29 @@ def star(at, r, mat="signwhite"):
     return parts + [panel(tube([V(x + 0.5, y + b * r, z - a * r) for a, b in m], [(r * 0.1, 0.4)] * 5, "red", up=(1, 0, 0), exact=4), 40)]
 
 
-def police_van():
-    """A Transit of 1965, near enough: 200 long (z), 80 wide and 88 high, its back doors open towards -z, and a rack in it."""
-    parts, body_ = [], "paint_navy"
+def van(body_, band, badge):
+    """A Transit of 1965, near enough: 200 long (z), 80 wide and 88 high, its back doors open towards -z. `badge`: made to go on
+    its right side, and then its left."""
+    parts = []
     for s in (-1, 1):
         parts += [hull([(s * x, y, z) for z, y in ((-96, 14), (-96, 46), (60, 46), (60, 14)) for x in (36, 40)], body_, 1), hull([(s * x, y, z) for z, y in ((-96, 46), (-96, 84), (20, 84), (20, 46)) for x in (35, 39)], body_, 1)]
         parts += [hull([(s * x, y, z) for z, y in ((60, 14), (60, 50), (94, 46), (99, 38), (99, 14)) for x in (20, 39.5)], body_, 2), hull([(s * x, y, z) for z, y in ((20, 80), (20, 84), (34, 84), (56, 52), (51, 52), (32, 79)) for x in (35, 39)], body_, 0.6)]
-        parts += [hull([(s * x, y, z) for z, y in ((22, 47), (22, 80), (33, 80), (52, 50), (52, 47)) for x in (37, 37.8)], "glass", 0), b_(s * 40, s * 41, 40, 47, -94, 92, "paint_cream", 0.2), rod((s * 40, 52, 50), (s * 48, 56, 52), 0.8, "chrome", 6), box((s * 50, 60, 52), (2, 9, 6), "chrome", edge=0.6)]
+        parts += [hull([(s * x, y, z) for z, y in ((22, 47), (22, 80), (33, 80), (52, 50), (52, 47)) for x in (37, 37.8)], "glass", 0), b_(s * 40, s * 41, 40, 47, -94, 92, band, 0.2), rod((s * 40, 52, 50), (s * 48, 56, 52), 0.8, "chrome", 6), box((s * 50, 60, 52), (2, 9, 6), "chrome", edge=0.6)]
         parts += [box((s * 40.6, 44, 4), (1.6, 2, 7), "chrome", edge=0.4), box((s * 40.4, 30, 20), (0.6, 52, 0.7), "black", edge=0)]
         parts += [q for z in (-62, 66) for q in wheel(s * 34, z, s, 15)]
         parts += disc_light(s * 26, 36, 99, 7)
         # The back doors, swung wide.
         parts += [hull([(s * 38 + s * o, y, -96 - d) for o, d in ((0, 0), (3, 0), (10, 36), (13, 35)) for y in (18, 80)], body_, 0.8), hull([(s * 38 + s * o, y, -96 - d) for o, d in ((1.6, 6), (4, 6), (8, 30), (11.4, 30)) for y in (54, 74)], "glass", 0)]
-        parts += star((s * 41, 64, -40), 13) if s > 0 else [moved(o, rot=ry(180)) for o in star((41, 64, 40), 13)]
+        parts += badge((s * 41, 64, -40)) if s > 0 else [moved(o, rot=ry(180)) for o in badge((41, 64, 40))]
     parts += [hull([(x, y, z) for x in (-38, 38) for z, y in ((-96, 82), (-96, 88), (24, 88), (36, 83), (34, 81))], body_, 2), hull([(x, y, z) for x in (-34, 34) for z, y in ((34, 81), (56, 52), (55, 51), (33, 79))], "glass", 0), hull([(x, y, z) for x in (-37, 37) for z, y in ((54, 50), (54, 53), (94, 48), (99, 42), (99, 20), (54, 20))], body_, 2)]
     parts += [b_(-30, 30, 24, 40, 98, 100, "darksteel", 0.5)] + [b_(-28, 28, 26 + 3 * k, 27.4 + 3 * k, 99.6, 101, "chrome", 0) for k in range(5)] + [b_(-40, 40, 12, 18, 99, 105, "chrome", 1), b_(-40, 40, 12, 18, -100, -95, "chrome", 1), b_(-37, 37, 14, 18, -95, 60, "darksteel", 0.4), b_(-35, 35, 18, 84, 14, 17, "darksteel", 0.4)]
     parts += [box((0, 90, 26), (34, 4, 12), "darksteel", edge=0.8)] + [disc((x, 92, 26), (x, 101, 26), [(0, 5), (6, 5), (9, 2.4)], "glow_fire", 14, (0, 0, 1)) for x in (-9, 9)]
-    # Inside: a bench, and a rack with one thing missing from it.
+    return parts
+
+
+def police_van():
+    """With a bench, and a rack with one thing missing from it."""
+    parts = van("paint_navy", "paint_cream", lambda at: star(at, 13))
     parts += [b_(-35, -20, 32, 36, -90, 10, "leather", 1), b_(-34, -21, 18, 32, -88, 8, "darksteel", 0.4), b_(29, 34, 40, 44, -80, 0, "wood", 0.4), b_(29, 34, 64, 68, -80, 0, "wood", 0.4), box((26, 25, -60), (18, 14, 30), "paint_green", edge=0.6), box((26, 25, -26), (18, 14, 30), "paint_green", edge=0.6)]
     says, small = text("COMPANY POLICE", 30, 0.44), text("PROTECTING WHAT'S OURS", 20, 0.4)
     finish(parts, "PoliceVan", 2048, 0.7, 10, (1, 0.4, -0.7), [right(says, (41, 34, -14), 88, CREAM, depth=4, worn=0), left(says, (-41, 34, -14), 88, CREAM, depth=4, worn=0), right(small, (41, 25, -14), 66, CREAM, depth=4, worn=0), left(small, (-41, 25, -14), 66, CREAM, depth=4, worn=0)], 1.1)

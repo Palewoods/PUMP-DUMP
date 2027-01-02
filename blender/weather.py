@@ -180,6 +180,8 @@ REAL = {
     "patent": ("wet", (0.006, 0.006, 0.008)),
     "engraved": ("engraved", (0.4, 0.375, 0.32)), "nickel": ("steel", (0.36, 0.335, 0.285)), "pearl": ("pearl", (0.56, 0.54, 0.475)),
     "plating": ("coated", (0.026, 0.029, 0.035)), "enamelled": ("coated", (0.4, 0.345, 0.225)), "oxblood": ("coated", (0.075, 0.009, 0.008)), "eyeshade": ("wet", (0.012, 0.09, 0.035)), "blazer": ("cloth", (0.013, 0.042, 0.029)), "tweed": ("cloth", (0.1, 0.072, 0.042)),
+    "nurseblue": ("cloth", (0.045, 0.085, 0.16)), "starched": ("cloth", (0.5, 0.5, 0.47)), "gown": ("cloth", (0.03, 0.16, 0.105)), "gownblue": ("cloth", (0.11, 0.2, 0.25)), "glove": ("hide", (0.36, 0.3, 0.2)), "portercoat": ("cloth", (0.135, 0.085, 0.045)),
+    "stocking": ("cloth", (0.17, 0.105, 0.07)), "wellie": ("paint", (0.42, 0.41, 0.37)), "gasblack": ("moulded", (0.015, 0.015, 0.016)), "paint_ward": ("paint", (0.2, 0.32, 0.25)), "cylinder": ("paint", (0.05, 0.09, 0.07)), "plastic": ("paper", (0.62, 0.62, 0.6)),
     "tunic": ("cloth", (0.015, 0.017, 0.026)), "capcloth": ("cloth", (0.014, 0.015, 0.021)), "livery": ("cloth", (0.066, 0.013, 0.016)), "mac": ("cloth", (0.22, 0.165, 0.095)), "headscarf": ("cloth", (0.2, 0.036, 0.03)), "visor": ("wet", (0.03, 0.036, 0.042)), "signwhite": ("paint", (0.4, 0.38, 0.33)),
     "shirt": ("cloth", (0.2, 0.175, 0.13)), "canvas": ("cloth", (0.14, 0.11, 0.07)), "rubber": ("hide", (0.016, 0.015, 0.014)), "black": ("none", (0.004, 0.004, 0.004)),
 }

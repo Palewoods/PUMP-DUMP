@@ -22,6 +22,8 @@ namespace PumpDump
         /// Who comes once you've picked it up: they aren't about until then. `first`: where in the level's people they start.
         public (int look, Vector3 at)[] ambush = { };
         public int first;
+        /// Somebody's still using it: it isn't lying about until they've finished.
+        public bool kept;
         public string Name => piece switch { Piece.Hand => $"{whose}'S HAND", Piece.Eye => $"{whose}'S EYE", _ => whose };
     }
 

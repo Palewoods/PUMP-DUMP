@@ -126,18 +126,18 @@ def sash(put, top, skirt, under, chest, belly):
     return cord
 
 
-def apron(put, top, skirt, under, chest, belly):
+def apron(put, top, skirt, under, chest, belly, mat="sheet", off=0.3):
     """Butcher's canvas from the breastbone to the knee, on a loop round his neck. It was white."""
     rows = []
     for j in range(40):
         y = lerp(54.2, 19.5, j / 39)
         if y > 42:
             half = lerp(6.0, 3.6, smooth(44, 53, y))
-            rows.append(laid([put((half * u, y, 9 + 1.5 * belly - 1.6 * abs(u) ** 2)) for u in np.linspace(-1, 1, 25)], top, 0.3))
+            rows.append(laid([put((half * u, y, 9 + 1.5 * belly - 1.6 * abs(u) ** 2)) for u in np.linspace(-1, 1, 25)], top, off))
         else:
             t = (42 - y) / 22.5
             rows.append([put(ring_((y, 7.9 + belly + 1.1 * t, 6.6 + 1.7 * belly + 0.9 * t, 6, -0.5), 1.02 * u, 0.3)) for u in np.linspace(-1, 1, 25)])
-    cloth = sheet(rows, "sheet")
+    cloth = sheet(rows, mat)
     drape(cloth, [skirt, *under], lambda p: ease(41.2, 42.4, upright(p)[:, 1]), 40, 0.02, 3)
     cloth = sewn(cloth, 0.14, 3600)
     def falls(q, p):
@@ -147,8 +147,8 @@ def apron(put, top, skirt, under, chest, belly):
         out.update({"ThighL": low * l, "ThighR": low * (1 - l)})
         return out
     weigh(cloth, falls)
-    ties = [panel(tube([put(ring_((42.4, 7.3 + belly, 5.7 + 1.75 * belly, 5.7, -0.5), a, 0.5)) for a in (lerp(0.95, math.tau - 0.95, k / 40) for k in range(41))], [(0.07, 0.42)] * 41, "sheet", exact=6), 60)]
-    ties += [panel(tube(laid([put((s * lerp(3.3, 2.7, t), lerp(54, 59.0, t), lerp(7, -1.0, t))) for t in np.linspace(0, 1, 9)], top, 0.35), [(0.07, 0.36)] * 9, "sheet", exact=6), 60) for s in (-1, 1)]
+    ties = [panel(tube([put(ring_((42.4, 7.3 + belly, 5.7 + 1.75 * belly, 5.7, -0.5), a, 0.5)) for a in (lerp(0.95, math.tau - 0.95, k / 40) for k in range(41))], [(0.07, 0.42)] * 41, mat, exact=6), 60)]
+    ties += [panel(tube(laid([put((s * lerp(3.3, 2.7, t), lerp(54, 59.0, t), lerp(7, -1.0, t))) for t in np.linspace(0, 1, 9)], top, off + 0.05), [(0.07, 0.36)] * 9, mat, exact=6), 60) for s in (-1, 1)]
     for o in ties:
         weigh(o, on_trunk)
     return [cloth, *ties]

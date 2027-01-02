@@ -11,8 +11,8 @@ namespace PumpDump
     /// behind a gate that wants the stationmaster's hand, and he pawned that.
     public partial class City
     {
-        /// How near the doors you get before they're shut, how long that takes, and how long the arcade's do to open.
-        const float Nearly = 620, Drops = 1.1f, Opens = 2.4f;
+        /// How near the doors you get before they're shut.
+        const float Nearly = 620;
         /// How long he goes on for, and how long the lift takes to get going.
         const float Spoken = 15.5f, Going = 5.2f;
 
@@ -47,12 +47,6 @@ namespace PumpDump
             new() { at = V(-1095, Levels.Hall + 60, -9790), title = "CIRCLE LINE", words = "GOES ALL THE WAY ROUND AND COMES BACK UNDER THE TOWER. IT DOESN'T STOP THERE. NIGHT SHIFT, PLEASE JUMP" },
         };
 
-        class Blind
-        {
-            public Transform leaf;
-            public float down;
-            public bool shut;
-        }
         /// The tower's, and then the ones that go up when it comes down.
         readonly List<Blind> blinds = new();
         LiftDoors lift, far;
@@ -105,39 +99,13 @@ namespace PumpDump
             }
         }
 
-        /// A steel blind that rolls up into what's over it. `foot`: the middle of the way it's across; `yaw`: the way it looks.
-        Blind Hung(Transform on, Vector3 foot, float yaw, float wide, float high, bool shut, string says)
-        {
-            var leaf = new GameObject("Blind").transform;
-            leaf.SetParent(on, false);
-            leaf.SetPositionAndRotation(foot + Vector3.up * high, Quaternion.Euler(0, yaw + 180, 0));
-            Gate.Slab(leaf, wide, "Corrugated", -high, 0, 10);
-            Gate.Slab(leaf, wide, "Hazard", -high, -high + 14, 13);
-            var sign = Paint.Sign(says, "Head", new Color(0.75f, 0.68f, 0.55f));
-            sign.transform.SetParent(leaf, false);
-            sign.transform.localPosition = new(0, -high * 0.42f, -6.6f);
-            sign.transform.localScale = Vector3.one * Mathf.Min(high * 0.16f, wide * 0.11f);
-            var way = leaf.gameObject.AddComponent<NavMeshObstacle>();
-            (way.carving, way.center, way.size) = (true, Vector3.down * high / 2, new(wide, high, 30));
-            var it = new Blind { leaf = leaf, shut = shut, down = shut ? 1 : 0 };
-            blinds.Add(it);
-            Roll(it);
-            return it;
-        }
-
-        static void Roll(Blind it)
-        {
-            it.leaf.localScale = new(1, Mathf.Max(it.down, 0.05f), 1);
-            it.leaf.GetComponent<NavMeshObstacle>().enabled = it.down > 0.5f;
-        }
-
         void Shutter()
         {
             var shut = Has(Sealed);
-            Hung(plaza, Levels.Before(0, Levels.PlazaDeep - 46), -90, 232, 262, shut, "SEALED");
-            Hung(town, V(Levels.FromStreet, 0, Levels.Shut - 8), 180, 250, 200, !shut, "SHUT");
-            Hung(town, V(Levels.FromSquare, 0, Levels.Front + 8), 0, 250, 200, !shut, "SHUT");
-            Hung(town, Levels.Pawn + new Vector3(6, 0, 0), -90, 84, 108, !shut, "NOT YET");
+            blinds.Add(Blind.Hang(plaza, Levels.Before(0, Levels.PlazaDeep - 46), -90, 232, 262, shut, "SEALED"));
+            blinds.Add(Blind.Hang(town, V(Levels.FromStreet, 0, Levels.Shut - 8), 180, 250, 200, !shut, "SHUT"));
+            blinds.Add(Blind.Hang(town, V(Levels.FromSquare, 0, Levels.Front + 8), 0, 250, 200, !shut, "SHUT"));
+            blinds.Add(Blind.Hang(town, Levels.Pawn + new Vector3(6, 0, 0), -90, 84, 108, !shut, "NOT YET"));
             lift = LiftDoors.Put(office, V(0, 0, Levels.StaffLift + PumpDump.Tower.Deep + Thick / 2));
             far = LiftDoors.Put(office, V(0, 0, Levels.StaffLift - PumpDump.Tower.Deep - Thick / 2));
             var crowd = Game.I.Crowd;
@@ -173,19 +141,9 @@ namespace PumpDump
                     Sfx.Play("Chime");
                 }
             }
-            for (var i = 0; i < blinds.Count; i++)
-            {
-                var it = blinds[i];
-                var to = it.shut ? 1 : 0;
-                if (it.down == to) continue;
-                it.down = Mathf.MoveTowards(it.down, to, dt / (it.shut ? Drops : Opens));
-                Roll(it);
-                if (it.down != 1) continue;
-                Sfx.At("Boom", it.leaf.position, 0.8f);
-                Sfx.At("Clank", it.leaf.position);
-                Game.I.Player.Shake(0.9f);
-                for (var k = -4; k <= 4; k++) Fx.I.Dust(Sealed + new Vector3(-10, 6, k * 26), Vector3.left, true);
-            }
+            foreach (var it in blinds)
+                if (it.Tick(dt))
+                    for (var k = -4; k <= 4; k++) Fx.I.Dust(Sealed + new Vector3(-10, 6, k * 26), Vector3.left, true);
         }
 
         void Seal(Vector3 at)

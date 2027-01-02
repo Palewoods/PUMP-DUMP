@@ -73,11 +73,13 @@ namespace PumpDump
         public bool Unarmed => Eyes != null;
         /// How dark it's gone, and how far the music and the street have faded: 0..1.
         public float Dark { get; set; }
-        public float Hush => Customer ? Customer.Hush : 0;
+        public float Hush => Customer ? Customer.Hush : Errand ? Errand.Hush : 0;
         /// Everybody in the level, whether they've turned up yet or not.
         public IReadOnlyList<Hunter> Crowd => hunters;
         /// You've seen it, this run.
         public bool Woken { get; set; }
+        /// The level whose beginning you've sat through already, if it's got one. Once is enough.
+        public int Opened { get; set; }
         /// Your heart's been in hyper, this run. It won't do it twice.
         public bool Hyped { get; set; }
         public bool Playing => Menu.Current == Menu.Screen.None;
@@ -311,7 +313,7 @@ namespace PumpDump
                 if (plan.wide > 0) gates.Add(Gate.Put(plan));
                 for (var i = 0; i < plan.ambush.Length; i++) hunters[plan.first + i].Sleep();
                 if (Taken.Contains(plan.at)) Spring(plan);
-                else if (plan.piece != Piece.Power) Found.Key(plan);
+                else if (plan.piece != Piece.Power && !plan.kept) Found.Key(plan, plan.at);
             }
             Hunters = Left = hunters.FindAll(h => !h.Harmless).Count;
             (Kills, Clock, heard, stop, Stopped) = saved != null ? (saved.kills, saved.clock, saved.heard, saved.next, -99) : (0, 0, 0, 0, -99);
@@ -859,7 +861,7 @@ namespace PumpDump
         }
 
         public static Found Rockets(Vector3 feet) => Put(null, feet, null, true);
-        public static Found Key(Lock plan) => Put(null, plan.at, null, false, plan);
+        public static Found Key(Lock plan, Vector3 at) => Put(null, at, null, false, plan);
 
         public static Found Put(WeaponKind? gun, Vector3 feet, string odd = null, bool rockets = false, Lock opens = null)
         {
@@ -905,7 +907,7 @@ namespace PumpDump
                 Sfx.Play("Squelch");
             }
             (latest, when, secret, crate, key) = (gun, game.Clock, odd != null || (gun == null && !rockets && opens == null), rockets, opens);
-            game.Taken.Add(feet);
+            game.Taken.Add(opens != null ? opens.at : feet);
             if (secret) game.Secrets.Add((game.LevelIndex, feet));
             if (opens != null) game.Got(opens);
             Destroy(gameObject);
@@ -958,6 +960,8 @@ namespace PumpDump
                 open = true;
                 Sfx.Play("Exit", 0.8f);
             }
+            // Once you're in, or you're only watching, it's in the way.
+            GetComponent<Renderer>().enabled = glow.enabled = !Game.I.Unarmed;
             var throb = 0.75f + 0.45f * Mathf.Max(0, Mathf.Sin(Time.time * 2 * Mathf.PI));
             var to = Movement.Flat(transform.position - Game.I.Player.Eye.position);
             if (to.sqrMagnitude > 1) transform.rotation = Quaternion.LookRotation(to);

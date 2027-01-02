@@ -215,21 +215,26 @@ namespace PumpDump
             _ => 0,
         };
 
+        /// Your eyelids, this many pixels shut from above and below.
+        public static void Lower(float shut)
+        {
+            if (shut <= 0) return;
+            float wide = Paint.Width, tall = Paint.Height;
+            Paint.Fill(0, 0, wide, shut, Color.black);
+            Paint.Fill(0, tall - shut, wide, shut, Color.black);
+            for (var i = 1; i < 12; i++)
+            {
+                var soft = new Color(0, 0, 0, 1 - i / 12f);
+                Paint.Fill(0, shut + (i - 1) * 3, wide, 3, soft);
+                Paint.Fill(0, tall - shut - i * 3, wide, 3, soft);
+            }
+        }
+
         public void Draw()
         {
             float wide = Paint.Width, tall = Paint.Height, middle = Mathf.Round(wide / 2), shut = Mathf.Round(tall / 2 * Mathf.Clamp01(Lids));
             if (Now == Part.Look) Paint.Cover("Flatline", 0.8f * (1 - Mathf.Clamp01(time / 5)));
-            if (shut > 0)
-            {
-                Paint.Fill(0, 0, wide, shut, Color.black);
-                Paint.Fill(0, tall - shut, wide, shut, Color.black);
-                for (var i = 1; i < 12; i++)
-                {
-                    var soft = new Color(0, 0, 0, 1 - i / 12f);
-                    Paint.Fill(0, shut + (i - 1) * 3, wide, 3, soft);
-                    Paint.Fill(0, tall - shut - i * 3, wide, 3, soft);
-                }
-            }
+            Lower(shut);
             if (Now == Part.Pull && Mathf.Repeat(Time.time, 0.8f) < 0.55f)
                 Paint.Text(gripped < 0 ? $"[{GameInput.Name(Act.Fire)}] TAKE HOLD OF IT" : $"[{GameInput.Name(Act.Fire)}] PULL", middle, Mathf.Round(tall / 2) + 30, "Body", new Color(1, 0.72f, 0.3f), 0.5f, new Color32(14, 9, 10, 230));
             if (Now == Part.Dark && time > 1 || Now == Part.Look) Paint.Text($"[{GameInput.Name(Act.Jump)}] SKIP", wide - 8, tall - 14, "Small", new Color(0.55f, 0.5f, 0.45f, 0.8f), 1);

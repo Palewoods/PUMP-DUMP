@@ -78,7 +78,8 @@ SEAM = [(0.55, 0.62, -1.3), (0.5, 0.1, -1.4), (0.56, -0.6, -1.3), (0.72, -1.3, -
 BELT = [(-1.6, 0.45, 0.2), (-1.4, 0.5, -0.7), (-0.75, 0.58, -1.15), (0.0, 0.62, -1.25), (0.55, 0.64, -1.3), (1.2, 0.6, -0.95), (1.6, 0.52, -0.2)]
 
 
-def heart():
+def muscle(mat="heart"):
+    """Its shape, in one skin, and nothing on it."""
     rows = curve([(-2.62, 0.88, -0.16, 0.12, 0.12), (-2.5, 0.84, -0.16, 0.36, 0.33), (-2.2, 0.75, -0.15, 0.64, 0.57), (-1.7, 0.57, -0.13, 0.99, 0.86), (-1.1, 0.36, -0.1, 1.31, 1.09), (-0.5, 0.19, -0.06, 1.53, 1.23), (0.1, 0.07, -0.02, 1.62, 1.28), (0.55, 0.02, 0, 1.5, 1.18), (0.95, 0, 0, 1.05, 0.9)], 0.12)
 
     def wall(y, x, z, wide, deep):
@@ -98,7 +99,11 @@ def heart():
     ]
     stumps = [((-0.12, 2.3, 0.14), (-0.22, 2.78, 0.1), 0.16), ((0.24, 2.4, 0.28), (0.22, 2.84, 0.27), 0.13), ((0.56, 2.32, 0.42), (0.64, 2.72, 0.44), 0.14)]
     shapes += [tube([a, b], [r * 1.1, r], "heart", exact=12) for a, b, r in stumps]
-    body = panel(fuse(shapes, "Heart", 0.05, 15000, 7, "heart", displace=0.012), 180)
+    return panel(fuse(shapes, "Heart", 0.05, 15000, 7, mat, displace=0.012), 180)
+
+
+def heart():
+    body = muscle()
 
     lines = {k: spline(v) for k, v in (("aorta", AORTA), ("lung", LUNG), ("cava", CAVA), ("seam", SEAM), ("belt", BELT))}
     far = lambda c, line: min((c - lines[line][k].lerp(lines[line][k + 1], max(0, min(1, (c - lines[line][k]).dot(lines[line][k + 1] - lines[line][k]) / (lines[line][k + 1] - lines[line][k]).length_squared)))).length for k in range(len(lines[line]) - 1))

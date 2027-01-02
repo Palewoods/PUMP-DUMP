@@ -13,24 +13,24 @@ from zombie import bump_, creased, ease, on_legs, on_trunk, ragged, ring_, slack
 LO, HI = (-11, 38, -9), (11, 64, 10)
 
 
-def face(wide=1.0, old=0.5, hair="hair_dark", seed=4):
-    """A living head of real proportions, 9 long. `old`: how far it has sunk and creased."""
+def face(wide=1.0, old=0.5, hair="hair_dark", seed=4, her=False):
+    """A living head of real proportions, 9 long. `old`: how far it has sunk and creased. `her`: a smaller jaw and nose, less brow, more mouth."""
     h = Lump().add(egg((0, 66.0, -0.7), (3.1, 3.25, 3.8))).add(egg((0, 66.2, 1.0), (2.7, 2.0, 2.25)), 0.8).add(egg((0, 64.2, 1.0), (2.72 * wide, 2.1, 2.15)), 0.8).add(egg((0, 62.4, 1.3), (2.2 * wide, 2.5, 2.05)), 0.9)
-    h.add(cone((0.45, 65.3, 3.05), (1.95, 65.55, 2.3), 0.36, 0.32), 0.5, True)
-    h.add(egg((1.75, 63.3, 2.0), (0.95 * wide, 0.8, 0.9)), 0.8, True).add(cone((2.05 * wide, 61.5, -0.2), (0.75, 60.2, 2.7), 0.55, 0.65), 1.0, True)
+    h.add(cone((0.45, 65.3, 3.05), (1.95, 65.55, 2.3), 0.2 if her else 0.36, 0.2 if her else 0.32), 0.5, True)
+    h.add(egg((1.75, 63.3, 2.0), (0.95 * wide, 0.8, 0.9)), 0.8, True).add(cone((2.05 * wide, 61.5, -0.2), (0.55 if her else 0.75, 60.35 if her else 60.2, 2.7 if not her else 2.5), 0.4 if her else 0.55, 0.45 if her else 0.65), 1.0, True)
     h.add(egg((0, 60.35, 2.9), (0.95 * wide, 0.7, 0.65)), 0.6).add(egg((0, 61.8, 2.7), (1.4, 1.15, 0.85)), 0.7)
     h.cut(egg((2.9 * wide, 62.0, 1.9), (0.5, 1.0, 0.9)), 1.0 + 0.6 * old, True)
-    h.add(cone((0, 65.2, 3.1), (0, 63.4, 4.0), 0.27, 0.38), 0.6).add(egg((0, 63.0, 4.05), (0.46, 0.42, 0.46)), 0.3).add(egg((0.46, 62.85, 3.65), (0.34, 0.3, 0.42)), 0.2, True)
+    h.add(cone((0, 65.2, 3.1), (0, 63.4, 3.75 if her else 4.0), 0.22 if her else 0.27, 0.26 if her else 0.38), 0.6).add(egg((0, 63.05, 3.8 if her else 4.05), (0.34, 0.34, 0.4) if her else (0.46, 0.42, 0.46)), 0.3).add(egg((0.46, 62.85, 3.65), (0.34, 0.3, 0.42)), 0.2, True)
     h.cut(egg((0.27, 62.55, 3.85), (0.16, 0.16, 0.24)), 0.08, True)
     h.cut(egg((1.3, 64.45, 3.25), (0.85, 0.6, 0.8)), 0.45, True)
     h.add(egg((1.28, 64.5, 2.25), 0.66), 0.15, True).cut(egg((1.3, 64.45, 2.95), (0.52, 0.2, 0.7)), 0.05, True).cut(egg((1.28, 64.5, 2.25), 0.48), 0.02, True)
     h.cut(cone((0.95, 62.9, 3.4), (1.5, 61.5, 2.85), 0.05 + 0.05 * old), 0.35, True)
-    h.add(cone((0.95, 61.62, 3.05), (0, 61.92, 3.5), 0.12, 0.2), 0.2, True).add(cone((0.95, 61.55, 3.05), (0, 61.3, 3.45), 0.12, 0.25), 0.2, True)
+    h.add(cone((0.95, 61.62, 3.05), (0, 61.95, 3.55 if her else 3.5), 0.15, 0.26 if her else 0.2), 0.2, True).add(cone((0.95, 61.55, 3.05), (0, 61.25, 3.5 if her else 3.45), 0.15, 0.33 if her else 0.25), 0.2, True)
     h.cut(cone((-1.0, 61.58, 3.45), (1.0, 61.58, 3.45), 0.05), 0.08)
     h.add(egg((3.1, 64.1, -0.6), (0.3, 1.15, 0.7), rz(-8) @ ry(-22)), 0.2, True).cut(egg((3.4, 64.2, -0.35), (0.22, 0.65, 0.36), ry(-22)), 0.12, True)
     h.add(cone((0, 55.0, -0.9), (0, 62.2, -1.2), 2.4, 2.25), 0.7).add(cone((2.0, 62.6, -1.3), (0.55, 56.6, 1.1), 0.45, 0.36), 0.8, True)
     skin = h.mesh((-4, 55.2, -5), (4, 69.8, 5.4), 0.085, "living", rough=0.035, seed=seed)
-    paint(skin, "lip", lambda c: abs(c.x) < 0.95 and c.z > 2.9 and 61.58 - 0.36 * (1 - 0.7 * abs(c.x)) < c.y < 61.58 + 0.38 * (1 - 0.8 * abs(c.x)))
+    paint(skin, "red" if her else "lip", lambda c: abs(c.x) < 0.95 and c.z > 2.9 and 61.58 - 0.36 * (1 - 0.7 * abs(c.x)) < c.y < 61.58 + 0.38 * (1 - 0.8 * abs(c.x)))
     thin(skin, 8000)
     skin.data.attributes.new("detail", "FLOAT", "POINT").data.foreach_set("value", [2.2] * len(skin.data.vertices))
     parts = [skin]
@@ -41,7 +41,7 @@ def face(wide=1.0, old=0.5, hair="hair_dark", seed=4):
         for k in range(9):  # brows, hair by hair
             x = lerp(0.5, 2.2, k / 8)
             at = V(s * x, 65.45 + 0.22 * math.sin(k / 8 * 2.4), 3.42 - 0.17 * x * x)
-            parts.append(panel(tube([at, at + V(s * 0.3, 0.1 + rng.uniform(-0.05, 0.1), 0.02), at + V(s * 0.55, 0.05, -0.12)], [(0.09, 0.1), (0.08, 0.1), (0.02, 0.03)], hair, exact=5), 80))
+            parts.append(panel(tube([at, at + V(s * 0.3, 0.1 + rng.uniform(-0.05, 0.1), 0.02), at + V(s * 0.55, 0.05, -0.12)], [(0.05, 0.05), (0.05, 0.05), (0.02, 0.03)] if her else [(0.09, 0.1), (0.08, 0.1), (0.02, 0.03)], hair, exact=5), 80))
     return bind(parts, "Head"), h
 
 

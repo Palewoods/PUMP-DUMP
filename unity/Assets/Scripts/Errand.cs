@@ -34,6 +34,12 @@ namespace PumpDump
         public (Vector3 at, Quaternion turn)? Eyes { get; protected set; }
         /// You're at the way out: whether you've gone. There may be something to see first.
         public virtual bool Left() => true;
+        /// Somebody big, or something slow: what it's called and how much of it there is, for the top of the screen.
+        public virtual (string name, float share)? Bar => null;
+        /// How far the music and the air are out of the way, 0..1.
+        public virtual float Hush => 0;
+        /// Anything to draw over what you see while something's got hold of your eyes.
+        public virtual void Draw() { }
         /// For looking at it from some way in.
         public abstract void Skip(int to);
 

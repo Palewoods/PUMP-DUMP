@@ -77,7 +77,7 @@ namespace PumpDump
 
         Rect Place(int i)
         {
-            if (Current == Screen.Levels) return new Rect(9 + i * 104, 60 - (i == Selected ? 9 : 0), 102, 190);
+            if (Current == Screen.Levels) return new Rect(5 + i * 90, 60 - (i == Selected ? 9 : 0), 90, 190); // shortcut: seven fill the screen, an eighth wants a second row
             if (Cards) return new Rect(Mathf.Round(320 - (Step * (Count - 1) + 122) / 2 + i * Step), 60 - (i == Selected ? 9 : 0), 122, 190);
             return Current switch
             {
@@ -243,6 +243,7 @@ namespace PumpDump
             Game.I.Secrets.Clear();
             Game.I.Forget();
             Game.I.Woken = Game.I.Hyped = false;
+            Game.I.Opened = 0;
             Game.I.LevelIndex = level;
             fresh = level != Levels.Training;
             Show(Screen.HeartRate);
@@ -429,7 +430,7 @@ namespace PumpDump
                     else if (next != 0) lines.Add(("NEXT", Levels.All[next].name));
                     Report(game.Errand ? game.Errand.Done : game.Level.done, lines.ToArray());
                     if (next != 0) break;
-                    Paint.Text("TOM MORROW GOT AWAY. HE ALWAYS DOES, SO FAR", 320, 183, "Small", Ink, 0.5f);
+                    Paint.Text("YOU'RE ON YOUR WAY TO HIM. SO IS YOUR HEART", 320, 183, "Small", Ink, 0.5f);
                     Paint.Text("THE REST IS STILL BEING DUG UP. THANK YOU FOR PLAYING", 320, 192, "Small", Ink, 0.5f);
                     break;
                 case Screen.Credits:
@@ -461,7 +462,8 @@ namespace PumpDump
         static void Report(string heading, params (string what, string which)[] lines)
         {
             Paint.Art("Clipboard", 148, 62);
-            Paint.Text(heading, 320, 100, "Ink", Red, 0.5f);
+            var wide = Paint.Measure(heading, "Ink") > 290; // it has to go on the paper
+            Paint.Text(heading, 320, wide ? 108 : 100, wide ? "Head" : "Ink", Red, 0.5f);
             for (var i = 0; i < lines.Length; i++)
             {
                 Paint.Text(lines[i].what, 190, 140 + i * 15, "Body", Faded);
@@ -511,10 +513,10 @@ namespace PumpDump
         {
             var level = Levels.All[i + 1];
             var at = Card(i, level.name);
-            Paint.Fill(at.x + 11, at.y + 58, 80, 92, Plain);
-            Paint.Art("Level" + (i + 1), at.x + 12, at.y + 59);
-            Paint.Text("PEOPLE", at.x + 12, at.y + 162, "Small", Faded);
-            Paint.Text(level.hunters.Length.ToString(), at.x + 89, at.y + 157, "Head", Red, 1);
+            Paint.Fill(at.x + 5, at.y + 58, 80, 92, Plain);
+            Paint.Art("Level" + (i + 1), at.x + 6, at.y + 59);
+            Paint.Text("PEOPLE", at.x + 7, at.y + 162, "Small", Faded);
+            Paint.Text(level.hunters.Length.ToString(), at.x + 83, at.y + 157, "Head", Red, 1);
         }
 
         void HeartCard(int i)
