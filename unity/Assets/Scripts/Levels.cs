@@ -48,8 +48,10 @@ namespace PumpDump
         public Vector3[] rockets = { };
         /// Where you come back to, in the order you get to them. You've got to one once you're as far along as it is.
         public Vector3[] stops = { };
+        /// There's somebody behind a wall: see Penitent.
+        public bool chapel;
         /// There's what you wake up with in the City, too.
-        public int Hidden => secrets.Length + hearts.Length + (city ? 1 : 0);
+        public int Hidden => secrets.Length + hearts.Length + (city ? 1 : 0) + (chapel ? 1 : 0);
         public Mood mood;
         public System.Action<LevelBuilder> build;
         /// What stands at the way out (nothing, if it's part of the place already), what you're told once it's open, and what it says when you've taken it.

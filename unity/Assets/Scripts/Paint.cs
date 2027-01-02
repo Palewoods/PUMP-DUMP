@@ -77,6 +77,14 @@ namespace PumpDump
             Draw(new Rect(x, y, cut.width, cut.height), p, new Rect((float)cut.x / p.width, 1 - (float)cut.yMax / p.height, (float)cut.width / p.width, (float)cut.height / p.height), tint ?? Color.white);
         }
 
+        /// One picture out of a sheet of them, in the middle of the screen and big enough to cover it, and `size` times that.
+        public static void Cell(string name, int across, int down, int columns, int rows, float size, Vector2 off)
+        {
+            var p = art[name];
+            float w = p.width / columns, h = p.height / rows, z = Mathf.Max(Width / w, Height / h) * size;
+            Draw(new Rect((Width - w * z) / 2 + off.x * Width, (Height - h * z) / 2 + off.y * Height, w * z, h * z), p, new Rect((float)across / columns, 1 - (down + 1f) / rows, 1f / columns, 1f / rows), Color.white);
+        }
+
         /// Over the whole screen, whatever its shape.
         public static void Cover(string name, float alpha = 1)
         {

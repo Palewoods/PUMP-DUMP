@@ -410,6 +410,11 @@ namespace PumpDump
                     Paint.Shade(new Color(0.03f, 0.01f, 0.02f, 0.55f));
                     Paint.Art("Clipboard", 148, 62);
                     Paint.Text("PAUSED", 320, 98, "Ink", Red, 0.5f);
+                    if (Penitent.Met)
+                    {
+                        Paint.Art("Mask", 511, 92);
+                        Paint.Text("GOD'S MASK", 565, 236, "Body", Bone, 0.5f, Dark);
+                    }
                     Labels();
                     break;
                 case Screen.Cheats:

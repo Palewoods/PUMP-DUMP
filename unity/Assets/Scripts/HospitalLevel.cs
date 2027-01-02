@@ -45,7 +45,7 @@ namespace PumpDump
                 fog = new(0.78f, 0.86f, 0.8f), top = new(0.3f, 0.52f, 0.66f), cloud = new(1, 0.98f, 0.9f), sun = new(1, 0.93f, 0.76f), sunPower = 3.4f, sunWay = V(-0.34f, -0.9f, 0.62f),
                 sky = new(0.64f, 0.69f, 0.7f), ground = new(0.56f, 0.55f, 0.49f), lamp = new(1, 0.98f, 0.9f), lampPower = 3.4f, lampRange = 620, near = 1500, far = 9000, hands = new(1, 1, 0.96f), wet = 0.25f,
             },
-            build = Build,
+            chapel = true, build = Build,
         };
 
         /// Who works here, and where.
@@ -227,6 +227,7 @@ namespace PumpDump
             Admissions(b);
             Dispensary(b);
             Ward(b);
+            Chapel(b);
             Imaging(b);
             Basement(b);
             Front(b);
@@ -326,15 +327,15 @@ namespace PumpDump
             var hole = (V(480, -30, -300), V(Half, 10, -940));
             b.Ground(V(-Half - T, -24, T), V(Half + T, 0, -Long - T), Surface.Plaster, Surface.Marble, hole);
             // Below the galleries, and above.
-            Way doors = new('f', 0, 420, 230), waiting = new('w', -700, 220, 150), pills = new('e', -1375, 130, 130), ward = new('w', -850, 140, 130), scan = new('e', -800, 140, 130), view = new('e', -1200, 300, 250), desk = new('n', 0, 160, 130);
+            Way doors = new('f', 0, 420, 230), waiting = new('w', -700, 220, 150), pills = new('e', -1375, 130, 130), ward = new('w', -850, 140, 130), chapel = new('w', Penitent.Mouth, Penitent.Wide, 130), scan = new('e', -800, 140, 130), view = new('e', -1200, 300, 250), desk = new('n', 0, 160, 130);
             foreach (var (side, from, to, face) in new[] { ('n', -Half - T, Half + T, 0f), ('f', -Half - T, Half + T, -Long), ('w', -Long, 0f, -Half), ('e', -Long, 0f, Half) })
             {
                 b.Wall(side, from, to, face, 0, Up - 24, Surface.Plaster, doors, waiting, pills);
                 Dado(b, side, side is 'n' or 'f' ? -Half : from, side is 'n' or 'f' ? Half : to, face, 0, doors, waiting, pills);
                 if (side == 'f') continue;
                 b.Wall(side, from, to, face, Up - 24, 24, Surface.Plaster);
-                b.Wall(side, from, to, face, Up, High - Up, Surface.Plaster, ward, scan, view, desk);
-                Dado(b, side, side == 'n' ? -Half : End, side == 'n' ? Half : to, face, Up, ward, scan, view, desk);
+                b.Wall(side, from, to, face, Up, High - Up, Surface.Plaster, ward, chapel, scan, view, desk);
+                Dado(b, side, side == 'n' ? -Half : End, side == 'n' ? Half : to, face, Up, ward, chapel, scan, view, desk);
             }
             // The front's nearly all glass.
             b.Box(V(-Half - T, Up - 24, -Long), V(Half + T, Up + 40, -Long - T), Surface.Plaster, Surface.White, false);
@@ -393,11 +394,11 @@ namespace PumpDump
             foreach (var (x, z, yaw) in new[] { (-540, -1180, 20), (430, -1250, 100), (-200, -760, 70) }) b.Thing("Gurney", V(x, 0, z), new(40, 36, 40), yaw);
             b.Model("Directory", V(-330, 90, -1), 0);
             b.Model("PosterMan", V(-699, Up + 60, -1060), 90);
-            b.Model("PosterHeart", V(-699, Up + 60, -420), 90);
+            b.Model("PosterHeart", V(-699, Up + 60, -620), 90);
             b.Model("PosterHeart", V(330, 60, -1), 0);
             foreach (var (words, x, y, z, way) in new[]
             {
-                ("LONG WARD", -699f, Up + 152f, -850f, Vector3.right), ("IMAGING", 699f, Up + 152f, -800f, Vector3.left), ("ADMISSIONS", -699f, 172f, -700f, Vector3.right), ("DISPENSARY", 699f, 152f, -1375f, Vector3.left),
+                ("LONG WARD", -699f, Up + 152f, -850f, Vector3.right), ("CHAPEL", -699f, Up + 152f, Penitent.Mouth, Vector3.right), ("IMAGING", 699f, Up + 152f, -800f, Vector3.left), ("ADMISSIONS", -699f, 172f, -700f, Vector3.right), ("DISPENSARY", 699f, 152f, -1375f, Vector3.left),
             }) b.Words(words, V(x, y, z), way, 18, Ink);
             b.Words("THEATRES", V(0, Up + 152, -1), Vector3.forward, 18, Ink);
         }
@@ -526,6 +527,26 @@ namespace PumpDump
             }
             b.Words("LINEN", V(Chute.x, Up + 130, f + 2), Vector3.back, 20, Ink);
             b.Words("NO PATIENTS. AGAIN", V(Chute.x, Up + 110, f + 2), Vector3.back, 8, Ink);
+        }
+
+        /// A corridor to a chapel, and the wall they put across it. There's nothing behind that but paint: see Penitent.
+        static void Chapel(LevelBuilder b)
+        {
+            const float end = Penitent.End, z0 = Penitent.Near, z1 = Penitent.Side, high = 200, x1 = end - Thick - 2;
+            Way mouth = new('e', Penitent.Mouth, Penitent.Wide, 130), through = new('w', Penitent.Mouth, z0 - z1, high);
+            b.Room(end, -732, Up, high, z0, z1, Surface.Lino, Surface.Plaster, Surface.White, mouth, through);
+            Dado(b, 'n', end, -732, z0, Up);
+            Dado(b, 'f', end, -732, z1, Up);
+            Dado(b, 'e', z1, z0, -732, Up, mouth);
+            Dado(b, 'w', z1, z0, end, Up);
+            b.Trim(V(end, Up, z0), V(x1, Up + high, z1), Surface.Plaster, Surface.Plaster, true);
+            b.Strip(V(-850, Up + high, Penitent.Mouth));
+            b.Strip(V(-1150, Up + high, Penitent.Mouth));
+            b.Thing("Seats", V(-980, Up, z0 - 18), new(120, 34, 30), 180, 0.5f);
+            b.Words("PLEASE TURN OFF YOUR BLEEPER", V(-1120, Up + 140, z0 - 2), Vector3.forward, 9, Ink);
+
+            // No chapel either. Only the walls to bump into are here: what you see of it is white, and Penitent's.
+            b.Room(Penitent.Far, x1, Up, Penitent.High, Penitent.Wall, z1, Surface.Plaster, Surface.Plaster, Surface.Plaster, new Way('e', Penitent.Mouth, z0 - z1, high));
         }
 
         static void Imaging(LevelBuilder b)

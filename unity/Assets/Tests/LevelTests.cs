@@ -583,6 +583,25 @@ namespace PumpDump
             Assert.IsFalse(near(level.exit.Value, 200), "out past the front doors while they're shut");
         }
 
+        /// Past the end of a corridor that's a dead end to look at; and what's in there can be glimpsed on the way by, and only as
+        /// far as there's a corridor for it to be in.
+        [Test]
+        public void The_wall_at_the_end_of_the_chapel_corridor_is_only_paint()
+        {
+            Build(Levels.Hospital);
+            var before = LevelBuilder.V(Penitent.End + 60, Infirmary.Up, Penitent.Mouth);
+            var been = new System.Collections.Generic.Dictionary<Vector3Int, int>();
+            Holes(new() { before }, new Portal[0], been);
+            Assert.IsTrue(been.Keys.Any(c => Vector3.Distance(new(c.x * Across, c.y * Up, c.z * Across), Penitent.Stands) < 60), "it's a real wall");
+            Assert.IsTrue(Penitent.Inside(Penitent.Stands) && !Penitent.Inside(before));
+            Assert.IsTrue(root.GetComponentsInChildren<Renderer>().Any(r => r.bounds.Contains(before + new Vector3(-64, 60, 0))), "there's no wall to see");
+            var eye = Vector3.up * 64;
+            Assert.IsTrue(World.Clear(LevelBuilder.V(-580, Infirmary.Up, -290) + eye, LevelBuilder.V(-765, Infirmary.Up, Penitent.Mouth - 42) + eye), "nothing to see from the gallery");
+            Assert.IsTrue(World.Clear(LevelBuilder.V(-580, Infirmary.Up, Penitent.Mouth) + eye, LevelBuilder.V(-1180, Infirmary.Up, Penitent.Mouth) + eye), "or from in front of it");
+            Assert.IsNotNull(Kit.I.Picture("Angel"));
+            foreach (var name in new[] { "Mask", "AngelClose" }) Assert.IsTrue(Kit.I.art.Any(a => a.name == name), name);
+        }
+
         /// Where you stop for breath on the way there, your hand's on something.
         [Test]
         public void There_is_something_to_lean_on_in_the_rubble()

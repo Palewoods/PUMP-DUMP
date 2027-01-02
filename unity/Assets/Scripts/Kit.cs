@@ -67,6 +67,13 @@ namespace PumpDump
             Go(flat[nextFlat++ % flat.Length], name, volume, vary, wait);
         }
 
+        /// How long the first take of it is.
+        public static float Long(string name)
+        {
+            Ready();
+            return clips[name][0].length;
+        }
+
         /// Out in the world.
         public static void At(string name, Vector3 at, float volume = 1, float vary = 0.08f)
         {

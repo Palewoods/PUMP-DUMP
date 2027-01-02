@@ -18,7 +18,7 @@ namespace PumpDump.EditorTools
             t.npotScale = TextureImporterNPOTScale.None;
             t.textureCompression = TextureImporterCompression.Uncompressed;
             // The models' are big, and at 360 lines nobody can tell.
-            if (assetPath.StartsWith("Assets/Models/") || assetPath.EndsWith("_n.png") || System.IO.File.Exists(assetPath.Replace(".png", "_n.png"))) t.textureCompression = TextureImporterCompression.CompressedHQ;
+            if (assetPath.StartsWith("Assets/Models/") || assetPath.EndsWith("_n.png") || assetPath.Contains("/Angel") || System.IO.File.Exists(assetPath.Replace(".png", "_n.png"))) t.textureCompression = TextureImporterCompression.CompressedHQ;
             t.maxTextureSize = 8192;
             // Only what you hold gets close enough for its shine and bumps to need more than this.
             if (System.Text.RegularExpressions.Regex.Match(assetPath, "^(Assets/Models/.*)_[mn][.]png$") is { Success: true } map && !System.IO.File.Exists(map.Groups[1].Value + ".json")) t.maxTextureSize = 1024;

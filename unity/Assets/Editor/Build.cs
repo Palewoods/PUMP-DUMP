@@ -311,9 +311,13 @@ namespace PumpDump.EditorTools
                 Surface("Wall", 0.2f), Surface("Ceiling", 0.1f), Surface("Veneer", 0.45f), Surface("Weave", 0.06f), Surface("White", 0.4f), Surface("Lino", 0.55f), Surface("Mint", 0.65f), Surface("Plaster", 0.15f),
                 Surface("Paving", 0.28f), Surface("Planks", 0.22f), Surface("Plates", 0.5f, 0.65f), Surface("Roof", 0.25f),
                 Surface("Door", 0.35f), Surface("Shutter", 0.45f, 0.5f), Surface("WindowDark", 0.85f, 0.4f),
-                Flat("WindowLit", "WindowLit", colour: new Color(1.7f, 1.35f, 0.9f), solid: true), Surface("Billboard", 0.3f),
+                Flat("WindowLit", "WindowLit", colour: new Color(1.7f, 1.35f, 0.9f), solid: true), Surface("Billboard", 0.3f), Flat("Angel", "Angel", solid: true),
                 Flat("SignBar", "SignBar", colour: Color.white * 1.5f, solid: true), Flat("SignMeat", "SignMeat", colour: Color.white * 1.5f, solid: true), Flat("SignPawn", "SignPawn", colour: Color.white * 1.5f, solid: true),
             };
+            var angel = Array.Find(kit.pictures, m => m.name == "Angel"); // drawn, like the paper, and cut out
+            angel.SetFloat("_Fade", 2);
+            angel.SetFloat("_Cutoff", 0.5f);
+            angel.mainTextureScale = Vector2.one / 4;
             kit.shade = Flat("Shade", null);
             kit.paper = Flat("Paper", null, colour: Color.white * 0.93f, solid: true);
             kit.black = Flat("Black", null, colour: Color.black, solid: true);

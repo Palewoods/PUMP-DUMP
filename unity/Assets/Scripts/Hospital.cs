@@ -82,6 +82,9 @@ namespace PumpDump
         float closing = -1, pulling = -1, torn = -1, riding = -1;
         /// How far the roof's closed, and how much of the light here is the cellar's and how much the alarm's.
         float roof, deep, alarm;
+        /// And how far you are into the chapel, where there isn't any.
+        float still;
+        Penitent angel;
         int sent;
         bool eyeOut;
         Vector3 satFrom;
@@ -176,6 +179,7 @@ namespace PumpDump
             }
             foreach (var (clue, yaw) in Notes)
                 if (yaw is { } turn) Instantiate(Kit.I.Prop("Bill"), clue.at, Quaternion.Euler(0, turn, 0) * Kit.I.Prop("Bill").transform.rotation, transform);
+            angel = Penitent.Begin(this);
             whirr = gameObject.AddComponent<AudioSource>();
             (whirr.clip, whirr.loop, whirr.volume) = (System.Array.Find(Kit.I.sounds, s => s.name == "Blades"), true, 0);
             for (var i = 0; i < Infirmary.Staff.Count; i++)
@@ -211,11 +215,13 @@ namespace PumpDump
 
         /// Where your eyes are, while it lasts.
         public void Look(Vector3 at, Quaternion turn) => Eyes = (at, turn);
+        public void LetGo() => Eyes = null;
         public override void Draw()
         {
             if (admission) admission.Draw();
+            else angel.Draw();
         }
-        public override float Hush => admission ? 0.75f : 0;
+        public override float Hush => admission ? 0.75f : still;
 
         /// Off the table, and they're all looking at you.
         public void Woken()
@@ -460,14 +466,15 @@ namespace PumpDump
             deep = Mathf.MoveTowards(deep, Mathf.InverseLerp(-60, -260, at.y), dt * 2);
             var hall = Has(Label) && at.z > -40 && at.z < Infirmary.Long;
             alarm = Mathf.MoveTowards(alarm, hall ? Has(Torn) ? 0.5f : 1 : 0, dt * 0.5f);
-            Color Mixed(Color a, Color b, Color c) => Color.Lerp(Color.Lerp(a, b, alarm), c, deep);
+            still = Mathf.MoveTowards(still, Penitent.Inside(at) ? 1 : 0, dt * 3);
+            Color Mixed(Color a, Color b, Color c) => Color.Lerp(Color.Lerp(Color.Lerp(a, b, alarm), c, deep), Penitent.Blank, still);
             RenderSettings.fogColor = Mixed(day.fog, dark.fog, cellar.fog);
             RenderSettings.ambientSkyColor = Mixed(day.sky, dark.sky, cellar.sky);
             RenderSettings.ambientGroundColor = Mixed(day.ground, dark.ground, cellar.ground);
             RenderSettings.ambientEquatorColor = Color.Lerp(RenderSettings.ambientSkyColor, RenderSettings.ambientGroundColor, 0.5f) * 0.95f;
             RenderSettings.fogStartDistance = Mathf.Lerp(Mathf.Lerp(day.near, dark.near, alarm), cellar.near, deep);
             RenderSettings.fogEndDistance = Mathf.Lerp(Mathf.Lerp(day.far, dark.far, alarm), cellar.far, deep);
-            RenderSettings.reflectionIntensity = Mathf.Lerp(1, 0.35f, Mathf.Max(alarm, deep));
+            RenderSettings.reflectionIntensity = Mathf.Lerp(Mathf.Lerp(1, 0.35f, Mathf.Max(alarm, deep)), 0, still);
             foreach (var lamp in red)
             {
                 lamp.enabled = roof > 0;

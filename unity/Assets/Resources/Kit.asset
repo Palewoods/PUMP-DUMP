@@ -62,6 +62,7 @@ MonoBehaviour:
     model: {fileID: 919132149155446097, guid: 28bf19709518e274d9bccf4a7f5b976b, type: 3}
     poses: {fileID: 4900000, guid: a25a3ccece2db5e4896a51033340d5a4, type: 3}
   sounds:
+  - {fileID: 8300000, guid: 0ffedd777297f794393f76a852445a6f, type: 3}
   - {fileID: 8300000, guid: 083953cd3629908468f73aa8d789a0a2, type: 3}
   - {fileID: 8300000, guid: 997ce02a5b48da941bf15287e83f0b8d, type: 3}
   - {fileID: 8300000, guid: d2e7bde31ef1c2141a5832f1d0c8e8ac, type: 3}
@@ -96,6 +97,7 @@ MonoBehaviour:
   - {fileID: 8300000, guid: cece3428aa24acc44a1b1a920d96f0f7, type: 3}
   - {fileID: 8300000, guid: c6a2ccadfb18bc141b3337b8cab94e87, type: 3}
   - {fileID: 8300000, guid: bfe285bc62b6caf45b56af2111946968, type: 3}
+  - {fileID: 8300000, guid: b789ecdfd22c1014c85330f3c3183950, type: 3}
   - {fileID: 8300000, guid: a664293800891cf44964e8b4a777d5e8, type: 3}
   - {fileID: 8300000, guid: c99ba1452937e8e4c8a66b1ee6b86e9e, type: 3}
   - {fileID: 8300000, guid: 982342cd783eea542a7f92b1438bc64c, type: 3}
@@ -538,6 +540,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 7c43abb127c55d343846f892c4d340ea, type: 2}
   - {fileID: 2100000, guid: ae6007607648e2d4f901dbcc290a7f96, type: 2}
   - {fileID: 2100000, guid: 11914b1e01e87c94b9b0f8ebfc2f418e, type: 2}
+  - {fileID: 2100000, guid: bec7daf322ea7284a9e8221bb009f5a0, type: 2}
   - {fileID: 2100000, guid: edc2e6a1284c94d40a58000eca94d4fb, type: 2}
   - {fileID: 2100000, guid: d459b35f06514d746bdcd2b1c1828cdd, type: 2}
   - {fileID: 2100000, guid: cb01ab239ea55634faffdbe52ac9c8df, type: 2}
@@ -566,6 +569,7 @@ MonoBehaviour:
   portal: {fileID: 2100000, guid: b28722687e5cbd4449af263defbb1adf, type: 2}
   black: {fileID: 2100000, guid: f0a9ffb1b62c52e4eb7b4f00e759b4b2, type: 2}
   art:
+  - {fileID: 2800000, guid: 2d679845f08c25c42a09a49bb6963e21, type: 3}
   - {fileID: 2800000, guid: 524cfbeabacad4244962e958af0157a7, type: 3}
   - {fileID: 2800000, guid: 18d9f64d70fc12f41baab4ce2b75cecb, type: 3}
   - {fileID: 2800000, guid: 0aba4174d0d7e324f9fc1a813ce7c15c, type: 3}
@@ -587,6 +591,7 @@ MonoBehaviour:
   - {fileID: 2800000, guid: b8a596820c7cbb5468a95f15c757237a, type: 3}
   - {fileID: 2800000, guid: 5d91de271e3b84740ac834907744133f, type: 3}
   - {fileID: 2800000, guid: c1253f8696026064785dcd5c72e52583, type: 3}
+  - {fileID: 2800000, guid: 614c0f2274a14c44eb4455cc374dfe03, type: 3}
   - {fileID: 2800000, guid: 267944de519ff534990df4ff5d52d103, type: 3}
   - {fileID: 2800000, guid: 38c067d0f4f43344ca4d6d44493b4d8f, type: 3}
   - {fileID: 2800000, guid: ec700f53a0dff1a448d9f4705925c9c0, type: 3}

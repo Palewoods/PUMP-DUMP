@@ -253,6 +253,15 @@ namespace PumpDump
                 Say(Found.key?.piece switch { Piece.Hand => "THERE'S A GATE THAT'LL WANT TO SHAKE IT", Piece.Eye => "THERE'S A GATE THAT'LL WANT TO SEE IT", Piece.Keys => "THE TAG SAYS OCHRE. SO DOES ONE OF THE CARS", _ => null } ?? (Found.crate ? "FRAGILE, IT SAYS. SO IS EVERYBODY" : Found.Remark(gun)), Mathf.Round(Paint.Height / 2) + 58, Bone);
                 if (gun is { } odd && Odd.Used(odd) != null) Say($"[{GameInput.Name(Act.Swap)}] TO SWAP WITH THE OLD ONE", Mathf.Round(Paint.Height / 2) + 72, Bone);
             }
+            if (game.Clock - Penitent.Gave is >= 0 and < FoundTime)
+            {
+                var y = Mathf.Round(Paint.Height / 2);
+                Paint.Art("Mask", middle - 54, y - 92);
+                Paint.Fill(middle - 58, y + 49, 116, 46, Color.black); // the room's white
+                Say($"SECRET {game.SecretsFound} OF {game.Level.Hidden}", y + 52, new Color(0.95f, 0.2f, 0.16f));
+                Say("GOD'S MASK", y + 66, new Color(1, 0.72f, 0.3f));
+                Say("IT'S STILL WARM", y + 80, Bone);
+            }
             Said(game);
             if (game.ExitOpen && game.NextStop == null && !game.Ritual && game.Level.exit is { } exit)
             {

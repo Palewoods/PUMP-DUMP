@@ -335,6 +335,18 @@ stay alive while it winds up. Bullets bend towards it. So do trolleys. Then the 
 **Who works there.** The ward sister, with a machine pistol out of her apron and her watch pinned to it; the surgeon, who runs; porters, who'll shoot you or shift you; the
 gas man, whose glass bulbs leave a cloud your heart can't keep going in; the medic from the ship; and the consultant.
 
+**The Penitent (secret, and the start of something longer).** Off the gallery there's a corridor to a chapel, and it ends in a wall.
+Cross the end of it on your way to the ward and there's a figure standing there, for two pictures, and then there isn't. Most people
+will think they imagined it. Go in and it's there again, further along each time, and the last time it's halfway into the wall. So are
+you, if you keep walking. There's no chapel behind it: only a white room with nothing in it, not even the way you came in.
+
+- It's an angel, more or less: flat, white, and drawn instead of made. Its halo has hands all round it, opening and closing. Its mask
+  is its own two hands, and they've healed onto its face. It hasn't got a mouth.
+- It lets you look for as long as you keep away. It's white on white, with a black line round it. Then it's in your face. "Have you ever seen the face of God?"
+- It doesn't wait for an answer. It leaves you **God's Mask**, which is still warm, and does nothing at all. You keep it for the run,
+  and it's pinned up beside the clipboard when you pause.
+- Nothing in the hospital mentions any of this, and nobody who works there should. What the mask's for hasn't been decided.
+
 ## After that (ideas, pick any)
 
 - **Wherever the ambulance goes.** Tom Morrow's there, waiting for a heart. Nobody's said where it is.

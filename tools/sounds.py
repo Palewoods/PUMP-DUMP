@@ -12,6 +12,8 @@ import numpy as np
 from scipy import signal
 from scipy.io import wavfile
 
+import voice
+
 RATE = 44100
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "unity", "Assets", "Audio")
 TAU = 2 * np.pi
@@ -482,10 +484,41 @@ def lift():
     write("Blades", x / np.abs(x).max() * 0.7)
 
 
+def angel():
+    """Something at the edge of hearing."""
+    rng = np.random.default_rng(77)
+    t = time(0.16)
+    tick = cut(rng.normal(size=len(t)), "band", (1800, 5200)) * np.exp(-t * 60) + np.sin(TAU * 58 * t) * np.exp(-t * 22) * 2
+    save("Glimpse", tick[::-1] + np.roll(tick, 300) * 0.3, 0.4, 1.4)
+    write("Angel", asking(voice.asked()))
+
+
+def asking(said):
+    """A voice, a breath after it's in your face, and under it eleven more breathing in, until it all stops dead."""
+    rng = np.random.default_rng(77)
+    long = 1 + len(said) / RATE + 0.6  # as in Penitent.cs
+    t = time(long)
+    out = np.zeros(len(t))
+    for one in range(11):
+        # A chord that starts together and is a long way apart by the end.
+        root = 110 * (1, 1.5, 2, 3, 1.189)[one % 5] * 2 ** (rng.normal(0, 0.1) / 12)
+        turn = np.cumsum(root * 2 ** ((rng.uniform(-1.6, 1.6) * (t / long) ** 3 + 0.14 * np.sin(TAU * rng.uniform(4, 5.4) * t + one)) / 12)) / RATE
+        for h in range(1, 20):
+            f = root * h
+            loud = np.exp(-((f - 680) / 170) ** 2) + 0.6 * np.exp(-((f - 1150) / 200) ** 2) + 0.07 * np.exp(-((f - 2700) / 400) ** 2) + 0.03 / h
+            out += np.sin(TAU * h * turn + h * one) * loud / h ** 0.3
+    # It makes room for the question, and then comes up over the end of it.
+    out *= (t / long) ** 1.7 * np.interp(t, [0, 0.9, 1.3, long - 1.1, long], [1, 1, 0.3, 0.3, 1.6])
+    x = out / out.std() * 0.3
+    x[RATE:][:len(said)] += said / np.abs(said).max() * 1.5
+    x[-int(0.012 * RATE):] *= np.linspace(1, 0, int(0.012 * RATE))
+    return np.tanh(x) * 0.9
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     was = {os.path.basename(f)[:-4] for f in glob.glob(os.path.join(OUT, "*.wav"))}
-    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), saw(), flare(), lift()
+    guns(), reloads(), flesh(), moving(), places(), ship(), gathering(), city(), saw(), flare(), lift(), angel()
     print(len(was), "sounds before,", len(glob.glob(os.path.join(OUT, "*.wav"))), "files now")
 
 
