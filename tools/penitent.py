@@ -248,7 +248,7 @@ def penitent(ink, t, fingers=0, eyes=OPEN):
     ink.paste(face, (0, cy))
     ink.shape(ellipse(0.55, cy + 3.3, 1.2, 0.85), 250)  # smooth, where its mouth was
     for f in (-1, 1):
-        ink.eye(f * 4.45 * size, cy - 6.55 * size, 1.4 * size, f * 0.06, (0.34, 0.03) if eyes == AWAY else (-f * 0.06, 0.02), eyes)
+        ink.eye(f * 4.45 * size, cy - 6.55 * size, 1.9 * size, f * 0.06, (0.34, 0.03) if eyes == AWAY else (-f * 0.06, 0.02), eyes)
     ink.shape(smooth([(-15, 27.5), (-8, 24), (-4.4, 23.4), (0, 31), (4.4, 23.4), (8, 24), (15, 27.5), (12, 46), (-12, 46)]))
     ink.pen([(-4.4, 23.4), (-2, 28), (0, 31)], 0.8)
     ink.pen([(4.4, 23.4), (2.2, 28), (0, 31)], 1.3)

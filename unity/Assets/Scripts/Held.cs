@@ -70,6 +70,9 @@ namespace PumpDump
             ("Shotgun", new Vector3(2.4f, -0.3f, 0)), ("Revolver", new Vector3(3.4f, -0.4f, 5)), ("Homobonus", new Vector3(3.4f, -0.4f, 5)), ("Knife", new Vector3(1, 0, 0)), ("Launcher", new Vector3(0.8f, 0, 0)), ("Complaint", new Vector3(0.6f, 0, 0)), ("Harpoon", new Vector3(2.4f, -0.3f, 0)), ("NailGun", new Vector3(2.6f, -0.3f, 0)), ("FlareGun", new Vector3(2.8f, -0.4f, 0.4f)), ("Heart", new Vector3(-4.8f, -0.2f, 5)),
         };
 
+        /// And how much further if you do. The launchers are big, and go further still.
+        static readonly Vector3 Ahead = new(0, -1.2f, 5);
+
         static readonly Dictionary<string, Poses> read = new();
         readonly Dictionary<string, Weapon> weapons = new();
         /// Turned inside out, as in a mirror, when you're left-handed.
@@ -229,7 +232,7 @@ namespace PumpDump
 
             var centred = Settings.Side == Side.Centre;
             static Vector3 Aside(string what) => Array.Find(Out, o => what.StartsWith(o.name)).by;
-            var aside = centred ? Vector3.zero : Aside(name);
+            var aside = !centred ? Aside(name) : alone ? Vector3.zero : name.StartsWith("Launcher") ? Ahead * 1.7f : Ahead;
             Vector3 at = At(poses.idle), idle = at + aside;
             var turn = Turn(poses.idle);
             if (alone) Beat(weapon, game.Heart, tint, ref at, ref turn);
@@ -265,7 +268,8 @@ namespace PumpDump
 
             var swung = Vector3.zero;
             var tipped = Quaternion.identity;
-            Sway(game, mirrored ? -1 : 1, (centred ? 1 : 1.5f) * Settings.Sway.Value, ref swung, ref tipped);
+            // In the centre it stays put, whatever you're doing.
+            if (!centred) Sway(game, mirrored ? -1 : 1, 1.5f * Settings.Sway.Value, ref swung, ref tipped);
             (at, turn) = (at + swung, tipped * turn);
             if (beside)
             {
