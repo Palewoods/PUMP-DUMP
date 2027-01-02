@@ -211,6 +211,7 @@ ALL = {
     "gasser": lambda: crew("Gasser", Shape(legs=1.03, torso=1.0, wide=0.96, lean=10, turn=20, nod=6, tilt=6), 0.5, "gownblue", 34, lobber, ((6.6, 46.0, 6.6), (-0.14, 0.12, 1)), dict(wide=0.96, old=0.4, seed=113), (0.75, 1),
                            hat=gas_mask, cloth="gownblue", sleeve=0.3, soft=True, lapels_=False, over=bottles, fore=3.0),
     "seymour": lambda: person("Seymour", Shape(legs=1.05, torso=1.0, wide=0.98, lean=6, turn=0, nod=10, tilt=4), 0.2, "suit", ("board", ""), dict(wide=0.94, old=0.85, seed=117), (0.3, 1), cloth="whitecoat", hat=silver),
+    "seymour_takes": lambda: person("SeymourTakes", Shape(legs=1.05, torso=1.0, wide=0.98, lean=6, turn=0, nod=10, tilt=4), 0.2, "suit", ("", "take"), dict(wide=0.94, old=0.85, seed=117), (0.3, 1), cloth="whitecoat", hat=silver),
     "doctor": lambda: crew("Doctor", Shape(legs=1.05, torso=1.0, wide=0.98, lean=10, turn=18, nod=8, tilt=-5), 0.2, "whitecoat", 22, __import__("crew").syringe, ((6.0, 46.0, 6.6), (-0.14, 0.03, 1)), dict(wide=0.94, old=0.85, seed=117), (0.8, 2),
                            [((1, 46, 8), True, 5.0, 2.3), ((4, 33, 9), False, 6.0, 2.0)], hat=mirrored, cloth="suit", neck="shirt", over=scope),
 }

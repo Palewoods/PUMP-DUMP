@@ -11,9 +11,17 @@ namespace PumpDump
         /// `quick`: how hard it's pulled. `stiff`: 1 stops dead, less than that goes past it and comes back.
         public Vector3 To(Vector3 there, float quick, float stiff, float dt)
         {
-            going += (quick * quick * (there - at) - 2 * stiff * quick * going) * dt;
-            return at += going * dt;
+            for (var n = Steps(dt); n > 0; n--)
+            {
+                var some = dt / Steps(dt);
+                going += (quick * quick * (there - at) - 2 * stiff * quick * going) * some;
+                at += going * some;
+            }
+            return at;
         }
+
+        /// A frame that took too long is done a bit at a time, or a stiff one overshoots by more each go and never comes back.
+        public static int Steps(float dt) => Mathf.Max(1, Mathf.CeilToInt(dt * 120));
     }
 
     /// The same for the way something faces.
@@ -25,13 +33,19 @@ namespace PumpDump
 
         public Quaternion To(Quaternion there, float quick, float stiff, float dt)
         {
+            for (int n = Pull.Steps(dt), k = 0; k < n; k++) Nudge(there, quick, stiff, dt / n);
+            return at;
+        }
+
+        void Nudge(Quaternion there, float quick, float stiff, float dt)
+        {
             var left = there * Quaternion.Inverse(at);
             if (left.w < 0) left = new(-left.x, -left.y, -left.z, -left.w);
             left.ToAngleAxis(out var angle, out var axis);
             if (angle > 0.001f) going += quick * quick * angle * Mathf.Deg2Rad * dt * axis;
             going -= 2 * stiff * quick * dt * going;
             var turn = going.magnitude * dt;
-            return at = turn > 1e-6f ? Quaternion.AngleAxis(turn * Mathf.Rad2Deg, going) * at : at;
+            if (turn > 1e-6f) at = Quaternion.AngleAxis(turn * Mathf.Rad2Deg, going) * at;
         }
     }
 

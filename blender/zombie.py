@@ -207,6 +207,19 @@ def on_trunk(q, p=None):
     return {"Hips": 1 - a, "Spine": a * (1 - b), "Chest": b}
 
 
+def on_arms(p, arms, near):
+    """Sleeves that bend at the shoulder and the elbow. `near`: how far each point is from an arm."""
+    out = {}
+    for s, (shoulder, elbow, wrist) in arms.items():
+        a, b = np.array((elbow - shoulder).normalized()), np.array((wrist - elbow).normalized())
+        mid = (a + b) / np.linalg.norm(a + b)
+        upper = ease(-2.5, 4.5, (p - np.array(shoulder)) @ a) * ease(6.0, 4.0, near) * (p[:, 0] * s > 0)
+        fore = upper * ease(-2.4, 2.4, (p - np.array(elbow)) @ mid)
+        side_ = "R" if s > 0 else "L"
+        out.update({"Arm" + side_: upper - fore, "Fore" + side_: fore})
+    return out
+
+
 def on_legs(q, p):
     y, left = q[:, 1], q[:, 0] < 0
     hip, knee, ankle = ease(31, 37, y), ease(16.5, 21.5, y), ease(1.5, 4, y)
@@ -255,7 +268,8 @@ def hung():
         wrist = shoulder + V(s * 0.5, 15, 10.5)
         elbow = reach(shoulder, wrist, 12, 10.5, (s * 0.9, -0.5, 0.6))
         arms[s] = shoulder, elbow, wrist
-        grips[s] = Hand(wrist + V(s * 0.7, 4.8, 2.7), (s, 0, 0), (0, -0.25, -1), (0, 1, 0), (1.5, 1.5), wrist, wrist.lerp(elbow, 1.7), sweep=(200, 206, 206, 200), start=44, thumb=(-52, -118), thumb_rise=0.9, scale=0.94)  # the bare part stops at 0.4 of what it is told
+        grips[s] = Hand(wrist + V(s * 0.7, 4.8, 2.7), (s, 0, 0), (0, -0.25, -1), (0, 1, 0), (1.5, 1.5), wrist, wrist.lerp(elbow, 1.7), sweep=(146, 153, 151, 138), start=44, thumb=(-52, -104), thumb_rise=0.9, scale=1.12)  # the bare part stops at 0.4 of what it is told
+        grips[s].meat = 1.4  # any longer and thinner than this and they belong to something out of a wood
     return arms, grips
 
 
@@ -497,14 +511,7 @@ def clothed(arms, held, flat, grips=None):
         for shoulder, elbow, wrist in arms.values():
             near = np.minimum(near, np.minimum(cone(shoulder, elbow, 0)(p), cone(elbow, wrist, 0)(p)))
         if grips:
-            out = {}
-            for s, (shoulder, elbow, wrist) in arms.items():
-                a, b = np.array((elbow - shoulder).normalized()), np.array((wrist - elbow).normalized())
-                mid = (a + b) / np.linalg.norm(a + b)
-                upper = ease(-2.5, 4.5, (p - np.array(shoulder)) @ a) * ease(6.0, 4.0, near) * (p[:, 0] * s > 0)
-                fore = upper * ease(-2.4, 2.4, (p - np.array(elbow)) @ mid)
-                side_ = "R" if s > 0 else "L"
-                out.update({"Arm" + side_: upper - fore, "Fore" + side_: fore})
+            out = on_arms(p, arms, near)
             left = 1 - sum(out.values())
             return {**{k: v * left for k, v in w.items()}, **out}
         arm = ease(5.0, 3.6, near) * (np.abs(q[:, 0]) > 6.3)

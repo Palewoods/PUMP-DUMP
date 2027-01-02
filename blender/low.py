@@ -70,6 +70,22 @@ def skin(rings, mat, caps=True, name="loft"):
     return panel(make(name, verts, faces, mat))
 
 
+def spans(ring):
+    """How much a ring goes round."""
+    p = np.asarray(ring, float)
+    return np.linalg.norm(np.cross(p, np.roll(p, -1, 0)).sum(0)) / 2
+
+
+def corners(ring, few):
+    """Which `few` of its points say the most about its shape: whichever says least goes, until that's all there are."""
+    left = list(range(len(ring)))
+    p = np.asarray(ring, float)
+    while len(left) > few:
+        says = [np.linalg.norm(np.cross(p[left[i]] - p[left[i - 1]], p[left[(i + 1) % len(left)]] - p[left[i - 1]])) for i in range(len(left))]
+        left.pop(int(np.argmin(says)))
+    return left
+
+
 def loft(sections, mat, edge=1.0):
     sections = [[tuple(p) for p in r] for r in sections]
     n = len(sections[0])
@@ -79,6 +95,10 @@ def loft(sections, mat, edge=1.0):
         big = np.asarray(max(sections, key=girth), float)
         picks = [sorted({int(round(s + k * n / few)) % n for k in range(few)}) for s in range(max(1, n // few))]
         pick = max((p for p in picks if len(p) == few), key=lambda p: girth(big[p]))
+        fair = few * math.sin(math.tau / few) / (n * math.sin(math.tau / n))  # what a round one loses
+        if spans(big[pick]) < 0.8 * fair * spans(big):  # one that mattered fell between two picks, and a whole side goes with it
+            print("CORNER", mat, n, few, f"{spans(big[pick]) / spans(big):.2f}")
+            pick = corners(big, few)
         sections = [[r[k] for k in pick] for r in sections]
     return skin([sections[k] for k in keep(sections, SLACK)], mat)
 
@@ -271,7 +291,34 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
     for v, by in zip(high.data.vertices, apart if legs else ()):
         v.co += by
     high.data.update()
-    low = solid(high, voxel, close, neck[0].z + 1.2 if neck else None)
+    # Hands with joints in them keep their fingers apart: one skin round the lot is a mitten, and it can't open.
+    wrists = {g.index: g.name[4:5] for g in high.vertex_groups if g.name in ("HandL", "HandR") or g.name.startswith("Finger")}
+    wrists = {k: v if v in "LR" else high.vertex_groups[k].name[6] for k, v in wrists.items()}
+    gloves = []
+    if wrists:
+        whose = [next((wrists[g.group] for g in v.groups if g.group in wrists and g.weight > 0.02), "") for v in high.data.vertices]
+        most = [max((wrists.get(g.group, "") for g in v.groups if g.weight > 0.6), default="") for v in high.data.vertices]
+        high.data.update()
+        for side in sorted({*wrists.values(), ""}, reverse=True):  # the rest of them last
+            part = high.copy()
+            part.data = high.data.copy()
+            part.modifiers.clear()
+            bpy.context.scene.collection.objects.link(part)
+            bm = bmesh.new()
+            bm.from_mesh(part.data)
+            bm.verts.ensure_lookup_table()
+            gone = [f for f in bm.faces if any(whose[v.index] != side for v in f.verts)] if side else [f for f in bm.faces if all(most[v.index] for v in f.verts)]
+            bmesh.ops.delete(bm, geom=gone, context="FACES")
+            bm.to_mesh(part.data)
+            bm.free()
+            if side:
+                real["thin"](part, 560)
+                part.vertex_groups.clear()
+                gloves.append(part)
+        low = solid(part, voxel, close, neck[0].z + 1.2 if neck else None)
+        bpy.data.objects.remove(part)
+    else:
+        low = solid(high, voxel, close, neck[0].z + 1.2 if neck else None)
     tree = KDTree(len(high.data.vertices))
     for i, v in enumerate(high.data.vertices):
         tree.insert(v.co, i)
@@ -307,6 +354,11 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
         low.data.materials.append(bpy.data.materials.new("skin"))
         activate(low, [glow])
         bpy.ops.object.join()
+    if gloves:
+        for part in gloves:
+            part.data.materials.clear()
+        activate(low, gloves)
+        bpy.ops.object.join()
     low.vertex_groups.clear()
     # It moves as whatever it's nearest to does.
     groups = {g.index: low.vertex_groups.new(name=g.name) for g in high.vertex_groups}
@@ -314,7 +366,7 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
         for g in high.data.vertices[tree.find(v.co)[1]].groups:
             groups[g.group].add([v.index], g.weight, "REPLACE")
     if index >= 0:
-        low.data.attributes.new("detail", "FLOAT", "POINT").data.foreach_set("value", [2.6 if any(g.group == index and g.weight > 0.5 for g in v.groups) else 1.0 for v in low.data.vertices])
+        low.data.attributes.new("detail", "FLOAT", "POINT").data.foreach_set("value", [2.6 if any(g.group == index and g.weight > 0.5 for g in v.groups) else 1.8 if any(g.group in wrists and g.weight > 0.5 for g in v.groups) else 1.0 for v in low.data.vertices])
     if high.data.shape_keys:  # and changes shape as that does
         low.shape_key_add(name="Basis", from_mix=False)
         near = [tree.find_n(v.co, 4) for v in low.data.vertices]
@@ -336,7 +388,7 @@ def carved(high, tris, fine=None, neck=None, bigger=2.6, voxel=0.24, close=6):
 
 
 # Who you see up close, or for long: triangles, pixels.
-CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), **{k: (1500, 512) for k in ("Seymour", "Doctor", "Sister", "Surgeon", "Porter", "Gasser", "SisterPush")}, **{"Hunter" + k: (1500, 512) for k in "EFGH"}, "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
+CLOSE = {"Zombie": (2400, 512), "Dangling": (2000, 512), "Thrasher": (1800, 512), "Customer": (1800, 512), "Morrow": (1400, 512), "Nick": (1500, 512), **{k: (1500, 512) for k in ("Seymour", "SeymourTakes", "Doctor", "Sister", "Surgeon", "Porter", "Gasser", "SisterPush")}, **{"Hunter" + k: (1500, 512) for k in "EFGH"}, "DevoutA": (1500, 512), "DevoutB": (1500, 512)}
 INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGuards", "CarCab", "Ambulance")  # you stand in these, with a wall at your elbow
 
 
@@ -344,7 +396,7 @@ INSIDE = ("LiftCab", "CarCommuter", "CarBuffet", "CarPost", "CarClosed", "CarGua
 STATUES = {
     "Laid": 1800, "Gibs": 120, "Dummy": 400, "Stuck": 550, "Effigy": 1800, "Chairman": 1100, "Boulder": 60, "Menhir": 70,
     "GiantBody": 1400, "GiantFore": 500, "GiantHand": 900, "GiantHead": 1400, "GiantUpper": 500, "Ox": 900, "Walrus": 900, "Pelican": 900,
-    "Heart": {"Heart": 700, "HeartHand": 480}, "Flamingo": 260, "InHands": 3200, "Taking": 1000,
+    "Heart": {"Heart": 700, "HeartHand": 480}, "Flamingo": 260, "InHands": 3200,
 }
 
 
@@ -367,7 +419,7 @@ def statue(name):
         lows.append(low)
     inches = sum(p.area for o in lows for p in o.data.polygons)
     held = name in ("Stuck", "Heart")
-    close = held or name in ("Laid", "Taking")
+    close = held or name == "Laid"
     pixels = 256 if close else min(512, max(64, 2 ** round(math.log2(1.9 * math.sqrt(inches)))))
     for o in highs.values():
         o.name = o.name.split("_high")[0] + "_high"
@@ -795,6 +847,21 @@ def picture(name, lows, highs, pixels, colours=44, reach=None, along=1, below=0.
         light = out[cuffs][:, :3].mean(1, keepdims=True) / cloth.mean()
         coat = np.array((0.146, 0.107, 0.078))  # the same one whatever he's holding
         out[cuffs, :3] = coat * np.where(light < 0.7, 0.6 + light * 0.15, np.minimum(out[cuffs][:, :3] / cloth, 1.6))
+    for low in lows:  # a hand that opens was painted shut: the inside of it is all its own shadow
+        grips = {g.index for g in low.vertex_groups if g.name in ("HandL", "HandR") or g.name.startswith("Finger")}
+        shut = []
+        for p in low.data.polygons if grips else ():
+            if all(any(g.group in grips and g.weight > 0.5 for g in low.data.vertices[v].groups) for v in p.vertices):
+                c = np.array([low.data.uv_layers.active.data[i].uv for i in p.loop_indices]) * big
+                e = np.roll(c, -1, 0) - c
+                off = [((at - a) @ (-b[1], b[0])) / max(math.hypot(*b), 1e-6) for a, b in zip(c, e)]
+                here = ((np.min(off, 0) > -1) | (np.max(off, 0) < 1)) & (out[..., 3] > 0.5)
+                if here.any():
+                    shut.append((here, out[here][:, :3].mean()))
+        if shut:
+            lit = np.percentile([light for _, light in shut], 75)
+            for here, light in shut:
+                out[here, :3] *= min(max(0.8 * lit / max(light, 1e-3), 1), 6)
     # Where on the model each pixel is, in pixels, for the brush to follow.
     scene.render.bake.use_selected_to_active = False
     scene.cycles.samples = 1

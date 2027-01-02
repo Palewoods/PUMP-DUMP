@@ -138,13 +138,14 @@ namespace PumpDump
             Emit(flames, at + Vector3.up * size * 0.3f, Vector3.up * 40 + Random.insideUnitSphere * 10, size, life, Color.white, Lean * 0.5f);
 
         /// A wet burst, drops thrown along `direction`, and splats on whatever's behind.
-        public void Blood(Vector3 at, Vector3 direction, int amount)
+        /// `size`: less than 1 for right in front of your eyes, where a drop's as big as a door.
+        public void Blood(Vector3 at, Vector3 direction, int amount, float size = 1)
         {
             if (!Settings.Blood.On) return;
             if (Settings.Blood.Value < 2) amount /= 3;
-            Emit(bursts, at, direction * 40, 24 + amount * 0.9f, 0.32f, Color.white, Random.value * 360);
+            Emit(bursts, at, direction * 40, (24 + amount * 0.9f) * size, 0.32f, Color.white, Random.value * 360);
             for (var i = 0; i < amount; i++)
-                Emit(drops, at + Random.insideUnitSphere * 5, (direction * 0.9f + Random.insideUnitSphere + Vector3.up * 0.35f) * Random.Range(80, 420), Random.Range(2, 5.5f), Random.Range(0.35f, 0.8f), Color.white);
+                Emit(drops, at + Random.insideUnitSphere * 5, (direction * 0.9f + Random.insideUnitSphere + Vector3.up * 0.35f) * Random.Range(80, 420), Random.Range(2, 5.5f) * size, Random.Range(0.35f, 0.8f), Color.white);
             var rays = 1 + amount / 14;
             for (var i = 0; i < rays; i++)
             {

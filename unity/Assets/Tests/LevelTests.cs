@@ -588,7 +588,7 @@ namespace PumpDump
         public void There_is_something_to_lean_on_in_the_rubble()
         {
             Build(Levels.Hospital);
-            foreach (var name in new[] { "Dangling", "Ambulance", "Gurney", "Seymour", "SisterPush", "Taking", "FoundHeart" }) Assert.IsNotNull(Kit.I.Prop(name));
+            foreach (var name in new[] { "Dangling", "Ambulance", "Gurney", "Seymour", "SeymourTakes", "SisterPush", "FoundHeart" }) Assert.IsNotNull(Kit.I.Prop(name));
             var post = Admission.Post;
             Assert.IsTrue(root.GetComponentsInChildren<Renderer>().Any(r => r.bounds.Contains(post) || Vector3.Distance(r.bounds.ClosestPoint(post), post) < 9), "nothing to hold on to");
         }

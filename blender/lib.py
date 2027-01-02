@@ -743,6 +743,7 @@ class Hand:
     `wrist`, `elbow`: where the arm goes.
     """
     dead = True  # skin on bone; build() clears it for the living
+    meat = 1.0  # and how much thicker than that his fingers are, where they're seen held out straight
 
     def __init__(self, centre, axis, palm, over, size, wrist, elbow, sweep=(215, 225, 225, 215), start=55,
                  index=None, thumb=(-70, -160), thumb_rise=1.9, scale=1.0, spread=0.0, knuckles=0.4):
@@ -770,7 +771,7 @@ class Hand:
         out = []
         for i in range(4):
             along = (1.5 - i) * (-0.9 if self.dead else -1.12) * s
-            thick = ((0.25, 0.262, 0.25, 0.215) if self.dead else (0.385, 0.405, 0.385, 0.335))[i] * s
+            thick = ((0.25, 0.262, 0.25, 0.215) if self.dead else (0.385, 0.405, 0.385, 0.335))[i] * s * self.meat
             if i == 0 and self.index:
                 pts = [V(*p) for p in self.index]
             else:  # straight bones round a curve would cut through it: push the joints out until they lie on it
@@ -782,7 +783,7 @@ class Hand:
                 pts = [on(d, m, f) for d, m, f in zip(turns, push, (0, 0.4, 0.73, 1))]
             out.append((pts, [thick * f for f in ((1.2, 1.12, 1.0, 0.76) if self.dead else (1.16, 1.1, 1.0, 0.84))][:len(pts)]))
         pts = [self.at(lerp(self.thumb[0], self.thumb[1], k / 3), ((0.44, 0.42, 0.32, 0.26) if self.dead else (0.55, 0.6, 0.5, 0.42))[k] * s, lerp(-0.6, -self.thumb_rise, k / 3) * s, grip) for k in range(4)]
-        out.append((pts, [r * s for r in ((0.46, 0.33, 0.31, 0.25) if self.dead else (0.64, 0.48, 0.47, 0.4))]))
+        out.append((pts, [r * s * (1 + (self.meat - 1) / 2) for r in ((0.46, 0.33, 0.31, 0.25) if self.dead else (0.64, 0.48, 0.47, 0.4))]))
         return out
 
     def finger(self, pts, radii, skin, fine=True, tip=True):

@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: 015b14f350bfab34db7d0639f1a4b20d
+guid: 15c5907fb0a63ac4483fee5b08943cdd
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
@@ -7,8 +7,8 @@ ModelImporter:
   - first:
       type: UnityEngine:Material
       assembly: UnityEngine.CoreModule
-      name: Taking.001
-    second: {fileID: 2100000, guid: 6146c4d6788ebdd4aaaf2a57440e7963, type: 2}
+      name: SeymourTakes
+    second: {fileID: 2100000, guid: 7f4315a27d31a3c42a903e6e3ca2a2f1, type: 2}
   materials:
     materialImportMode: 1
     materialName: 0
@@ -103,7 +103,7 @@ ModelImporter:
     skeletonHasParents: 1
   lastHumanDescriptionAvatarSource: {instanceID: 0}
   autoGenerateAvatarMappingIfUnspecified: 1
-  animationType: 0
+  animationType: 2
   humanoidOversampling: 1
   avatarSetup: 0
   addHumanoidExtraRootOnlyWhenUsingAvatar: 1

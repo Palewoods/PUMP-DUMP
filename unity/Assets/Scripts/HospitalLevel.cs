@@ -300,8 +300,8 @@ namespace PumpDump
             Dado(b, 'w', 464, 900, 452, Up, door);
             Windows(b, 'e', 464, 900, 1000, Up, 200, 3, 40, 172);
             b.Thing("WardBed", Bed, new(38, 30, 84));
-            b.Thing("Cabinet", Bed + new Vector3(-44, 0, -34), new(22, 54, 28));
-            b.Model("Flowers", Bed + new Vector3(-44, 54, -34));
+            b.Thing("Cabinet", Bed + new Vector3(-44, 0, 4), new(22, 54, 28));
+            b.Model("Flowers", Bed + new Vector3(-44, 54, 4));
             b.Model("Balloons", V(930, Up, 530), 200);
             b.Model("DripStand", Bed + new Vector3(40, 0, -30), 40);
             b.Model("Chair", V(770, Up, 800), 250);
@@ -699,9 +699,10 @@ namespace PumpDump
                 var beam = b.Model("Girder", V(x + dx, 0, z), 0, new Vector3(0.8f, 2.6f, 0.8f));
                 beam.transform.rotation = Quaternion.Euler(8, dx, lean) * beam.transform.rotation;
             }
-            // And one right beside the way, to hold on to.
-            var post = b.Model("Girder", V(x + 27, -4, -Admission.Post.z), 0, new Vector3(0.5f, 1.9f, 0.5f));
-            post.transform.rotation = Quaternion.Euler(0, 20, 5) * post.transform.rotation;
+            // And a corner of a wall that's still up, right beside the way, to lean on.
+            float side = Admission.Post.x, by = -Admission.Post.z;
+            b.Trim(V(side, 0, by + 11), V(side + 15, 104, by - 13), Surface.Brick, Surface.Brick, true);
+            b.Trim(V(side + 15, 0, by + 8), V(side + 52, 47, by - 10), Surface.Brick, Surface.Brick, true);
             b.Model("OfficeDesk", V(x - 130, 0, -60), 34);
             b.Model("OfficeChair", V(x - 84, 3, -130), 70).transform.Rotate(84, 0, 0, Space.World);
             b.Model("Cabinet", V(x + 150, 8, -250), 20).transform.Rotate(0, 0, 76, Space.World);

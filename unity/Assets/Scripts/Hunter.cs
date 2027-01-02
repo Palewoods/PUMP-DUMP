@@ -453,6 +453,11 @@ namespace PumpDump
                 return;
             }
 
+            if (Game.I.Unarmed)
+            {
+                Watch(Movement.Flat(player.Eye.position - state.position), dt);
+                return;
+            }
             bowled -= dt;
             held -= dt;
             if (Covered && bowled <= 0 && player.State.dash != null && Vector3.Distance(player.State.position, state.position) < BowlReach)
@@ -476,7 +481,7 @@ namespace PumpDump
             var toPlayer = eyes - eye;
             var distance = toPlayer.magnitude;
             // The suburbs mind their own business until you're outside their house, or at their checkpoint.
-            var sees = !Game.I.Unarmed && distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : alerted ? SightRange : Unaware)
+            var sees = distance < (look == Association && !alerted ? NoticeRange : Staff && !alerted ? Candlelight : alerted ? SightRange : Unaware)
                 && (alerted || (Neighbour && noticed >= 0) || Notices(Movement.Facing(yaw), toPlayer)) && World.Clear(eye, eyes);
             if (Neighbour && noticed < Stare)
             {
@@ -779,6 +784,15 @@ namespace PumpDump
             Sfx.At("Swish", Middle);
             if (distance < StabReach && player.State.dash == null) Game.I.HurtPlayer(charge > 0 ? Butt : StabDamage, look switch { Inspector => "FARE DODGING", Knifer => "STABBED, AGAIN", Cook => "TESTED WITH A FORK", Handler => "HANDLED WITHOUT CARE", Surgeon => "ELECTIVE SURGERY", Consultant => "A SECOND OPINION", _ => "CLUBBED" });
             if (charge > 0) Calm();
+        }
+
+        /// While a scene has your eyes there's nobody to fight: whoever was after you stops, and looks, and gives you room.
+        void Watch(Vector3 to, float dt)
+        {
+            (windup, coil, aloft, charge, burst) = (-1, -1, -1, 0, 0);
+            if (alerted && to.magnitude > 1) yaw = Mathf.Atan2(to.x, to.z);
+            previous = state.position;
+            state = Movement.Step(state, new MoveInput { wish = alerted && to.magnitude < 170 ? Vector2.down * 0.4f : Vector2.zero, yaw = yaw }, Slowed(), dt);
         }
 
         /// At the ceremony: they stand where they were put, until the sacrifice sits up. Then they'd like a little more room.

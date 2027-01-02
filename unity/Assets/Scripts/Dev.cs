@@ -61,6 +61,8 @@ namespace PumpDump
                     case "admit": // the hospital, from the beginning
                         (game.LevelIndex, game.TierIndex, game.Woken, game.Opened) = (Levels.Hospital, (int)N(1), true, 0);
                         game.Play();
+                        yield return null;
+                        if (words.Length > 2) UnityEngine.Object.FindAnyObjectByType<Admission>().Go((Admission.Part)(int)N(2)); // from this far into it
                         break;
                     case "at": game.Player.Place(new Vector3(N(1), N(2), N(3)), N(4) * Mathf.Deg2Rad, N(5) * Mathf.Deg2Rad); break;
                     case "continue": Debug.Log($"DEV continue: {game.Continue()}"); break;
@@ -118,7 +120,7 @@ namespace PumpDump
                         yield return null;
                         yield return null;
                         break;
-                    case "film": // folder, seconds: thirty pictures to every second of the game, however long they take, and the sound to go with
+                    case "film": // folder, seconds[, act]: thirty pictures to every second of the game, however long they take, and the sound to go with
                         // them (sound.raw: 32-bit floats, stereo)
                         System.IO.Directory.CreateDirectory(words[1]);
                         Time.captureDeltaTime = 1 / 30f;
@@ -126,6 +128,7 @@ namespace PumpDump
                         using (var sound = System.IO.File.Create(words[1] + "/sound.raw"))
                         for (var i = 0; i < N(2) * 30; i++)
                         {
+                            if (words.Length > 3 && i % 18 == 0) GameInput.Press((Act)Enum.Parse(typeof(Act), words[3])); // and something to keep pressing
                             yield return new WaitForEndOfFrame();
                             using (var heard = new Unity.Collections.NativeArray<float>(AudioRenderer.GetSampleCountForCaptureFrame() * 2, Unity.Collections.Allocator.Temp))
                             {

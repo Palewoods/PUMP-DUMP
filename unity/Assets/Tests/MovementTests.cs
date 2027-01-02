@@ -10,6 +10,23 @@ namespace PumpDump.Tests
     public class MovementTests
     {
         const float DT = 1 / 60f, Radius = 16;
+
+        /// What a scene pulls about gets there however slow the computer is. At 30 frames a second it used to end up in the sky.
+        [Test]
+        public void A_slow_frame_never_throws_a_scene_about([Values(1 / 144f, 1 / 60f, 1 / 30f, 1 / 20f)] float dt, [Values(7f, 30f)] float quick)
+        {
+            Pull pull = default;
+            var swing = new Swing { at = Quaternion.identity };
+            var turned = Quaternion.Euler(20, 80, 0);
+            for (var t = 0f; t < 3; t += dt)
+            {
+                Assert.Less(pull.To(Vector3.one * 10, quick, 1, dt).magnitude, 20);
+                swing.To(turned, quick, 1, dt);
+            }
+            Assert.Less(Vector3.Distance(pull.at, Vector3.one * 10), 0.1f);
+            Assert.Less(Quaternion.Angle(swing.at, turned), 1);
+        }
+
         MovementTuning t;
         GameObject world;
 

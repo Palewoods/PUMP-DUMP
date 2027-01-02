@@ -8,7 +8,7 @@ from props import finish, front
 from remains import blob
 from weapons import blade_parts
 from weapons import finish as finish_held
-from zombie import bump_, creased, ease, on_legs, on_trunk, ragged, ring_, slack, upright, weigh
+from zombie import bump_, creased, ease, on_arms, on_legs, on_trunk, ragged, ring_, slack, upright, weigh
 
 LO, HI = (-11, 38, -9), (11, 64, 10)
 
@@ -96,7 +96,7 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
     """Somebody human. `wear`: a robe over their work clothes, or a suit, and `cloth` what that's made of. `holds`: what's in
     the left hand and the right. `hat`: made to fit a skull."""
     body.use(shape)
-    put, arms, held = shape.torso, {}, []
+    put, arms, held, reaching, joints = shape.torso, {}, [], [], {}
     for s, what in zip((-1, 1), holds):
         shoulder = put((s * 7.3, 55.7, -0.6))
         if what == "knife":
@@ -122,6 +122,16 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
             c = V(s * 8.8, 48.5, 13)
             wrist, elbow = c + V(s * 1.9, -0.9, -5.2), None
             held += [*(moved(o, by=c) for o in what[0](-s)), *around(c, s, name + str(s))]
+        elif what == "take":  # a rubber glove closed round something the size of a fist, on an arm with joints in it
+            c = V(s * 7.5, 42, 19)
+            wrist, side_ = c + V(-0.6, 4.6, -5.2), "R" if s > 0 else "L"
+            elbow = reach(shoulder, wrist, 12, 10.5, (s, -1, -0.3))
+            hand = Hand(c, (-1, 0, -0.1), (0, 0.9, -0.5), (0, -0.2, 1), (1.55, 1.5), wrist, elbow, sweep=(150, 158, 158, 150), start=40, thumb=(-48, -118), thumb_rise=1.2, scale=1.0, spread=0.03)
+            way = np.array((elbow - wrist).normalized())
+            for o in hand.build(name + str(s), sleeve=None, rotten=False, skin="glove"):
+                thin(o, 3600)
+                reaching.append(weigh(o, lambda q, p: (lambda arm: {"Fore" + side_: arm, "Hand" + side_: 1 - arm})(ease(-1.6, 1.6, (p - np.array(wrist)) @ way))))
+            joints.update({"Arm" + side_: ("Chest", shoulder, elbow), "Fore" + side_: ("Arm" + side_, elbow, wrist), "Hand" + side_: ("Fore" + side_, wrist, c)})
         elif what == "board":
             c = V(s * 4.3, 46.0, 11.4)
             wrist, elbow = c + V(s * 2.4, -1.8, -4.6), None
@@ -135,7 +145,7 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
         arms[s] = shoulder, elbow or reach(shoulder, wrist, 12, 10.5, (s, -1.3, -0.3)), wrist
     for o in held:
         thin(o, 3600)
-    held = bind(fixed(held), "Chest")
+    held = bind(fixed(held), "Chest") + fixed(reaching)
 
     robed, chest = wear == "robe", trunk(belly)
     under = chest.mesh(LO, HI, 0.34, "living", grow=0.3)
@@ -252,11 +262,20 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
 
     def on_top(q, p):
         w = on_trunk(q)
-        near = np.full(len(p), 99.0)
-        for shoulder, elbow, wrist in arms.values():
-            near = np.minimum(near, np.minimum(cone(shoulder, elbow, 0)(p), cone(elbow, wrist, 0)(p)))
-        arm = ease(5.4, 3.8, near) * (np.abs(q[:, 0]) > 6.5)
-        return {"Hips": w["Hips"] * (1 - arm), "Spine": w["Spine"] * (1 - arm), "Chest": w["Chest"] * (1 - arm) + arm}
+        bends = {s: arm for s, arm in arms.items() if "Arm" + ("R" if s > 0 else "L") in joints}
+
+        def near(these):
+            out = np.full(len(p), 99.0)
+            for shoulder, elbow, wrist in these.values():
+                out = np.minimum(out, np.minimum(cone(shoulder, elbow, 0)(p), cone(elbow, wrist, 0)(p)))
+            return out
+        arm = ease(5.4, 3.8, near({s: a for s, a in arms.items() if s not in bends})) * (np.abs(q[:, 0]) > 6.5)
+        w = {"Hips": w["Hips"] * (1 - arm), "Spine": w["Spine"] * (1 - arm), "Chest": w["Chest"] * (1 - arm) + arm}
+        if not bends:
+            return w
+        bent = on_arms(p, bends, near(bends))
+        left = 1 - sum(bent.values())
+        return {**{k: v * left for k, v in w.items()}, **bent}
 
     def on_skirt(q, p):
         w = ease(38, 24, q[:, 1])
@@ -279,7 +298,7 @@ def person(name, shape, belly, wear, holds, look, stand, cloth="suit", hat=None)
     head, skull = face(**look)
     if not robed:
         head += combed(skull, look.get("hair", "hair_grey") if hat else "hair_grey") + (hat(skull) if hat else [])
-    assemble(name, [*fixed(worn), *feet, *head, *up_top, *held], shape, [], stand, real=True)
+    assemble(name, [*fixed(worn), *feet, *head, *up_top, *held], shape, [], stand, real=True, joints=joints)
 
 
 def stuck():

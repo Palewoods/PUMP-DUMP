@@ -4,6 +4,7 @@ namespace PumpDump
 {
     /// A character's body: turns its bones to run, aim, flinch and fall. The model already holds its gun,
     /// so only the legs, spine and head (and coat tails) move.
+    [DefaultExecutionOrder(-10)] // before anything that puts a hand of theirs somewhere
     public class Actor : MonoBehaviour
     {
         enum J { Hips, Spine, Chest, Head, ThighL, ShinL, FootL, ThighR, ShinR, FootR, TailBL, TailBR, TailFL, TailFR, Count }

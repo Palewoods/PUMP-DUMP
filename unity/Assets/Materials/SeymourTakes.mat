@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Taking
+  m_Name: SeymourTakes
   m_Shader: {fileID: 4800000, guid: b1308a5583bf7194a99aa47383c2dc95, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -24,7 +24,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 7cb76b781fc82674183cc0b3afea3218, type: 3}
+        m_Texture: {fileID: 2800000, guid: e36d4731b933894419aea56b9c50fbb2, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []

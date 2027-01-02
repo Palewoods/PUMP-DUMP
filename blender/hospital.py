@@ -418,22 +418,8 @@ def ambulance():
 
 # ---- for the first of it, out of your own eyes ----
 
-def taking():
-    """A right hand in a rubber glove, and a green sleeve, closed round something the size of a fist. Its fingers point along -y
-    and the arm goes up and back along +z; the thing it's holding has its middle at the origin."""
-    h = Hand((0, 0, 0), (1, 0, 0.1), (0, 0.9, 0.5), (0, -0.2, -1), (1.55, 1.5), (0.6, 4.6, 5.2), (2.4, 11, 13.5), sweep=(150, 158, 158, 150), start=40, thumb=(-48, -118), thumb_rise=1.2, scale=1.0, spread=0.03)
-    parts = h.build("Taking", sleeve=None, rotten=False, skin="glove", tris=None)
-    a, b = V(0.9, 5.7, 6.5), V(2.9, 13, 16)
-    d = b - a
-    side, up = frame(d)
-    rows = [[a + d * t + (side * math.cos(q) + up * math.sin(q)) * (r + 0.14 * math.sin(3 * q + 9 * t)) for q in (math.tau * k / 26 for k in range(27))] for t, r in ((0, 1.5), (0.02, 1.62), (0.1, 1.66), (0.14, 2.0), (0.3, 2.15), (0.5, 2.5), (0.75, 2.6), (1, 2.9))]
-    n = 27
-    parts.append(panel(thicken(make("cuff", [q for r in rows for q in r], [(j * n + k, j * n + k + 1, (j + 1) * n + k + 1, (j + 1) * n + k) for j in range(len(rows) - 1) for k in range(n - 1)], "gown"), 0.16), 60))
-    finish(parts, "Taking", 1024, 0.2, 3, (0.8, 0.3, 1), [], 0.3)
-
-
 ALL = {
     "ward_bed": ward_bed, "taken_bed": taken_bed, "gurney": trolley, "theatre_table": theatre_table, "theatre_lamp": theatre_lamp, "drip_stand": drip_stand, "monitor": monitor, "ward_screen": ward_screen, "scanner": scanner, "light_box": light_box,
     "in_hands": in_hands, "property_shelf": property_shelf, "waited": waited, "flowers": flowers, "balloons": balloons, "pill_rack": pill_rack, "palm": planter,
-    "cold_drawers": cold_drawers, "washer": washer, "linen_cart": linen_cart, "heart_rack": heart_rack, "heart_box": heart_box, "ambulance": ambulance, "taking": taking,
+    "cold_drawers": cold_drawers, "washer": washer, "linen_cart": linen_cart, "heart_rack": heart_rack, "heart_box": heart_box, "ambulance": ambulance,
 }
