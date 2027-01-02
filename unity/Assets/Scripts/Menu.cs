@@ -578,6 +578,7 @@ namespace PumpDump
                 return;
             }
             Paint.Text(row.Says, Control + 75, at.y + 7, "Body", ink, 0.5f, Dark);
+            if (row == Settings.Crosshair) Hud.Aim(Control - 42, at.y - 4);
             for (var n = 0; n < 5; n++)
             {
                 Paint.Fill(Control + 8 + n, at.y + 11 - n, 1, 2 * n + 1, ink);

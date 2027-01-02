@@ -116,13 +116,19 @@ namespace PumpDump
             Teach();
         }
 
+        /// The crosshair you've chosen, if any.
+        public static void Aim(float x, float y)
+        {
+            if (Settings.Crosshair.On) Paint.Cut("Crosshair", x, y, new RectInt(33 * ((int)Settings.Crosshair.Value - 1), 0, 33, 33));
+        }
+
         static void Crosshair(Game game)
         {
             float x = Mathf.Round(Paint.Width / 2) - 16, y = Mathf.Round(Paint.Height / 2) - 16;
-            if (Settings.Crosshair.On) Paint.Cut("Crosshair", x, y, new RectInt(0, 0, 33, 33));
+            Aim(x, y);
             if (!Settings.Marks.On) return;
-            if (game.Weapons.sinceKill < KillTime) Paint.Cut("Crosshair", x, y, new RectInt(66, 0, 33, 33));
-            else if (game.Weapons.sinceHit < HitTime) Paint.Cut("Crosshair", x, y, new RectInt(33, 0, 33, 33));
+            if (game.Weapons.sinceKill < KillTime) Paint.Cut("Crosshair", x, y, new RectInt(297, 0, 33, 33));
+            else if (game.Weapons.sinceHit < HitTime) Paint.Cut("Crosshair", x, y, new RectInt(264, 0, 33, 33));
         }
 
         /// Two marks that close on the middle as the next beat comes: squeeze as they meet. Grey until it's had time to

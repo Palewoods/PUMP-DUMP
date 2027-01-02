@@ -68,7 +68,7 @@ namespace PumpDump
             Stretch = new("stretch", "SPEED STRETCH", 1f, 0, 1, 0.1f);
         public static readonly Setting
             Mouse = new("sensitivity", "MOUSE SPEED", 1, 0.2f, 3, 0.05f), Stick = new("stick", "STICK SPEED", 1, 0.2f, 3, 0.05f),
-            Flip = new("flip", "UP AND DOWN", 0, "NORMAL", "FLIPPED"), Crosshair = new("crosshair", "CROSSHAIR", 1, "OFF", "ON"), Marks = new("marks", "HIT MARKS", 1, "OFF", "ON");
+            Flip = new("flip", "UP AND DOWN", 0, "NORMAL", "FLIPPED"), Crosshair = new("crosshair", "CROSSHAIR", 1, "OFF", "THREE POSTS", "DOT", "PLUS", "RING", "BRACKETS", "CHEVRON", "HEART", "CORNERS"), Marks = new("marks", "HIT MARKS", 1, "OFF", "ON");
         public static readonly Setting
             Held = new("side", "WEAPON POSITION", 0, "RIGHT", "CENTRE", "LEFT"), Sway = new("sway", "WEAPON SWAY", 1f, 0, 1.5f, 0.1f), Shake = new("shake", "VIEW SHAKE", 1f, 0, 1.5f, 0.1f),
             Blood = new("blood", "BLOOD", 2, "NONE", "SOME", "ALL OF IT"), Words = new("words", "SUBTITLES", 1, "OFF", "ON"), Clock = new("clock", "CLOCK", 0, "OFF", "ON");

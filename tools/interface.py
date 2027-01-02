@@ -554,26 +554,41 @@ def flatline():
     save("Flatline", lay(dark, np.concatenate([c, (step(0.1, 0.7, vein) * 0.9 * step(0.3, 0.75, far))[..., None]], -1)))
 
 
+def crosshairs():
+    """Every one you can choose, in the order Settings.cs has them: the pixels of each, and what colour."""
+    bone, red = (242, 230, 199), (214, 40, 30)
+    dot = [(0, 0)]
+    both = lambda points: points + [(-x, y) for x, y in points]
+    yield {p: bone for p in dot + both([(k, 0) for k in range(5, 11)]) + [(0, k) for k in range(5, 9)]}  # three posts
+    yield {(x, y): bone for x in (-1, 0) for y in (-1, 0)}  # dot
+    yield {p: bone for k in range(4, 9) for p in ((k, 0), (-k, 0), (0, k), (0, -k))}  # plus
+    yield {p: bone for p in dot + [(round(7 * np.cos(a)), round(7 * np.sin(a))) for a in np.linspace(0, 2 * np.pi, 400)]}  # ring
+    yield {p: bone for p in dot + both([(round(8 * np.cos(a)), round(8 * np.sin(a))) for a in np.linspace(-0.75, 0.75, 80)])}  # brackets
+    yield {p: bone for p in both([(k, k + n) for k in range(6) for n in (0, 1)])}  # chevron
+    heart = ["..###...###..", ".#...#.#...#.", "#.....#.....#", "#...........#", "#...........#", ".#.........#.", "..#.......#..", "...#.....#...", "....#...#....", ".....#.#.....", "......#......"]
+    yield {(x - 6, y - 5): red for y, row in enumerate(heart) for x, c in enumerate(row) if c == "#"} | {(0, 0): bone}
+    yield {p: bone for p in dot + both([p for k in range(4) for s in (-1, 1) for p in ((8, s * (8 - k)), (8 - k, s * 8))])}  # corners
+
+
 def crosshair():
-    """Four splinters of bone round a gap; then the marks for a hit and a kill."""
+    """All of those; then the marks for a hit and a kill."""
     cells = []
-    for kind in range(3):
+    for points in crosshairs():
+        cell = np.zeros((33, 33, 4))
+        for x, y in points:
+            for i, j in np.ndindex(3, 3):
+                cell[15 + y + j, 15 + x + i] = (0.05, 0.03, 0.04, max(cell[15 + y + j, 15 + x + i, 3], 0.75 if 1 in (i, j) else 0.35))
+        for (x, y), colour in points.items():
+            cell[16 + y, 16 + x] = (*(c / 255 for c in colour), 1)
+        cells.append(cell)
+    for kind in range(2):
         x, y = grid(33, 33)
-        x, y = x - 16.5, y - 16.5
+        a, b = (x + y - 33) / 1.414, (x - y) / 1.414
         cover = np.zeros_like(x)
-        if kind == 0:
-            for u, v in ((x, y), (-x, y), (y, x), (-y, x)):
-                cover = np.maximum(cover, step(0.35, -0.35, np.abs(v) - 1.15 * np.clip((u - 5) / 5, 0, 1)) * (u > 5) * step(11.4, 10.8, u))
-            cover = np.maximum(cover, step(1.25, 0.75, np.hypot(x, y)))
-            colour = (0.95, 0.9, 0.78)
-        else:
-            a, b = (x + y) / 1.414, (x - y) / 1.414
-            for u, v in ((a, b), (-a, b), (b, a), (-b, a)):
-                cover = np.maximum(cover, step(0.4, -0.4, np.abs(v) - (1.3 if kind == 1 else 1.9) * np.clip((13.5 - u) / 6, 0, 1)) * (u > 6.5) * (u < 13.5))
-            colour = (0.98, 0.93, 0.82) if kind == 1 else (0.86, 0.06, 0.05)
-        px = flood(colour, cover)
+        for u, v in ((a, b), (-a, b), (b, a), (-b, a)):
+            cover = np.maximum(cover, step(0.4, -0.4, np.abs(v) - (1.3, 1.9)[kind] * np.clip((13.5 - u) / 6, 0, 1)) * (u > 6.5) * (u < 13.5))
         rim = np.clip(gaussian_filter(cover, 0.9 * S) * 2.6, 0, 0.75)
-        cells.append(shrink(lay(flood((0.03, 0.02, 0.03), rim), px)))
+        cells.append(shrink(lay(flood((0.03, 0.02, 0.03), rim), flood(((0.98, 0.93, 0.82), (0.86, 0.06, 0.05))[kind], cover))))
     save("Crosshair", np.concatenate(cells, 1))
 
 
